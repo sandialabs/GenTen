@@ -603,11 +603,7 @@ IF(Kokkos_ENABLE_CUDA)
   ENDIF()
   MESSAGE (STATUS "GenTen: Using cuSolver")
 
-  IF(LIBNVTX_PATH)
-    SET(GENTEN_LIBS "${GENTEN_LIBS} -L${LIBNVTX_PATH} -lnvToolsExt")
-  ELSE()
-    SET(GENTEN_LIBS "${GENTEN_LIBS} -lnvToolsExt")
-  ENDIF()
+  # nvtx is header only in cuda 12.x
   MESSAGE(STATUS "GenTen: Using NVTX")
 
   # Add useful CXX flags when building with Cuda
