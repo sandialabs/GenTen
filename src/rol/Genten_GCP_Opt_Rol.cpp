@@ -49,6 +49,7 @@
 
 #include "Genten_GCP_Opt_Rol.hpp"
 #include "Genten_RolBoundConstraint.hpp"
+#include "Genten_RolParameters.hpp"
 #include "Genten_GCP_RolObjective.hpp"
 #include "Genten_GCP_LossFunctions.hpp"
 
@@ -151,6 +152,7 @@ void gcp_opt_rol(const TensorT<ttb_real,ExecSpace>& x, KtensorT<ttb_real,ExecSpa
   }
 
   // Create ROL optimization solver
+  convertRolParameters<ttb_real>(params.sublist("ROL"));
   Teuchos::ParameterList& rol_params = params.sublist("ROL");
   ROL::Solver<ttb_real> solver(problem, rol_params);
 
@@ -184,7 +186,7 @@ void gcp_opt_rol(const TensorT<ttb_real,ExecSpace>& x, KtensorT<ttb_real,ExecSpa
 }
 
 #define INST_MACRO(SCALAR,SPACE)                                               \
-  template void gcp_opt_rol<SPACE>(                                     \
+  template void gcp_opt_rol<SCALAR,SPACE>(                               \
     const TensorT<SCALAR,SPACE>& x,                                            \
     KtensorT<SCALAR,SPACE>& u,                                                 \
     const AlgParams& algParms,                                          \

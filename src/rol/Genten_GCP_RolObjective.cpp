@@ -263,7 +263,7 @@ namespace Genten {
 
 #define INST_MACRO(SCALAR,SPACE)                                               \
   template Teuchos::RCP< GCP_RolObjectiveBase<SCALAR,SPACE> >                  \
-  GCP_createRolObjective<SPACE>(                                        \
+  GCP_createRolObjective<SCALAR,SPACE>(                                  \
     const TensorT<SCALAR,SPACE>& x,                                            \
     const KtensorT<SCALAR,SPACE>& m,                                           \
     const AlgParams& algParams,                                         \

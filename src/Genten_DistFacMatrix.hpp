@@ -200,9 +200,9 @@ unpackAndCombine(
 }
 
 template <typename ttb_real, typename ExecSpace>
-class DistFacMatrix : public tpetra_dist_object_type<ExecSpace> {
+class DistFacMatrix : public tpetra_dist_object_type<ttb_real,ExecSpace> {
 public:
-  using dist_object_type = tpetra_dist_object_type<ExecSpace>;
+  using dist_object_type = tpetra_dist_object_type<ttb_real,ExecSpace>;
   using local_ordinal_type = typename dist_object_type::local_ordinal_type;
   using global_ordinal_type = typename dist_object_type::global_ordinal_type;
   using node_type = typename dist_object_type::node_type;

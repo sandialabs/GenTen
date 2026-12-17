@@ -315,7 +315,7 @@ void RunCpOptRolTest(MTTKRP_All_Method::type mttkrp_method,
 
     // Factorize.
     EXPECT_NO_THROW({
-      KtensorT<ttb_real,exec_space> result_dev =
+      auto result_dev =
         create_mirror_view(exec_space(), result);
       deep_copy(result_dev, initialBasis);
       PerfHistory history;

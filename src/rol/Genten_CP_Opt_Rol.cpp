@@ -51,6 +51,7 @@
 #include "Genten_Sptensor.hpp"
 #include "Genten_Tensor.hpp"
 #include "Genten_RolBoundConstraint.hpp"
+#include "Genten_RolParameters.hpp"
 #include "Genten_CP_RolObjective.hpp"
 #include "Genten_SystemTimer.hpp"
 
@@ -169,6 +170,7 @@ namespace Genten {
     }
 
     // Create ROL optimization solver
+    convertRolParameters<ttb_real>(params.sublist("ROL"));
     Teuchos::ParameterList& rol_params = params.sublist("ROL");
     ROL::Solver<ttb_real> solver(problem, rol_params);
 

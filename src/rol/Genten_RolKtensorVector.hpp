@@ -231,7 +231,7 @@ namespace Genten {
       }
     }
 
-    virtual const Vector<ttb_real>& dual() const
+    virtual const ROL::Vector<ttb_real>& dual() const
     {
       return *this;
     }
