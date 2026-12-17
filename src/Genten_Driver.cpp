@@ -112,6 +112,8 @@ void print_environment(const SptensorT<ttb_real,ExecSpace>& x,
     out << "processes (" << dtc.nprocs() << " total)" << std::endl
         << "  Execution space: "
         << SpaceProperties<ExecSpace>::verbose_name()
+        << std::endl
+        << "  Scalar type: " << ScalarTypeTraits<ttb_real>::name
         << std::endl;
   }
 }
@@ -145,6 +147,8 @@ void print_environment(const TensorT<ttb_real,ExecSpace>& x,
     out << "processes (" << dtc.nprocs() << " total)" << std::endl
         << "  Execution space: "
         << SpaceProperties<ExecSpace>::verbose_name()
+        << std::endl
+        << "  Scalar type: " << ScalarTypeTraits<ttb_real>::name
         << std::endl;
   }
 }

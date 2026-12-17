@@ -51,13 +51,14 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace> struct TestTtmT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestTtmT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestTtmT, genten_test_types);
 
-template <typename host_space>
+template <typename ttb_real, typename host_space>
 void unit_test_tensor(TensorT<ttb_real,host_space> Z, ttb_real *unit_test, int prod) {
   for (int i = 0; i < prod; ++i) {
     if (Z.getValues().values()(i) != unit_test[i]) {
@@ -72,7 +73,7 @@ void unit_test_tensor(TensorT<ttb_real,host_space> Z, ttb_real *unit_test, int p
   }
 }
 
-template <typename exec_space, typename host_space>
+template <typename ttb_real, typename exec_space, typename host_space>
 void bulk_test(TensorT<ttb_real,host_space> X, TensorT<ttb_real,host_space> mat, int mode,
                ttb_real *unit_test) {
   IndxArrayT<host_space> result_size(X.ndims());
@@ -138,6 +139,7 @@ void bulk_test(TensorT<ttb_real,host_space> X, TensorT<ttb_real,host_space> mat,
 }
 
 TYPED_TEST(TestTtmT, ModeZero) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
   using host_space = DefaultHostExecutionSpace;
 
@@ -180,10 +182,11 @@ TYPED_TEST(TestTtmT, ModeZero) {
       622, 724, 826, 928,  565,  676, 787, 898, 1009, 610, 730, 850, 970, 1090,
       655, 784, 913, 1042, 1171, 700, 838, 976, 1114, 1252};
 
-  bulk_test<exec_space, host_space>(X, mat, mode, unit_test);
+  bulk_test<ttb_real,exec_space,host_space>(X, mat, mode, unit_test);
 }
 
 TYPED_TEST(TestTtmT, ModeOne) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
   using host_space = DefaultHostExecutionSpace;
 
@@ -225,10 +228,11 @@ TYPED_TEST(TestTtmT, ModeOne) {
       1158, 1196, 1234, 1272, 1314, 1356, 1386, 1432, 1478, 1290, 1320, 1350,
       1452, 1486, 1520, 1614, 1652, 1690, 1776, 1818, 1860, 1938, 1984, 2030};
 
-  bulk_test<exec_space, host_space>(X, mat, mode, unit_test);
+  bulk_test<ttb_real,exec_space,host_space>(X, mat, mode, unit_test);
 }
 
 TYPED_TEST(TestTtmT, ModeTwo) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
   using host_space = DefaultHostExecutionSpace;
 
@@ -274,10 +278,11 @@ TYPED_TEST(TestTtmT, ModeTwo) {
       382, 393, 404, 415, 426, 437, 448, 459, 470, 481, 420, 433, 446, 459,
       472, 485, 498, 511, 524, 537, 550, 563};
 
-  bulk_test<exec_space, host_space>(X, mat, mode, unit_test);
+  bulk_test<ttb_real,exec_space,host_space>(X, mat, mode, unit_test);
 }
 
 TYPED_TEST(TestTtmT, ModeThree) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
   using host_space = DefaultHostExecutionSpace;
 
@@ -323,7 +328,7 @@ TYPED_TEST(TestTtmT, ModeThree) {
       242, 255, 268, 281, 294, 307, 320, 333, 346, 359, 372, 385, 398, 411,
       424, 437, 450, 463, 476, 489, 502, 515};
 
-  bulk_test<exec_space, host_space>(X, mat, mode, unit_test);
+  bulk_test<ttb_real,exec_space,host_space>(X, mat, mode, unit_test);
 }
 
 } // namespace UnitTests

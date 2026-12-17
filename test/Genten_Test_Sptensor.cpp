@@ -48,12 +48,20 @@
 namespace Genten {
 namespace UnitTests {
 
-TEST(TestSptensor, EmptyConstructor) {
+template <typename Config> struct TestSptensor : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+};
+
+TYPED_TEST_SUITE(TestSptensor, genten_scalar_test_types);
+
+TYPED_TEST(TestSptensor, EmptyConstructor) {
+  GENTEN_TEST_TYPES;
   Sptensor st;
   ASSERT_EQ(st.nnz(), 0);
 }
 
-TEST(TestSptensor, LengthConstructor) {
+TYPED_TEST(TestSptensor, LengthConstructor) {
+  GENTEN_TEST_TYPES;
   IndxArray dims;
   Sptensor st_a(dims, 0);
   ASSERT_EQ(st_a.nnz(), 0);
@@ -79,7 +87,8 @@ TEST(TestSptensor, LengthConstructor) {
   }
 }
 
-TEST(TestSptensor, DataConstructorFromMatlab) {
+TYPED_TEST(TestSptensor, DataConstructorFromMatlab) {
+  GENTEN_TEST_TYPES;
   // nnz = 5, size = [5 2 4]
   // vls = [ 0 1 2 3 4 ]
   // sbs = [[1 1 1], [2 2 2], [3 1 3], [4 2 4], [5 1 1]]
@@ -111,7 +120,8 @@ TEST(TestSptensor, DataConstructorFromMatlab) {
   free(sbs);
 }
 
-TEST(TestSptensor, SearchUnsorted) {
+TYPED_TEST(TestSptensor, SearchUnsorted) {
+  GENTEN_TEST_TYPES;
   IndxArray dims = IndxArray(3);
   dims[0] = 2;
   dims[1] = 3;
@@ -188,7 +198,8 @@ TEST(TestSptensor, SearchUnsorted) {
   ASSERT_EQ(st.index(3, 0, 0), 10);
 }
 
-TEST(TestSptensor, SearchSorted) {
+TYPED_TEST(TestSptensor, SearchSorted) {
+  GENTEN_TEST_TYPES;
   IndxArray dims = IndxArray(3);
   dims[0] = 2;
   dims[1] = 3;
@@ -266,13 +277,15 @@ TEST(TestSptensor, SearchSorted) {
   ASSERT_EQ(st.index(3, 0, 0), 10);
 }
 
-template <typename ExecSpace> struct TestSpTensorT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestSpTensorT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestSpTensorT, genten_test_types);
 
 TYPED_TEST(TestSpTensorT, SpTensorFromKruskalTensor) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
   using host_exec_space = DefaultHostExecutionSpace;
 
@@ -320,6 +333,7 @@ TYPED_TEST(TestSpTensorT, SpTensorFromKruskalTensor) {
 }
 
 TYPED_TEST(TestSpTensorT, SpTensorImportToRoot) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
   using host_exec_space = DefaultHostExecutionSpace;
 

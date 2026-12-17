@@ -49,6 +49,7 @@
 #include <cstdlib>
 #include <cstddef>
 #include <limits>
+#include <type_traits>
 
 #include "CMakeInclude.h"
 #include "Genten_Kokkos.hpp"
@@ -215,6 +216,43 @@ namespace Genten {
       "cuda", "hip", "sycl", "openmp", "threads", "serial", "default"
     };
     static constexpr type default_type = Default;
+  };
+
+  // Scalar type to run with (only the types GenTen was instantiated on,
+  // see SCALAR_TYPES, are available)
+  struct Scalar_Type {
+    enum type {
+      Float,
+      Double,
+      Default
+    };
+    static constexpr type types[] = {
+      Float, Double, Default
+    };
+    static constexpr unsigned num_types = sizeof(types) / sizeof(types[0]);
+    static constexpr const char* names[] = {
+      "float", "double", "default"
+    };
+    static constexpr type default_type = Default;
+
+    // The scalar type t refers to, with Default replaced by the default
+    // scalar type
+    static type resolve(const type t) {
+      if (t != Default)
+        return t;
+      return std::is_same<DefaultScalarType,float>::value ? Float : Double;
+    }
+  };
+
+  // Scalar_Type value and name of a scalar type
+  template <typename T> struct ScalarTypeTraits {};
+  template <> struct ScalarTypeTraits<float> {
+    static constexpr Scalar_Type::type type = Scalar_Type::Float;
+    static constexpr const char* name = "float";
+  };
+  template <> struct ScalarTypeTraits<double> {
+    static constexpr Scalar_Type::type type = Scalar_Type::Double;
+    static constexpr const char* name = "double";
   };
 
   // Solver method

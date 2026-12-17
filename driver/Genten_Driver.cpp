@@ -50,12 +50,8 @@
 #include <pybind11/embed.h>
 #endif
 
-// Scalar type used by this (non-templated) file
-typedef Genten::DefaultScalarType ttb_real;
-
-// Turn the (macro) name of a type into a string
-#define GENTEN_DRIVER_STRINGIFY_IMPL(x) #x
-#define GENTEN_DRIVER_STRINGIFY(x) GENTEN_DRIVER_STRINGIFY_IMPL(x)
+// Tag for passing a type to a generic lambda
+template <typename T> struct TypeTag { using type = T; };
 
 
 void print_banner(std::ostream& out)
@@ -115,7 +111,7 @@ void usage(char **argv)
   Genten::AlgParams::print_help(std::cout);
 }
 
-template <typename Space>
+template <typename ttb_real, typename Space>
 int main_driver(Genten::AlgParams& algParams,
                 const Genten::ptree& json_input,
                 const std::string& inputfilename,
@@ -129,7 +125,7 @@ int main_driver(Genten::AlgParams& algParams,
                 const std::string& tensor_outputfilename,
                 const std::string& dense_reconstruction,
                 const std::string& sparse_reconstruction,
-                const ttb_real sparse_reconstruction_tol,
+                const double sparse_reconstruction_tol,
                 const std::string& sparse_nonzero_reconstruction,
                 const std::string& history_file)
 {
@@ -228,14 +224,14 @@ int main_driver(Genten::AlgParams& algParams,
     // Save sparse nonzero reconstruction
   if (sparse_nonzero_reconstruction != "") {
     timer.start(1);
-    Genten::Sptensor x_root =
+    Sptensor_host_type x_root =
       dtc.template importToRoot<Genten::DefaultHostExecutionSpace>(x);
-    Genten::Ktensor u_root =
+    Ktensor_host_type u_root =
       dtc.template importToRoot<Genten::DefaultHostExecutionSpace>(u);
     if (dtc.gridRank() == 0) {
       std::cout << "Writing ktensor sparse nonzero reconstruction to "
                 << sparse_nonzero_reconstruction << std::endl;
-      Genten::Sptensor sparse_recon(x_root, u_root);
+      Sptensor_host_type sparse_recon(x_root, u_root);
       Genten::export_sptensor(sparse_nonzero_reconstruction, sparse_recon);
     }
     timer.stop(1);
@@ -329,10 +325,10 @@ int main_driver(Genten::AlgParams& algParams,
   // Save dense/sparse reconstructions
   if (dense_reconstruction != "" || sparse_reconstruction != "") {
     timer.start(1);
-    Genten::Ktensor u_root =
+    Ktensor_host_type u_root =
       dtc.template importToRoot<Genten::DefaultHostExecutionSpace>(u);
     if (dtc.gridRank() == 0) {
-      Genten::Tensor dense_recon(u_root);
+      Tensor_host_type dense_recon(u_root);
       if (dense_reconstruction != "") {
         std::cout << "Writing ktensor dense reconstruction to "
                   << dense_reconstruction << std::endl;
@@ -341,7 +337,7 @@ int main_driver(Genten::AlgParams& algParams,
       if (sparse_reconstruction != "") {
         std::cout << "Writing ktensor sparse reconstruction to "
                   << sparse_reconstruction << std::endl;
-        Genten::Sptensor sparse_recon(dense_recon, sparse_reconstruction_tol);
+        Sptensor_host_type sparse_recon(dense_recon, sparse_reconstruction_tol);
         Genten::export_sptensor(sparse_reconstruction, sparse_recon);
       }
     }
@@ -368,8 +364,7 @@ int main_driver(Genten::AlgParams& algParams,
       // Tests may depend on the scalar type (e.g., iteration counts), so a
       // test given under the name of the default scalar type replaces the
       // default one
-      const std::string scalar_name =
-        GENTEN_DRIVER_STRINGIFY(GENTEN_DEFAULT_SCALAR_TYPE);
+      const std::string scalar_name = Genten::ScalarTypeTraits<ttb_real>::name;
       const auto scalar_testing_input =
         testing_input.get_child_optional(scalar_name);
       auto get_test = [&](const std::string& name) -> Genten::ptree {
@@ -519,7 +514,7 @@ int main(int argc, char* argv[])
       std::string dense_reconstruction = "";
       std::string sparse_reconstruction = "";
       std::string sparse_nonzero_reconstruction = "";
-      ttb_real sparse_reconstruction_tol = 0.0;
+      double sparse_reconstruction_tol = 0.0;
       ttb_indx nnz = 1 * 1000 * 1000;
       Genten::IndxArray facDims_h = { 30, 40, 50 };
       std::string init = "";
@@ -648,140 +643,64 @@ int main(int argc, char* argv[])
       if (vtune)
         Genten::connect_vtune();
 
-      // Parse execution space and run
-      if (algParams.exec_space == Genten::Execution_Space::Default)
-        ret = main_driver<Genten::DefaultExecutionSpace>(algParams,
-                                                         json_input,
-                                                         inputfilename,
-                                                         outputfilename,
-                                                         ig_output_file,
-                                                         init,
-                                                         index_base,
-                                                         gz,
-                                                         facDims_h,
-                                                         nnz,
-                                                         tensor_outputfilename,
-                                                         dense_reconstruction,
-                                                         sparse_reconstruction,
-                                                         sparse_reconstruction_tol,
-                                                         sparse_nonzero_reconstruction,
-                                                         history_file);
+      // Run with the chosen scalar type and execution space
+      auto run = [&](auto scalar_tag, auto space_tag) -> int {
+        using scalar_type = typename decltype(scalar_tag)::type;
+        using space_type = typename decltype(space_tag)::type;
+        return main_driver<scalar_type,space_type>(
+          algParams, json_input, inputfilename, outputfilename, ig_output_file,
+          init, index_base, gz, facDims_h, nnz, tensor_outputfilename,
+          dense_reconstruction, sparse_reconstruction,
+          sparse_reconstruction_tol, sparse_nonzero_reconstruction,
+          history_file);
+      };
+
+      // Dispatch on the execution space
+      auto run_space = [&](auto scalar_tag) -> int {
+        if (algParams.exec_space == Genten::Execution_Space::Default)
+          return run(scalar_tag, TypeTag<Genten::DefaultExecutionSpace>());
 #ifdef HAVE_CUDA
-      else if (algParams.exec_space == Genten::Execution_Space::Cuda)
-        ret = main_driver<Kokkos::Cuda>(algParams,
-                                        json_input,
-                                        inputfilename,
-                                        outputfilename,
-                                        ig_output_file,
-                                        init,
-                                        index_base,
-                                        gz,
-                                        facDims_h,
-                                        nnz,
-                                        tensor_outputfilename,
-                                        dense_reconstruction,
-                                        sparse_reconstruction,
-                                        sparse_reconstruction_tol,
-                                        sparse_nonzero_reconstruction,
-                                        history_file);
+        if (algParams.exec_space == Genten::Execution_Space::Cuda)
+          return run(scalar_tag, TypeTag<Kokkos::Cuda>());
 #endif
 #ifdef HAVE_HIP
-      else if (algParams.exec_space == Genten::Execution_Space::HIP)
-        ret = main_driver<Kokkos::Experimental::HIP>(algParams,
-                                                     json_input,
-                                                     inputfilename,
-                                                     outputfilename,
-                                                     ig_output_file,
-                                                     init,
-                                                     index_base,
-                                                     gz,
-                                                     facDims_h,
-                                                     nnz,
-                                                     tensor_outputfilename,
-                                                     dense_reconstruction,
-                                                     sparse_reconstruction,
-                                                     sparse_reconstruction_tol,
-                                                     sparse_nonzero_reconstruction,
-                                                     history_file);
+        if (algParams.exec_space == Genten::Execution_Space::HIP)
+          return run(scalar_tag, TypeTag<Kokkos::Experimental::HIP>());
 #endif
 #ifdef HAVE_SYCL
-      else if (algParams.exec_space == Genten::Execution_Space::SYCL)
-        ret = main_driver<Kokkos::Experimental::SYCL>(algParams,
-                                                      json_input,
-                                                      inputfilename,
-                                                      outputfilename,
-                                                      ig_output_file,
-                                                      init,
-                                                      index_base,
-                                                      gz,
-                                                      facDims_h,
-                                                      nnz,
-                                                      tensor_outputfilename,
-                                                      dense_reconstruction,
-                                                      sparse_reconstruction,
-                                                      sparse_reconstruction_tol,
-                                                      sparse_nonzero_reconstruction,
-                                                      history_file);
+        if (algParams.exec_space == Genten::Execution_Space::SYCL)
+          return run(scalar_tag, TypeTag<Kokkos::Experimental::SYCL>());
 #endif
 #ifdef HAVE_OPENMP
-      else if (algParams.exec_space == Genten::Execution_Space::OpenMP)
-        ret = main_driver<Kokkos::OpenMP>(algParams,
-                                          json_input,
-                                          inputfilename,
-                                          outputfilename,
-                                          ig_output_file,
-                                          init,
-                                          index_base,
-                                          gz,
-                                          facDims_h,
-                                          nnz,
-                                          tensor_outputfilename,
-                                          dense_reconstruction,
-                                          sparse_reconstruction,
-                                          sparse_reconstruction_tol,
-                                          sparse_nonzero_reconstruction,
-                                          history_file);
+        if (algParams.exec_space == Genten::Execution_Space::OpenMP)
+          return run(scalar_tag, TypeTag<Kokkos::OpenMP>());
 #endif
 #ifdef HAVE_THREADS
-      else if (algParams.exec_space == Genten::Execution_Space::Threads)
-        ret = main_driver<Kokkos::Threads>(algParams,
-                                           json_input,
-                                           inputfilename,
-                                           outputfilename,
-                                           ig_output_file,
-                                           init,
-                                           index_base,
-                                           gz,
-                                           facDims_h,
-                                           nnz,
-                                           tensor_outputfilename,
-                                           dense_reconstruction,
-                                           sparse_reconstruction,
-                                           sparse_reconstruction_tol,
-                                           sparse_nonzero_reconstruction,
-                                           history_file);
+        if (algParams.exec_space == Genten::Execution_Space::Threads)
+          return run(scalar_tag, TypeTag<Kokkos::Threads>());
 #endif
 #ifdef HAVE_SERIAL
-      else if (algParams.exec_space == Genten::Execution_Space::Serial)
-        ret = main_driver<Kokkos::Serial>(algParams,
-                                          json_input,
-                                          inputfilename,
-                                          outputfilename,
-                                          ig_output_file,
-                                          init,
-                                          index_base,
-                                          gz,
-                                          facDims_h,
-                                          nnz,
-                                          tensor_outputfilename,
-                                          dense_reconstruction,
-                                          sparse_reconstruction,
-                                          sparse_reconstruction_tol,
-                                          sparse_nonzero_reconstruction,
-                                          history_file);
+        if (algParams.exec_space == Genten::Execution_Space::Serial)
+          return run(scalar_tag, TypeTag<Kokkos::Serial>());
+#endif
+        Genten::error("Invalid execution space: " + std::string(Genten::Execution_Space::names[algParams.exec_space]));
+        return -1;
+      };
+
+      // Dispatch on the scalar type
+      const Genten::Scalar_Type::type scalar_type =
+        Genten::Scalar_Type::resolve(algParams.scalar_type);
+      if (false) {}
+#ifdef HAVE_SCALAR_DOUBLE
+      else if (scalar_type == Genten::Scalar_Type::Double)
+        ret = run_space(TypeTag<double>());
+#endif
+#ifdef HAVE_SCALAR_FLOAT
+      else if (scalar_type == Genten::Scalar_Type::Float)
+        ret = run_space(TypeTag<float>());
 #endif
       else
-        Genten::error("Invalid execution space: " + std::string(Genten::Execution_Space::names[algParams.exec_space]));
+        Genten::error("Scalar type " + std::string(Genten::Scalar_Type::names[scalar_type]) + " is not available (configure GenTen with it in SCALAR_TYPES)");
     }
   }
   catch(const std::exception& e)

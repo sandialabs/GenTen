@@ -50,6 +50,11 @@ driver_host(const TensorType& x,
             Genten::PerfHistory& history,
             std::ostream& out)
 {
+  // The python interface only supports the default scalar type
+  if (Genten::Scalar_Type::resolve(algParams.scalar_type) !=
+      Genten::ScalarTypeTraits<ttb_real>::type)
+    Genten::error("The python interface only supports the default scalar type " + std::string(Genten::ScalarTypeTraits<ttb_real>::name));
+
   Genten::Ktensor ret;
   if (algParams.exec_space == Genten::Execution_Space::Default)
     ret = driver_impl<Genten::DefaultExecutionSpace>(x, u0, algParams, history, out);

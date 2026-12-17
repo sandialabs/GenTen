@@ -132,6 +132,11 @@ DLL_EXPORT_SYM void mexFunction(int nlhs, mxArray *plhs[],
       throw std::string("Invalid command line arguments.");
     }
 
+    // The matlab interface only supports the default scalar type
+    if (Genten::Scalar_Type::resolve(algParams.scalar_type) !=
+        Genten::ScalarTypeTraits<ttb_real>::type)
+      Genten::error("The matlab interface only supports the default scalar type " + std::string(Genten::ScalarTypeTraits<ttb_real>::name));
+
     // Parse execution space and run
     if (algParams.exec_space == Genten::Execution_Space::Default)
       matlab_driver<Genten::DefaultExecutionSpace>(nlhs, plhs, nrhs, prhs,

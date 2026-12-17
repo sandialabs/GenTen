@@ -266,7 +266,7 @@ DistTensorContext<ttb_real,ExecSpace>::
 distributeTensor(const TensorT<ttb_real,ExecSpaceSrc>& X, const AlgParams& algParams)
 {
   dist_method = algParams.dist_update_method;
-  Tensor X_host = create_mirror_view(X);
+  TensorT<ttb_real,DefaultHostExecutionSpace> X_host = create_mirror_view(X);
   deep_copy(X_host, X);
   return distributeTensorImpl(X_host, algParams);
 }
@@ -367,7 +367,7 @@ DistTensorContext<ttb_real,ExecSpace>::
 distributeTensor(const TensorT<ttb_real,ExecSpaceSrc>& X, const std::vector<small_vector<ttb_indx>>& global_blocking, const small_vector<ttb_indx>& parallel_map, const AlgParams& algParams)
 {
   dist_method = algParams.dist_update_method;
-  Tensor X_host = create_mirror_view(X);
+  TensorT<ttb_real,DefaultHostExecutionSpace> X_host = create_mirror_view(X);
   deep_copy(X_host, X);
   return distributeTensorImpl(X_host, algParams, global_blocking, parallel_map);
 }

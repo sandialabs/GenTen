@@ -40,6 +40,12 @@
 
 #pragma once
 
+#include <Genten_Array.hpp>
+#include <Genten_FacMatArray.hpp>
+#include <Genten_FacMatrix.hpp>
+#include <Genten_Ktensor.hpp>
+#include <Genten_Sptensor.hpp>
+#include <Genten_Tensor.hpp>
 #include <Genten_Util.hpp>
 
 #include <gtest/gtest.h>
@@ -48,9 +54,7 @@
 #include <cmath>
 #include <iomanip>
 #include <limits>
-
-// Scalar type used by this (non-templated) file
-typedef Genten::DefaultScalarType ttb_real;
+#include <type_traits>
 
 
 namespace Genten {
@@ -107,7 +111,107 @@ using testing_types_pack_6 =
 using testing_types_pack_6 = testing_types_pack_5;
 #endif
 
-using genten_test_types = testing_types_pack_6;
+using genten_test_spaces = testing_types_pack_6;
+
+// A scalar type and execution space to run a test with
+template <typename Scalar, typename ExecSpace> struct TestConfig {
+  using ttb_real = Scalar;
+  using exec_space = ExecSpace;
+};
+
+namespace Impl {
+
+template <typename... T> struct TypeList {};
+
+// Concatenate type lists
+template <typename... Lists> struct Concat { using type = TypeList<>; };
+template <typename... A> struct Concat<TypeList<A...>> {
+  using type = TypeList<A...>;
+};
+template <typename... A, typename... B, typename... Rest>
+struct Concat<TypeList<A...>, TypeList<B...>, Rest...> {
+  using type = typename Concat<TypeList<A..., B...>, Rest...>::type;
+};
+
+// Remove the first type of a type list
+template <typename List> struct DropFirst {};
+template <typename First, typename... T>
+struct DropFirst<TypeList<First, T...>> {
+  using type = TypeList<T...>;
+};
+
+// Convert between type lists and gtest type lists
+template <typename List> struct ToTypeList {};
+template <typename... T> struct ToTypeList<::testing::Types<T...>> {
+  using type = TypeList<T...>;
+};
+template <typename List> struct ToGtestTypes {};
+template <typename... T> struct ToGtestTypes<TypeList<T...>> {
+  using type = ::testing::Types<T...>;
+};
+
+// All combinations of the scalar types and execution spaces
+template <typename Scalar, typename Spaces> struct TestConfigsForScalar {};
+template <typename Scalar, typename... Spaces>
+struct TestConfigsForScalar<Scalar, TypeList<Spaces...>> {
+  using type = TypeList<TestConfig<Scalar, Spaces>...>;
+};
+template <typename Scalars, typename Spaces> struct TestConfigs {};
+template <typename... Scalars, typename Spaces>
+struct TestConfigs<TypeList<Scalars...>, Spaces> {
+  using type = typename Concat<
+      typename TestConfigsForScalar<Scalars, Spaces>::type...>::type;
+};
+
+// The scalar types GenTen is instantiated on (the leading void avoids a
+// leading comma)
+#define GENTEN_TEST_SCALAR_TYPE_ENTRY(ARG, SCALAR) , SCALAR
+using scalar_types = typename DropFirst<TypeList<void GENTEN_FOR_EACH_SCALAR_TYPE(
+    GENTEN_TEST_SCALAR_TYPE_ENTRY, )>>::type;
+#undef GENTEN_TEST_SCALAR_TYPE_ENTRY
+
+template <typename Scalar> struct ScalarTestConfig { using ttb_real = Scalar; };
+template <typename List> struct ScalarTestConfigs {};
+template <typename... Scalars>
+struct ScalarTestConfigs<TypeList<Scalars...>> {
+  using type = TypeList<ScalarTestConfig<Scalars>...>;
+};
+
+} // namespace Impl
+
+// Test configurations for tests on device data:  each scalar type GenTen is
+// instantiated on with each execution space.  Fixtures define ttb_real and
+// exec_space from the configuration.
+using genten_test_types = typename Impl::ToGtestTypes<
+    typename Impl::TestConfigs<Impl::scalar_types,
+                               typename Impl::ToTypeList<
+                                   genten_test_spaces>::type>::type>::type;
+
+// Test configurations for tests on host data:  each scalar type GenTen is
+// instantiated on.  Fixtures define ttb_real from the configuration.
+using genten_scalar_test_types = typename Impl::ToGtestTypes<
+    typename Impl::ScalarTestConfigs<Impl::scalar_types>::type>::type;
+
+// Host types for the scalar type ttb_real (shadowing the convenience typedefs
+// for the default scalar type), for use within tests and test helpers
+#define GENTEN_TEST_HOST_TYPES                                                 \
+  using Array [[maybe_unused]] =                                               \
+      ::Genten::ArrayT<ttb_real, ::Genten::DefaultHostExecutionSpace>;         \
+  using FacMatrix [[maybe_unused]] =                                           \
+      ::Genten::FacMatrixT<ttb_real, ::Genten::DefaultHostExecutionSpace>;     \
+  using FacMatArray [[maybe_unused]] =                                         \
+      ::Genten::FacMatArrayT<ttb_real, ::Genten::DefaultHostExecutionSpace>;   \
+  using Ktensor [[maybe_unused]] =                                             \
+      ::Genten::KtensorT<ttb_real, ::Genten::DefaultHostExecutionSpace>;       \
+  using Sptensor [[maybe_unused]] =                                            \
+      ::Genten::SptensorT<ttb_real, ::Genten::DefaultHostExecutionSpace>;      \
+  using Tensor [[maybe_unused]] =                                              \
+      ::Genten::TensorT<ttb_real, ::Genten::DefaultHostExecutionSpace>
+
+// Scalar type ttb_real and host types for a typed test, from its fixture
+#define GENTEN_TEST_TYPES                                                      \
+  using ttb_real = typename TestFixture::ttb_real;                             \
+  GENTEN_TEST_HOST_TYPES
 
 #define INFO_MSG(msg) Impl::info_message(msg, __LINE__, __FILE__)
 
@@ -134,15 +238,16 @@ using genten_test_types = testing_types_pack_6;
   GENTEN_ASSERT_REAL_EQ(lhs, rhs)
 
 // Assert two real values are equal to the relative tolerance
-// Impl::real_eq_tol(), appropriate for the scalar type ttb_real.  Use this
-// instead of ASSERT_FLOAT_EQ, whose tolerance is fixed by the type float.
+// Impl::real_eq_tol<T>(), where T is the less precise of the types of the
+// values.  Use this instead of ASSERT_FLOAT_EQ, whose tolerance is fixed by
+// the type float.
 #define GENTEN_ASSERT_REAL_EQ(lhs, rhs)                                        \
   ASSERT_PRED_FORMAT2(::Genten::UnitTests::Impl::assert_real_eq, lhs, rhs)
 
 // Same as GENTEN_ASSERT_REAL_EQ, but for values that are sums of n terms
 // computed in different ways (e.g., inner products or MTTKRPs of large
 // tensors), whose rounding errors grow with n.  The relative tolerance is
-// Impl::real_eq_tol(n).
+// Impl::real_eq_tol<T>(n).
 #define GENTEN_ASSERT_REAL_EQ_N(lhs, rhs, n)                                   \
   ASSERT_PRED_FORMAT3(::Genten::UnitTests::Impl::assert_real_eq_n, lhs, rhs, n)
 
@@ -211,31 +316,46 @@ std::string make_verbose_message(const char *msg, const int line,
   return oss.str();
 }
 
-// Machine epsilon of the scalar type the tests use
-constexpr double eps = std::numeric_limits<ttb_real>::epsilon();
+// Machine epsilon of the scalar type T (0 for integral types)
+template <typename T> constexpr double eps() {
+  return std::is_floating_point<T>::value ? double(std::numeric_limits<T>::epsilon()) : 0.0;
+}
 
-// Scale a tolerance chosen for double precision to the precision of ttb_real.
+// Machine epsilon of the less precise of the floating-point types T1 and T2,
+// used when comparing a computed value of the type of the tests with an
+// expected value of another type (e.g., a double literal)
+template <typename T1, typename T2> constexpr double eps() {
+  return std::max(eps<T1>(), eps<T2>());
+}
+
+// Scale a tolerance chosen for double precision to the precision of T.
 // Use power = 1 for tolerances on rounding errors, and power = 1/2 for
 // tolerances on errors that scale as sqrt(eps), such as forward finite
 // differences.  For double, the tolerance is returned unchanged.
-inline ttb_real scale_tol(const double tol_double, const double power = 1.0) {
+template <typename T>
+T scale_tol(const double tol_double, const double power = 1.0) {
   return tol_double *
-    std::pow(eps / std::numeric_limits<double>::epsilon(), power);
+    std::pow(eps<T>() / std::numeric_limits<double>::epsilon(), power);
 }
 
-// Relative tolerance used by GENTEN_ASSERT_REAL_EQ.  The tests historically
-// used ASSERT_FLOAT_EQ, which with double values checks agreement to about
-// 4 single-precision ULPs.  Keep that tolerance for double, but use a modest
-// multiple of machine epsilon for lower precision types, where 4 ULPs is too
-// tight for values computed in different ways (e.g., summation orders).
-inline double real_eq_tol() {
-  return std::max(4.0 * std::numeric_limits<float>::epsilon(), 100.0 * eps);
+// Relative tolerance used by GENTEN_ASSERT_REAL_EQ for values with machine
+// epsilon e.  The tests historically used ASSERT_FLOAT_EQ, which with double
+// values checks agreement to about 4 single-precision ULPs.  Keep that
+// tolerance for double, but use a modest multiple of machine epsilon for lower
+// precision types, where 4 ULPs is too tight for values computed in different
+// ways (e.g., summation orders).
+inline double real_eq_tol_eps(const double e) {
+  return std::max(4.0 * std::numeric_limits<float>::epsilon(), 100.0 * e);
 }
+template <typename T> double real_eq_tol() { return real_eq_tol_eps(eps<T>()); }
 
 // Relative tolerance used by GENTEN_ASSERT_REAL_EQ_N for sums of n terms.  The
 // rounding error of such sums typically grows like sqrt(n)*eps.
-inline double real_eq_tol(const double n) {
-  return std::max(real_eq_tol(), std::sqrt(n) * eps);
+inline double real_eq_tol_eps(const double e, const double n) {
+  return std::max(real_eq_tol_eps(e), std::sqrt(n) * e);
+}
+template <typename T> double real_eq_tol(const double n) {
+  return real_eq_tol_eps(eps<T>(), n);
 }
 
 template <typename T1, typename T2>
@@ -261,7 +381,8 @@ template <typename T1, typename T2>
 ::testing::AssertionResult assert_real_eq(const char *lhs_expr,
                                           const char *rhs_expr,
                                           const T1 &lhs, const T2 &rhs) {
-  return real_eq_tol_impl(lhs_expr, rhs_expr, lhs, rhs, real_eq_tol());
+  return real_eq_tol_impl(lhs_expr, rhs_expr, lhs, rhs,
+                          real_eq_tol_eps(eps<T1, T2>()));
 }
 
 template <typename T1, typename T2, typename T3>
@@ -271,27 +392,33 @@ template <typename T1, typename T2, typename T3>
                                             const T1 &lhs, const T2 &rhs,
                                             const T3 &n) {
   return real_eq_tol_impl(lhs_expr, rhs_expr, lhs, rhs,
-                          real_eq_tol(double(n)));
+                          real_eq_tol_eps(eps<T1, T2>(), double(n)));
 }
 
+template <typename T>
 KOKKOS_INLINE_FUNCTION
-ttb_real max_abs(const ttb_real a, const ttb_real b) {
+T max_abs(const T a, const T b) {
   return std::fabs(a) > std::fabs(b) ? std::fabs(a) : std::fabs(b);
 }
 
+template <typename T>
 KOKKOS_INLINE_FUNCTION
-ttb_real rel_diff(const ttb_real a, const ttb_real b) {
-  return std::fabs(a - b) / max_abs(ttb_real(1.0), max_abs(a, b));
+T rel_diff(const T a, const T b) {
+  return std::fabs(a - b) / max_abs(T(1.0), max_abs(a, b));
 }
 
+// Compare a and b to a relative tolerance of 10 epsilons of the less
+// precise of their types
+template <typename T1, typename T2>
 KOKKOS_INLINE_FUNCTION
-bool float_eq(const ttb_real a, const ttb_real b) {
-  return rel_diff(a, b) < ttb_real(10.0) * MACHINE_EPSILON;
+bool float_eq(const T1 a, const T2 b) {
+  return rel_diff(double(a), double(b)) < 10.0 * eps<T1, T2>();
 }
 
+template <typename T1, typename T2, typename T3>
 KOKKOS_INLINE_FUNCTION
-bool float_eq(const ttb_real a, const ttb_real b, const ttb_real tol) {
-  return rel_diff(a, b) < tol;
+bool float_eq(const T1 a, const T2 b, const T3 tol) {
+  return rel_diff(double(a), double(b)) < double(tol);
 }
 
 } // namespace Impl

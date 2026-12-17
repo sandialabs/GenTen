@@ -54,13 +54,18 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace> struct TestCpOptRolT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestCpOptRolT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestCpOptRolT, genten_test_types);
 
-static void evaluateResult(const ttb_real stopTol, const Ktensor &result) {
+template <typename ttb_real>
+static void
+evaluateResult(const double stopTol,
+               const KtensorT<ttb_real, DefaultHostExecutionSpace> &result) {
+  GENTEN_TEST_HOST_TYPES;
   constexpr ttb_real tol = 2.5e-3;
 
   // Check the final weights, which can be in any order.
@@ -184,9 +189,10 @@ static void evaluateResult(const ttb_real stopTol, const Ktensor &result) {
  *    B0 = [0.5 0.5 ; 0.1 0.5 ; 0.5 0.1]
  *    C0 = [0.7 0.7 ; 0.7 0.1 ; 0.1 0.1 ; 0.1 0.7]
  */
-template <typename exec_space>
+template <typename ttb_real, typename exec_space>
 void RunCpOptRolTest(MTTKRP_All_Method::type mttkrp_method,
                      const std::string &label) {
+  GENTEN_TEST_HOST_TYPES;
   using host_space = DefaultHostExecutionSpace;
 
   INFO_MSG("Creating a sparse tensor with data to model");
@@ -322,6 +328,7 @@ void RunCpOptRolTest(MTTKRP_All_Method::type mttkrp_method,
 }
 
 TYPED_TEST(TestCpOptRolT, CpOptRol) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   struct TestCase {
@@ -335,7 +342,7 @@ TYPED_TEST(TestCpOptRolT, CpOptRol) {
   TestCase test_cases[]{TestCase{MTTKRP_All_Method::Atomic, "Atomic"}};
 
   for (const auto &tc : test_cases) {
-    RunCpOptRolTest<exec_space>(tc.mttkrp_method, tc.label);
+    RunCpOptRolTest<ttb_real,exec_space>(tc.mttkrp_method, tc.label);
   }
 }
 

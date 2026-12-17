@@ -47,19 +47,28 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace> struct TestKtensorT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestKtensorT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestKtensorT, genten_test_types);
 
-TEST(TestKtensor, EmptyConstructor) {
+template <typename Config> struct TestKtensor : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+};
+
+TYPED_TEST_SUITE(TestKtensor, genten_scalar_test_types);
+
+TYPED_TEST(TestKtensor, EmptyConstructor) {
+  GENTEN_TEST_TYPES;
   Ktensor kt;
   ASSERT_EQ(kt.ncomponents(), 0);
   ASSERT_EQ(kt.ndims(), 0);
 }
 
-TEST(TestKtensor, ConstructorWithArguments) {
+TYPED_TEST(TestKtensor, ConstructorWithArguments) {
+  GENTEN_TEST_TYPES;
   const ttb_indx nc = 2;
   Ktensor kt_a(nc, 3);
   ASSERT_EQ(kt_a.ncomponents(), nc);
@@ -76,7 +85,8 @@ TEST(TestKtensor, ConstructorWithArguments) {
   ASSERT_EQ(kt_b[2].nCols(), nc);
 }
 
-TEST(TestKtensor, FactorsAndWeights) {
+TYPED_TEST(TestKtensor, FactorsAndWeights) {
+  GENTEN_TEST_TYPES;
   const ttb_indx nc = 2;
   IndxArray dims{1, 2, 3};
   Ktensor kt(nc, 3, dims);
@@ -91,7 +101,8 @@ TEST(TestKtensor, FactorsAndWeights) {
   GENTEN_ASSERT_REAL_EQ(kt.normFsq(), 48 * 48);
 }
 
-TEST(TestKtensor, CopyConstructor) {
+TYPED_TEST(TestKtensor, CopyConstructor) {
+  GENTEN_TEST_TYPES;
   const ttb_indx nc = 2;
   IndxArray dims{1, 2, 3};
   Ktensor kt(nc, 3, dims);
@@ -108,7 +119,8 @@ TEST(TestKtensor, CopyConstructor) {
   GENTEN_ASSERT_REAL_EQ(kt_copy[0].entry(0, 0), 1.0);
 }
 
-TEST(TestKtensor, AssignmentOperator) {
+TYPED_TEST(TestKtensor, AssignmentOperator) {
+  GENTEN_TEST_TYPES;
   const ttb_indx nc = 2;
   IndxArray dims{1, 2, 3};
   Ktensor kt(nc, 3, dims);
@@ -126,7 +138,8 @@ TEST(TestKtensor, AssignmentOperator) {
   GENTEN_ASSERT_REAL_EQ(kt_copy[0].entry(0, 0), 1.0);
 }
 
-TEST(TestKtensor, Arrange) {
+TYPED_TEST(TestKtensor, Arrange) {
+  GENTEN_TEST_TYPES;
   IndxArray dims{1, 2, 3};
   Ktensor kt(3, 3, dims);
 

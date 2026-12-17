@@ -50,13 +50,21 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace> struct TestIOtextT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestIOtextT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestIOtextT, genten_test_types);
 
-TEST(TestIOtext, Sptensor) {
+template <typename Config> struct TestIOtext : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+};
+
+TYPED_TEST_SUITE(TestIOtext, genten_scalar_test_types);
+
+TYPED_TEST(TestIOtext, Sptensor) {
+  GENTEN_TEST_TYPES;
   Sptensor oSpt;
   const std::string input_path = "data/C_sptensor.txt";
   import_sptensor(input_path, oSpt);
@@ -74,11 +82,12 @@ TEST(TestIOtext, Sptensor) {
 
   Sptensor oSpt2;
   import_sptensor(output_path, oSpt2);
-  ASSERT_TRUE(oSpt.isEqual(oSpt2, MACHINE_EPSILON));
+  ASSERT_TRUE(oSpt.isEqual(oSpt2, std::numeric_limits<ttb_real>::epsilon()));
   ASSERT_EQ(remove(output_path.c_str()), 0);
 }
 
-TEST(TestIOtext, FacMatrix) {
+TYPED_TEST(TestIOtext, FacMatrix) {
+  GENTEN_TEST_TYPES;
   FacMatrix oFM;
   const std::string input_path = "data/B_matrix.txt";
   import_matrix(input_path, oFM);
@@ -97,11 +106,12 @@ TEST(TestIOtext, FacMatrix) {
   export_matrix(output_path, oFM);
   FacMatrix oFM2;
   import_matrix(output_path, oFM2);
-  ASSERT_TRUE(oFM.isEqual(oFM2, MACHINE_EPSILON));
+  ASSERT_TRUE(oFM.isEqual(oFM2, std::numeric_limits<ttb_real>::epsilon()));
   ASSERT_EQ(remove(output_path.c_str()), 0);
 }
 
-TEST(TestIOtext, Ktensor) {
+TYPED_TEST(TestIOtext, Ktensor) {
+  GENTEN_TEST_TYPES;
   Ktensor oK;
   const std::string input_path = "data/E_ktensor.txt";
   import_ktensor(input_path, oK);
@@ -116,9 +126,9 @@ TEST(TestIOtext, Ktensor) {
 
   const std::string output_path = "tmp_Test_IOtext.txt";
   export_ktensor(output_path, oK);
-  Genten::Ktensor oK2;
+  Ktensor oK2;
   import_ktensor(output_path, oK2);
-  ASSERT_TRUE(oK.isEqual(oK2, MACHINE_EPSILON));
+  ASSERT_TRUE(oK.isEqual(oK2, std::numeric_limits<ttb_real>::epsilon()));
   ASSERT_EQ(remove(output_path.c_str()), 0);
 }
 

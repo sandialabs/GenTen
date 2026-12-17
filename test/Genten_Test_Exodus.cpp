@@ -53,14 +53,16 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace> struct TestExodusT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestExodusT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestExodusT, genten_test_types);
 
 // create a small exodus file with the minimum required data and build a tensor out of it
 TYPED_TEST(TestExodusT, TensorFromExodus) {
+  GENTEN_TEST_TYPES;
 if(false){
   using exec_space = typename TestFixture::exec_space;
   using host_exec_space = DefaultHostExecutionSpace;
@@ -184,6 +186,7 @@ if(false){
 // create a small exodus file with the minimum required data and build a tensor out of it
 #ifdef HAVE_TPETRA
 TYPED_TEST(TestExodusT, TensorFromExodusParallel) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
   using host_exec_space = DefaultHostExecutionSpace;
   int CPU_word_size = sizeof(double);

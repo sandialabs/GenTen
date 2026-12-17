@@ -102,16 +102,25 @@
 
 // Default floating-point (scalar) type.  The library is templated on the
 // scalar type (the template parameter is always named ttb_real) and is
-// explicitly instantiated on each of the types in GENTEN_INST_SCALAR_TYPES.
-// The default scalar type is used for convenience typedefs (e.g.,
-// Genten::Ktensor) and by non-templated code such as the drivers.
+// explicitly instantiated on each of the types in SCALAR_TYPES (see
+// GENTEN_FOR_EACH_SCALAR_TYPE and HAVE_SCALAR_* below).  The default scalar
+// type is used for convenience typedefs (e.g., Genten::Ktensor), by
+// non-templated code such as the python and matlab interfaces, and by the
+// driver unless another scalar type is chosen at run time.
 #define GENTEN_DEFAULT_SCALAR_TYPE @GENTEN_FLOAT_TYPE@
 namespace Genten {
   typedef GENTEN_DEFAULT_SCALAR_TYPE DefaultScalarType;
 }
 
+// Turn a macro argument (after expansion) into a string
+#define GENTEN_STRINGIFY_IMPL(x) #x
+#define GENTEN_STRINGIFY(x) GENTEN_STRINGIFY_IMPL(x)
+
 // Call MACRO(ARG,SCALAR) for each scalar type the library is instantiated on
 #define GENTEN_FOR_EACH_SCALAR_TYPE(MACRO,ARG) @GENTEN_FOR_EACH_SCALAR_TYPE_BODY@
+
+// Scalar types GenTen is instantiated on
+@GENTEN_HAVE_SCALAR_TYPE_DEFINES@
 
 // Tensor index type
 typedef @GENTEN_INDEX_TYPE@ ttb_indx;

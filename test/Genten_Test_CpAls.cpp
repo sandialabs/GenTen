@@ -54,14 +54,18 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace> struct TestCpAlsT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestCpAlsT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestCpAlsT, genten_test_types);
 
-static void evaluateResult(const ttb_indx itersCompleted,
-                           const ttb_real stopTol, const Ktensor &result) {
+template <typename ttb_real>
+static void
+evaluateResult(const ttb_indx itersCompleted, const double stopTol,
+               const KtensorT<ttb_real, DefaultHostExecutionSpace> &result) {
+  GENTEN_TEST_HOST_TYPES;
   std::stringstream sMsg;
   sMsg << "CpAls finished after " << itersCompleted << " iterations";
   INFO_MSG(sMsg.str().c_str());
@@ -195,9 +199,10 @@ static void evaluateResult(const ttb_indx itersCompleted,
  * produces.
  */
 
-template <typename exec_space>
+template <typename ttb_real, typename exec_space>
 void RunCpAlsTestSparse(MTTKRP_Method::type mttkrp_method,
                         const std::string &label) {
+  GENTEN_TEST_HOST_TYPES;
   using host_exec_space = DefaultHostExecutionSpace;
 
   IndxArray dims(3);
@@ -381,6 +386,7 @@ void RunCpAlsTestSparse(MTTKRP_Method::type mttkrp_method,
 }
 
 TYPED_TEST(TestCpAlsT, CpAlsSparse) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   struct TestCase {
@@ -400,13 +406,14 @@ TYPED_TEST(TestCpAlsT, CpAlsSparse) {
 
   for (const auto &tc : test_cases) {
     if (tc.run) {
-      RunCpAlsTestSparse<exec_space>(tc.mttkrp_method, tc.label);
+      RunCpAlsTestSparse<ttb_real,exec_space>(tc.mttkrp_method, tc.label);
     }
   }
 }
 
-template <typename exec_space>
+template <typename ttb_real, typename exec_space>
 void RunCpAlsTestDense(const TensorLayout& layout, const std::string &label) {
+  GENTEN_TEST_HOST_TYPES;
   using host_exec_space = DefaultHostExecutionSpace;
 
   IndxArray dims = {2, 3, 4};
@@ -525,9 +532,10 @@ void RunCpAlsTestDense(const TensorLayout& layout, const std::string &label) {
 }
 
 TYPED_TEST(TestCpAlsT, CpAlsDense) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
-  RunCpAlsTestDense<exec_space>(TensorLayout::Left, "LayoutLeft");
-  RunCpAlsTestDense<exec_space>(TensorLayout::Right, "Layoutright");
+  RunCpAlsTestDense<ttb_real,exec_space>(TensorLayout::Left, "LayoutLeft");
+  RunCpAlsTestDense<ttb_real,exec_space>(TensorLayout::Right, "Layoutright");
 }
 
 } // namespace UnitTests

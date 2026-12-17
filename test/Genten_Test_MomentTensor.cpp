@@ -54,8 +54,9 @@
 
 namespace Genten {
 namespace UnitTests {
-template <typename ExecSpace> struct TestJMMT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestJMMT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestMomentTensor, genten_test_types);
@@ -63,7 +64,7 @@ TYPED_TEST_SUITE(TestMomentTensor, genten_test_types);
 // Unit Test for the computation of the Joint Matricized Moment Tensor (JMMT)
 
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 Kokkos::View<ttb_real**, Kokkos::LayoutLeft, ExecSpace> generateTestInput(
   const int numRows, const int numCols
 ) {
@@ -79,7 +80,7 @@ Kokkos::View<ttb_real**, Kokkos::LayoutLeft, ExecSpace> generateTestInput(
   return x;
 }
 
-template <class ViewT>
+template <class ViewT, typename ttb_real = typename ViewT::non_const_value_type>
 Genten::TensorT<ttb_real,Kokkos::DefaultHostExecutionSpace> naiveAlgo(ViewT x) {
   const auto x_h = Kokkos::create_mirror_view_and_copy(
     Kokkos::DefaultHostExecutionSpace(), x
@@ -107,7 +108,7 @@ Genten::TensorT<ttb_real,Kokkos::DefaultHostExecutionSpace> naiveAlgo(ViewT x) {
   return moment;
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void Genten_Test_MomentTensorImpl(int infolevel) {
   std::string space_name = Genten::SpaceProperties<ExecSpace>::name();
 
@@ -128,7 +129,7 @@ void Genten_Test_MomentTensorImpl(int infolevel) {
                       << "x" << numCols << ", blockSize: " << blockSize
                       << ", teamSize: " << teamSize << std::endl;
 
-            const auto x = generateTestInput<ExecSpace>(numRows, numCols);
+            const auto x = generateTestInput<ttb_real,ExecSpace>(numRows, numCols);
 
             const auto naiveAlgoRes = naiveAlgo(x);
             // Genten::print_tensor(naiveAlgoRes, std::cout, "naiveAlgoRes");
@@ -138,7 +139,7 @@ void Genten_Test_MomentTensorImpl(int infolevel) {
             // Genten::print_tensor(refactoredAlgoRes, std::cout, "refactoredAlgoRes");
 
             // Tolerance chosen for double, scaled to the precision of ttb_real
-            const ttb_real epsilon = Impl::scale_tol(1.0e-10);
+            const ttb_real epsilon = Impl::scale_tol<ttb_real>(1.0e-10);
             const auto tensorsAreEqual =
               naiveAlgoRes.getValues().isEqual(
                 refactoredAlgoRes.getValues(), epsilon
@@ -177,23 +178,30 @@ void Genten_Test_MomentTensorImpl(int infolevel) {
   std::cout<<"n_configs_tested: "<<n_configs_tested<<std::endl;
 
 }
-TEST(TestMoment, ComputeMoment) {
+template <typename Config> struct TestMoment : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+};
+
+TYPED_TEST_SUITE(TestMoment, genten_scalar_test_types);
+
+TYPED_TEST(TestMoment, ComputeMoment) {
+  GENTEN_TEST_TYPES;
 
   int infolevel = 1;
   #ifdef KOKKOS_ENABLE_CUDA
-    Genten_Test_MomentTensorImpl<Kokkos::Cuda>(infolevel);
+    Genten_Test_MomentTensorImpl<ttb_real,Kokkos::Cuda>(infolevel);
   #endif
   #ifdef KOKKOS_ENABLE_HIP
-    Genten_Test_MomentTensorImpl<Kokkos::Experimental::HIP>(infolevel);
+    Genten_Test_MomentTensorImpl<ttb_real,Kokkos::Experimental::HIP>(infolevel);
   #endif
   #ifdef KOKKOS_ENABLE_OPENMP
-    Genten_Test_MomentTensorImpl<Kokkos::OpenMP>(infolevel);
+    Genten_Test_MomentTensorImpl<ttb_real,Kokkos::OpenMP>(infolevel);
   #endif
   #ifdef KOKKOS_ENABLE_THREADS
-    Genten_Test_MomentTensorImpl<Kokkos::Threads>(infolevel);
+    Genten_Test_MomentTensorImpl<ttb_real,Kokkos::Threads>(infolevel);
   #endif
   #ifdef KOKKOS_ENABLE_SERIAL
-    Genten_Test_MomentTensorImpl<Kokkos::Serial>(infolevel);
+    Genten_Test_MomentTensorImpl<ttb_real,Kokkos::Serial>(infolevel);
   #endif
 } //end TestMoment
 } //end namespace UnitTests

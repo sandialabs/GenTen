@@ -49,19 +49,28 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace> struct TestTensorT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestTensorT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestTensorT, genten_test_types);
 
-TEST(TestTensor, EmptyConstructor) {
+template <typename Config> struct TestTensor : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+};
+
+TYPED_TEST_SUITE(TestTensor, genten_scalar_test_types);
+
+TYPED_TEST(TestTensor, EmptyConstructor) {
+  GENTEN_TEST_TYPES;
   Tensor t;
   ASSERT_EQ(t.nnz(), 0);
   ASSERT_EQ(t.ndims(), 0);
 }
 
-TEST(TestTensor, ZerothOrderTensor) {
+TYPED_TEST(TestTensor, ZerothOrderTensor) {
+  GENTEN_TEST_TYPES;
   Tensor t_a(0);
   ASSERT_EQ(t_a.nnz(), 0);
   ASSERT_EQ(t_a.ndims(), 0);
@@ -72,7 +81,8 @@ TEST(TestTensor, ZerothOrderTensor) {
   ASSERT_EQ(t_b.ndims(), 0);
 }
 
-TEST(TestTensor, AccessingElementsLeft) {
+TYPED_TEST(TestTensor, AccessingElementsLeft) {
+  GENTEN_TEST_TYPES;
   IndxArray dims(3);
   dims[0] = 4;
   dims[1] = 2;
@@ -108,7 +118,8 @@ TEST(TestTensor, AccessingElementsLeft) {
   ASSERT_EQ(t[oSub], 4.0);
 }
 
-TEST(TestTensor, AccessingElementsRight) {
+TYPED_TEST(TestTensor, AccessingElementsRight) {
+  GENTEN_TEST_TYPES;
   IndxArray dims(3);
   dims[0] = 4;
   dims[1] = 2;
@@ -150,7 +161,8 @@ TEST(TestTensor, AccessingElementsRight) {
   ASSERT_EQ(a[2], ae[2]);                       \
   ASSERT_EQ(r, re)                              \
 
-TEST(TestTensor, IncrementSubsLeft) {
+TYPED_TEST(TestTensor, IncrementSubsLeft) {
+  GENTEN_TEST_TYPES;
   IndxArray dims = { 2, 2, 2 };
   Tensor t(dims, 0.0, TensorLayout::Left);
 
@@ -188,7 +200,8 @@ TEST(TestTensor, IncrementSubsLeft) {
   ASSERT_EQ_INDXARRAY(sub, rem, IndxArray({0,2,0}), false);
 }
 
-TEST(TestTensor, IncrementSubsRight) {
+TYPED_TEST(TestTensor, IncrementSubsRight) {
+  GENTEN_TEST_TYPES;
   IndxArray dims = { 2, 2, 2 };
   Tensor t(dims, 0.0, TensorLayout::Right);
 
@@ -226,7 +239,8 @@ TEST(TestTensor, IncrementSubsRight) {
   ASSERT_EQ_INDXARRAY(sub, rem, IndxArray({2,0,0}), false);
 }
 
-TEST(TestTensor, SwitchLayout) {
+TYPED_TEST(TestTensor, SwitchLayout) {
+  GENTEN_TEST_TYPES;
   IndxArray dims = {2, 3, 4};
   Tensor t_left(dims, 0.0, TensorLayout::Left);
   const ttb_indx ne = t_left.numel();
@@ -247,7 +261,8 @@ TEST(TestTensor, SwitchLayout) {
   }
 }
 
-TEST(TestTensor, Norm) {
+TYPED_TEST(TestTensor, Norm) {
+  GENTEN_TEST_TYPES;
   IndxArray dims(2);
   dims[0] = 1;
   dims[1] = 2;
@@ -260,6 +275,7 @@ TEST(TestTensor, Norm) {
 }
 
 TYPED_TEST(TestTensorT, DenseTensorFromSparseTensor) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
   using host_exec_space = DefaultHostExecutionSpace;
 
@@ -283,6 +299,7 @@ TYPED_TEST(TestTensorT, DenseTensorFromSparseTensor) {
 }
 
 TYPED_TEST(TestTensorT, DenseTensorFromKruskalTensor) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
   using host_exec_space = DefaultHostExecutionSpace;
 

@@ -45,6 +45,7 @@
 
 Genten::AlgParams::AlgParams() :
   exec_space(Execution_Space::default_type),
+  scalar_type(Scalar_Type::default_type),
   proc_grid(),
   sparse(true),
   method(Solver_Method::default_type),
@@ -147,6 +148,10 @@ void Genten::AlgParams::parse(std::vector<std::string>& args)
                               Genten::Execution_Space::num_types,
                               Genten::Execution_Space::types,
                               Genten::Execution_Space::names);
+  scalar_type = parse_ttb_enum(args, "--scalar-type", scalar_type,
+                               Genten::Scalar_Type::num_types,
+                               Genten::Scalar_Type::types,
+                               Genten::Scalar_Type::names);
   proc_grid = parse_ttb_indx_array(args, "--proc-grid", proc_grid, 1, INT_MAX);
   sparse = Genten::parse_ttb_bool(args, "--sparse", "--dense", sparse);
   method = parse_ttb_enum(args, "--method", method,
@@ -350,6 +355,7 @@ void Genten::AlgParams::parse(const ptree& input)
 
   // Generic options
   parse_ptree_enum<Execution_Space>(input, "exec-space", exec_space);
+  parse_ptree_enum<Scalar_Type>(input, "scalar-type", scalar_type);
   if (input.contains("proc-grid")) {
     std::vector<double> grid;
     parse_ptree_value(input, "proc-grid", grid, 1, INT_MAX);
@@ -568,6 +574,14 @@ void Genten::AlgParams::print_help(std::ostream& out)
       out << ", ";
   }
   out << std::endl;
+  out << "  --scalar-type <type> scalar type to run with: ";
+  for (unsigned i=0; i<Genten::Scalar_Type::num_types; ++i) {
+    out << Genten::Scalar_Type::names[i];
+    if (i != Genten::Scalar_Type::num_types-1)
+      out << ", ";
+  }
+  out << " (default is " << GENTEN_STRINGIFY(GENTEN_DEFAULT_SCALAR_TYPE)
+      << ")" << std::endl;
   out << "  --proc-grid <array>  number of MPI processors in each dimension"
       << std::endl;
   out << "  --sparse           whether tensor is sparse or dense" << std::endl;
@@ -803,6 +817,7 @@ void Genten::AlgParams::print(std::ostream& out) const
 {
   out << "Generic options: " << std::endl;
   out << "  exec-space = " << Genten::Execution_Space::names[exec_space] << std::endl;
+  out << "  scalar-type = " << Genten::Scalar_Type::names[scalar_type] << std::endl;
   out << "  proc-grid = " << proc_grid << std::endl;
   out << "  sparse = " << (sparse ? "true" : "false") << std::endl;
   out << "  method = " << Genten::Solver_Method::names[method] << std::endl;

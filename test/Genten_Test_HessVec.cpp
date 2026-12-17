@@ -55,15 +55,17 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace> struct TestHessVecT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestHessVecT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestHessVecT, genten_test_types);
 
-template <typename exec_space>
+template <typename ttb_real, typename exec_space>
 void RunHessVecDenseTest(Genten::Hess_Vec_Tensor_Method::type hess_vec_method,
                          const std::string &label) {
+  GENTEN_TEST_HOST_TYPES;
   DistContext::Barrier();
 
   const ttb_indx nd = 4;
@@ -119,7 +121,7 @@ void RunHessVecDenseTest(Genten::Hess_Vec_Tensor_Method::type hess_vec_method,
   cp_model_dense.hess_vec(u_dense, a, v);
 
   // Check hess-vec values
-  const ttb_real tol2 = 100.0 * MACHINE_EPSILON;
+  const ttb_real tol2 = 100.0 * std::numeric_limits<ttb_real>::epsilon();
   auto u_host = create_mirror_view(u);
   deep_copy(u_host, u);
   auto u_dense_host = create_mirror_view(u_dense);
@@ -139,6 +141,7 @@ void RunHessVecDenseTest(Genten::Hess_Vec_Tensor_Method::type hess_vec_method,
 }
 
 TYPED_TEST(TestHessVecT, HessVecDense) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   struct TestCase {
@@ -159,14 +162,15 @@ TYPED_TEST(TestHessVecT, HessVecDense) {
 
   for (const auto &tc : test_cases) {
     if (tc.run) {
-      RunHessVecDenseTest<exec_space>(tc.hess_vec_method, tc.label);
+      RunHessVecDenseTest<ttb_real,exec_space>(tc.hess_vec_method, tc.label);
     }
   }
 }
 
-template <typename exec_space>
+template <typename ttb_real, typename exec_space>
 void RunHessVecTest(Genten::Hess_Vec_Tensor_Method::type hess_vec_method,
                     const std::string &label) {
+  GENTEN_TEST_HOST_TYPES;
   DistContext::Barrier();
   Genten::DistTensorContext<ttb_real,exec_space> dtc;
 
@@ -232,7 +236,7 @@ void RunHessVecTest(Genten::Hess_Vec_Tensor_Method::type hess_vec_method,
   if (DistContext::rank() == 0) {
     // Finite-difference error scales as sqrt(eps), so scale the tolerance
     // chosen for double accordingly
-    const ttb_real tol = Impl::scale_tol(1e-6, 0.5);
+    const ttb_real tol = Impl::scale_tol<ttb_real>(1e-6, 0.5);
 
     auto u_host = create_mirror_view(u);
     deep_copy(u_host, u);
@@ -258,6 +262,7 @@ void RunHessVecTest(Genten::Hess_Vec_Tensor_Method::type hess_vec_method,
 }
 
 TYPED_TEST(TestHessVecT, HessVec) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   struct TestCase {
@@ -278,12 +283,13 @@ TYPED_TEST(TestHessVecT, HessVec) {
 
   for (const auto &tc : test_cases) {
     if (tc.run) {
-      RunHessVecTest<exec_space>(tc.hess_vec_method, tc.label);
+      RunHessVecTest<ttb_real,exec_space>(tc.hess_vec_method, tc.label);
     }
   }
 }
 
 TYPED_TEST(TestHessVecT, HessVecGaussNewton) {
+  GENTEN_TEST_TYPES;
   DistContext::Barrier();
 
   using exec_space = typename TestFixture::exec_space;
@@ -328,7 +334,7 @@ TYPED_TEST(TestHessVecT, HessVecGaussNewton) {
   cp_model_gn.hess_vec(u_gn, sol, v);
 
   // Check residuals are in fact 0
-  const ttb_real tol = 100.0 * MACHINE_EPSILON;
+  const ttb_real tol = 100.0 * std::numeric_limits<ttb_real>::epsilon();
   cp_model_full.update(sol);
   ttb_real residual = cp_model_full.value(sol);
   GENTEN_TRUE(FLOAT_EQ(residual, ttb_real(0.0), tol), "residual value correct");

@@ -225,6 +225,11 @@ static nlohmann::json json_schema = R"(
           "enum": ["cuda", "hip", "sycl", "openmp", "threads", "serial", "default"],
           "default": "default"
       },
+      "scalar-type": {
+          "description": "Scalar type to run with",
+          "enum": ["float", "double", "default"],
+          "default": "default"
+      },
       "proc-grid": {
           "description": "Number of MPI procesors in each dimension",
           "type": "array",

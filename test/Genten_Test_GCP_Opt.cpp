@@ -52,8 +52,9 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace> struct TestGcpOptT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestGcpOptT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestGcpOptT, genten_test_types);
@@ -71,9 +72,10 @@ TYPED_TEST_SUITE(TestGcpOptT, genten_test_types);
  *  solution, just check that when you multiply the factors together, you
  *  get the original tensor.
  */
-template <typename exec_space>
+template <typename ttb_real, typename exec_space>
 void RunGCPOptTest(const std::string &label, MTTKRP_Method::type mttkrp_method,
                    const GCP_LossFunction::type loss_type) {
+  GENTEN_TEST_HOST_TYPES;
   using host_exec_space = DefaultHostExecutionSpace;
 
   INFO_MSG("Creating a sparse tensor with data to model");
@@ -177,6 +179,7 @@ void RunGCPOptTest(const std::string &label, MTTKRP_Method::type mttkrp_method,
 }
 
 TYPED_TEST(TestGcpOptT, GCPOpt) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   struct TestCase {
@@ -198,7 +201,7 @@ TYPED_TEST(TestGcpOptT, GCPOpt) {
                                  GCP_LossFunction::Gaussian}};
 
   for (const auto &tc : test_cases) {
-    RunGCPOptTest<exec_space>(tc.label, tc.mttkrp_method, tc.loss_type);
+    RunGCPOptTest<ttb_real,exec_space>(tc.label, tc.mttkrp_method, tc.loss_type);
   }
 }
 

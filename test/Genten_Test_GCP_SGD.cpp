@@ -50,8 +50,9 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace> struct TestGcpSgdT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestGcpSgdT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestGcpSgdT, genten_test_types);
@@ -69,11 +70,12 @@ TYPED_TEST_SUITE(TestGcpSgdT, genten_test_types);
  *  solution, just check that when you multiply the factors together, you
  *  get the original tensor.
  */
-template <typename exec_space>
+template <typename ttb_real, typename exec_space>
 void RunGcpSgdTest(const std::string &label, GCP_Sampling::type sampling_type,
                    MTTKRP_All_Method::type mttkrp_all_method,
                    MTTKRP_Method::type mttkrp_method, const bool fuse,
                    const bool fuse_sa, const std::string& loss_type) {
+  GENTEN_TEST_HOST_TYPES;
   using host_exec_space = DefaultHostExecutionSpace;
 
   INFO_MSG("Creating a sparse tensor with data to model");
@@ -199,6 +201,7 @@ void RunGcpSgdTest(const std::string &label, GCP_Sampling::type sampling_type,
 }
 
 TYPED_TEST(TestGcpSgdT, GCP_SGD) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   struct TestCase {
@@ -236,7 +239,7 @@ TYPED_TEST(TestGcpSgdT, GCP_SGD) {
 
   for (const auto &tc : test_cases) {
     if (tc.run) {
-      RunGcpSgdTest<exec_space>(tc.label, tc.sampling_type,
+      RunGcpSgdTest<ttb_real,exec_space>(tc.label, tc.sampling_type,
                                 tc.mttkrp_all_method, tc.mttkrp_method, tc.fuse,
                                 tc.fuse_sa, tc.loss_type);
     }

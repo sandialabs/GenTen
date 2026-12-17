@@ -55,14 +55,16 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace>
+template <typename Config>
 struct TestMixedFormatsT : public ::testing::Test {
-  using exec_space = ExecSpace;
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestMixedFormatsT, genten_test_types);
 
 TYPED_TEST(TestMixedFormatsT, SptensorTensorKtensorInnerprod) {
+  GENTEN_TEST_TYPES;
   DistContext::Barrier();
 
   using exec_space = typename TestFixture::exec_space;
@@ -156,6 +158,7 @@ TYPED_TEST(TestMixedFormatsT, SptensorTensorKtensorInnerprod) {
 }
 
 TYPED_TEST(TestMixedFormatsT, SptensorKtensorTimesDivide) {
+  GENTEN_TEST_TYPES;
   DistContext::Barrier();
 
   using host_exec_space = DefaultHostExecutionSpace;
@@ -226,9 +229,10 @@ TYPED_TEST(TestMixedFormatsT, SptensorKtensorTimesDivide) {
   GENTEN_FLOAT_EQ(oTest.value(2), 1.0, "divide() element 2 OK");
 }
 
-template <typename exec_space>
+template <typename ttb_real, typename exec_space>
 void RunTensorKtensorMTTKRP(const TensorLayout layout, const char *label)
 {
+  GENTEN_TEST_HOST_TYPES;
   DistContext::Barrier();
 
   using host_exec_space = DefaultHostExecutionSpace;
@@ -381,13 +385,15 @@ void RunTensorKtensorMTTKRP(const TensorLayout layout, const char *label)
 }
 
 TYPED_TEST(TestMixedFormatsT, TensorKtensorMTTKRP) {
+  GENTEN_TEST_TYPES;
    using exec_space = typename TestFixture::exec_space;
 
-   RunTensorKtensorMTTKRP<exec_space>(TensorLayout::Left, "TensorLayout::Left");
-   RunTensorKtensorMTTKRP<exec_space>(TensorLayout::Right, "TensorLayout::Right");
+   RunTensorKtensorMTTKRP<ttb_real,exec_space>(TensorLayout::Left, "TensorLayout::Left");
+   RunTensorKtensorMTTKRP<ttb_real,exec_space>(TensorLayout::Right, "TensorLayout::Right");
 }
 
 TYPED_TEST(TestMixedFormatsT, TensorPermAminoAcid) {
+  GENTEN_TEST_TYPES;
    using exec_space = typename TestFixture::exec_space;
    DistContext::Barrier();
 
@@ -448,6 +454,7 @@ TYPED_TEST(TestMixedFormatsT, TensorPermAminoAcid) {
 }
 
 TYPED_TEST(TestMixedFormatsT, TensorPhanAminoAcid) {
+  GENTEN_TEST_TYPES;
    using exec_space = typename TestFixture::exec_space;
    DistContext::Barrier();
 
@@ -507,6 +514,7 @@ TYPED_TEST(TestMixedFormatsT, TensorPhanAminoAcid) {
 }
 
 TYPED_TEST(TestMixedFormatsT, LayoutRightTensorAminoAcid) {
+  GENTEN_TEST_TYPES;
    using exec_space = typename TestFixture::exec_space;
    DistContext::Barrier();
 
@@ -557,9 +565,10 @@ TYPED_TEST(TestMixedFormatsT, LayoutRightTensorAminoAcid) {
   GENTEN_ASSERT_REAL_EQ_N(nrml, nrmr, Xl.numel());
 }
 
-template <typename exec_space>
+template <typename ttb_real, typename exec_space>
 void RunMTTKRPTypeTest(MTTKRP_Method::type mttkrp_method,
                        const std::string &label) {
+  GENTEN_TEST_HOST_TYPES;
   DistContext::Barrier();
 
   using host_exec_space = DefaultHostExecutionSpace;
@@ -748,6 +757,7 @@ void RunMTTKRPTypeTest(MTTKRP_Method::type mttkrp_method,
 }
 
 TYPED_TEST(TestMixedFormatsT, MTTKRP_Type) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   struct TestCase {
@@ -768,14 +778,15 @@ TYPED_TEST(TestMixedFormatsT, MTTKRP_Type) {
 
   for (const auto &tc : test_cases) {
     if (tc.run) {
-      RunMTTKRPTypeTest<exec_space>(tc.mttkrp_method, tc.label);
+      RunMTTKRPTypeTest<ttb_real,exec_space>(tc.mttkrp_method, tc.label);
     }
   }
 }
 
-template <typename exec_space>
+template <typename ttb_real, typename exec_space>
 void RunMTTKRAllTypeTest(MTTKRP_All_Method::type mttkrp_method,
                          const std::string &label) {
+  GENTEN_TEST_HOST_TYPES;
   DistContext::Barrier();
 
   using host_exec_space = DefaultHostExecutionSpace;
@@ -931,6 +942,7 @@ void RunMTTKRAllTypeTest(MTTKRP_All_Method::type mttkrp_method,
 }
 
 TYPED_TEST(TestMixedFormatsT, MTTKRP_All_Type) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   struct TestCase {
@@ -950,7 +962,7 @@ TYPED_TEST(TestMixedFormatsT, MTTKRP_All_Type) {
 
   for (const auto &tc : test_cases) {
     if (tc.run) {
-      RunMTTKRAllTypeTest<exec_space>(tc.mttkrp_method, tc.label);
+      RunMTTKRAllTypeTest<ttb_real,exec_space>(tc.mttkrp_method, tc.label);
     }
   }
 }

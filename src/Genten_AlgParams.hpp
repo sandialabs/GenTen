@@ -59,6 +59,7 @@ namespace Genten {
 
     // Generic options
     Execution_Space::type exec_space; // Chosen execution space
+    Scalar_Type::type scalar_type; // Chosen scalar type
     IndxArray proc_grid; // User-defined processor grid
     bool sparse;         // Sparse (or dense) tensor
     Solver_Method::type method; // Solver method ("cp-als", "gcp-sgd", ...)

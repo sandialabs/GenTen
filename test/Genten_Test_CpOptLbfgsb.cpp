@@ -49,13 +49,18 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace> struct TestCpOptLbfgsbT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestCpOptLbfgsbT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestCpOptLbfgsbT, genten_test_types);
 
-static void evaluateResult(const ttb_real stopTol, const Ktensor &result) {
+template <typename ttb_real>
+static void
+evaluateResult(const double stopTol,
+               const KtensorT<ttb_real, DefaultHostExecutionSpace> &result) {
+  GENTEN_TEST_HOST_TYPES;
   constexpr ttb_real tol = 2.5e-3;
 
   // Check the final weights, which can be in any order.
@@ -178,6 +183,7 @@ static void evaluateResult(const ttb_real stopTol, const Ktensor &result) {
  */
 
 TYPED_TEST(TestCpOptLbfgsbT, CpOptLbfgsb) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
   using host_exec_space = DefaultHostExecutionSpace;
 
