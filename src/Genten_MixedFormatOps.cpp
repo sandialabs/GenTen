@@ -53,7 +53,7 @@
 #include "Genten_Sptensor.hpp"
 
 #include "Genten_MTTKRP.hpp"
-#include "Genten_MathLibs_Wpr.hpp"
+#include "Genten_Blas.hpp"
 
 #ifdef HAVE_CALIPER
 #include <caliper/cali.h>

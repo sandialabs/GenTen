@@ -53,6 +53,7 @@
 
 #include "CMakeInclude.h"
 #include "Genten_Kokkos.hpp"
+#include "Genten_ScalarTraits.hpp"
 
 namespace Genten {
   typedef Kokkos::DefaultExecutionSpace DefaultExecutionSpace;
