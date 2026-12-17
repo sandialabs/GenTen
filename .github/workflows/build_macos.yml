@@ -59,6 +59,7 @@ jobs:
         -DKokkos_ENABLE_OPENMP=${{ matrix.openmp }}
         -DKokkos_ENABLE_SERIAL=${{ matrix.serial }}
         -DENABLE_PYTHON=ON
+        -DSCALAR_TYPES="double;float"
         -S ${{ github.workspace }}
 
     - name: Build

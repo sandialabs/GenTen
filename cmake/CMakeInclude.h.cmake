@@ -102,7 +102,7 @@
 
 // Default floating-point (scalar) type.  The library is templated on the
 // scalar type (the template parameter is always named ttb_real) and is
-// explicitly instantiated on each of the types in SCALAR_TYPES (see
+// explicitly instantiated on it and each of the types in SCALAR_TYPES (see
 // GENTEN_FOR_EACH_SCALAR_TYPE and HAVE_SCALAR_* below).  The default scalar
 // type is used for convenience typedefs (e.g., Genten::Ktensor), by
 // non-templated code such as the python and matlab interfaces, and by the

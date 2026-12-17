@@ -100,10 +100,12 @@ ELSE()
   SET(GENTEN_FLOAT_TYPE "double")
 ENDIF()
 
-# All of the scalar types GenTen is instantiated on (the default scalar type is
-# always included)
-SET(SCALAR_TYPES "double;float" CACHE STRING
-  "Scalar types to instantiate GenTen on (semicolon separated list of float and/or double)")
+# All of the scalar types GenTen is instantiated on.  The default scalar type is
+# always included, so by default GenTen is only instantiated on that type.  Add
+# other types here to instantiate on them as well, e.g.,
+# -D SCALAR_TYPES="double;float".
+SET(SCALAR_TYPES "" CACHE STRING
+  "Additional scalar types to instantiate GenTen on, besides FLOAT_TYPE (semicolon separated list of float and/or double)")
 SET(GENTEN_SCALAR_TYPES ${GENTEN_FLOAT_TYPE} ${SCALAR_TYPES})
 LIST(REMOVE_DUPLICATES GENTEN_SCALAR_TYPES)
 SET(GENTEN_FOR_EACH_SCALAR_TYPE_BODY "")
