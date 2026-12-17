@@ -67,7 +67,7 @@ TEST(TestIOtext, Sptensor) {
   ASSERT_EQ(oSpt.subscript(4, 0), 3);
   ASSERT_EQ(oSpt.subscript(4, 1), 0);
   ASSERT_EQ(oSpt.subscript(4, 2), 1);
-  ASSERT_FLOAT_EQ(oSpt.value(4), 5.0);
+  GENTEN_ASSERT_REAL_EQ(oSpt.value(4), 5.0);
 
   const std::string output_path = "tmp_Test_IOtext.txt";
   export_sptensor(output_path, oSpt);
@@ -88,7 +88,7 @@ TEST(TestIOtext, FacMatrix) {
   double dExpectedValue = 0.1;
   for (ttb_indx j = 0; j < oFM.nCols(); j++) {
     for (ttb_indx i = 0; i < oFM.nRows(); i++) {
-      ASSERT_FLOAT_EQ(oFM.entry(i, j), dExpectedValue);
+      GENTEN_ASSERT_REAL_EQ(oFM.entry(i, j), dExpectedValue);
       dExpectedValue += 0.1;
     }
   }
@@ -107,12 +107,12 @@ TEST(TestIOtext, Ktensor) {
   import_ktensor(input_path, oK);
   ASSERT_EQ(oK.ndims(), 3);
   ASSERT_EQ(oK.ncomponents(), 2);
-  ASSERT_FLOAT_EQ(oK.weights(0), 1.0);
-  ASSERT_FLOAT_EQ(oK.weights(1), 2.0);
+  GENTEN_ASSERT_REAL_EQ(oK.weights(0), 1.0);
+  GENTEN_ASSERT_REAL_EQ(oK.weights(1), 2.0);
 
-  ASSERT_FLOAT_EQ(oK[0].entry(1, 1), 0.9);
-  ASSERT_FLOAT_EQ(oK[1].entry(0, 1), 2.0);
-  ASSERT_FLOAT_EQ(oK[2].entry(2, 0), 0.03);
+  GENTEN_ASSERT_REAL_EQ(oK[0].entry(1, 1), 0.9);
+  GENTEN_ASSERT_REAL_EQ(oK[1].entry(0, 1), 2.0);
+  GENTEN_ASSERT_REAL_EQ(oK[2].entry(2, 0), 0.03);
 
   const std::string output_path = "tmp_Test_IOtext.txt";
   export_ktensor(output_path, oK);

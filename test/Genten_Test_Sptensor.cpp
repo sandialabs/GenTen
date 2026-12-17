@@ -73,7 +73,7 @@ TEST(TestSptensor, LengthConstructor) {
 
   ASSERT_EQ(st_distributed.global_nnz(), 5);
   ASSERT_EQ(st_distributed.global_numel(), 3 * 4 * 5);
-  ASSERT_FLOAT_EQ(st_distributed.global_numel_float(), 3 * 4 * 5);
+  GENTEN_ASSERT_REAL_EQ(st_distributed.global_numel_float(), 3 * 4 * 5);
   if (DistContext::nranks() > 1) {
     ASSERT_NE(st_distributed.global_numel(), st_distributed.numel());
   }
@@ -303,8 +303,8 @@ TYPED_TEST(TestSpTensorT, SpTensorFromKruskalTensor) {
                x.subscript(1,0) == 1 && x.subscript(1,1) == 1 &&  x.subscript(1,2) == 1) ||
               (x.subscript(0,0) == 1 && x.subscript(0,1) == 1 &&  x.subscript(0,2) == 1 &&
                x.subscript(1,0) == 0 && x.subscript(1,1) == 0 &&  x.subscript(1,2) == 0));
-  ASSERT_FLOAT_EQ(x.value(0),1.0);
-  ASSERT_FLOAT_EQ(x.value(1),1.0);
+  GENTEN_ASSERT_REAL_EQ(x.value(0),1.0);
+  GENTEN_ASSERT_REAL_EQ(x.value(1),1.0);
 
   // Create second sparse reconstruction using sparsity pattern from x and check values
   SptensorT<ttb_real,exec_space> x_dev2(x_dev, kt_dev);
@@ -315,8 +315,8 @@ TYPED_TEST(TestSpTensorT, SpTensorFromKruskalTensor) {
                x2.subscript(1,0) == 1 && x2.subscript(1,1) == 1 &&  x2.subscript(1,2) == 1) ||
               (x2.subscript(0,0) == 1 && x2.subscript(0,1) == 1 &&  x2.subscript(0,2) == 1 &&
                x2.subscript(1,0) == 0 && x2.subscript(1,1) == 0 &&  x2.subscript(1,2) == 0));
-  ASSERT_FLOAT_EQ(x2.value(0),1.0);
-  ASSERT_FLOAT_EQ(x2.value(1),1.0);
+  GENTEN_ASSERT_REAL_EQ(x2.value(0),1.0);
+  GENTEN_ASSERT_REAL_EQ(x2.value(1),1.0);
 }
 
 TYPED_TEST(TestSpTensorT, SpTensorImportToRoot) {
@@ -364,7 +364,7 @@ TYPED_TEST(TestSpTensorT, SpTensorImportToRoot) {
       for (ttb_indx i=0; i<nz; ++i) {
         const ttb_indx ind = Xi.index(X.getSubscripts(i));
         ASSERT_TRUE(ind < nz); // ind >= nz means indices were not found
-        ASSERT_FLOAT_EQ(Xi.value(ind),X.value(i));
+        GENTEN_ASSERT_REAL_EQ(Xi.value(ind),X.value(i));
       }
     }
   }

@@ -230,7 +230,9 @@ void RunHessVecTest(Genten::Hess_Vec_Tensor_Method::type hess_vec_method,
   u_fd = dtc.template importToRoot<exec_space>(u_fd_dist);
 
   if (DistContext::rank() == 0) {
-    const ttb_real tol = 1e-6;
+    // Finite-difference error scales as sqrt(eps), so scale the tolerance
+    // chosen for double accordingly
+    const ttb_real tol = Impl::scale_tol(1e-6, 0.5);
 
     auto u_host = create_mirror_view(u);
     deep_copy(u_host, u);

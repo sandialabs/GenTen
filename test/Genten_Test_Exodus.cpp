@@ -173,8 +173,8 @@ if(false){
       for(int inode = 0; inode < 4; inode++)
       {
 	index[0] = inode;
-	ASSERT_FLOAT_EQ(exo_tensor[index], vals[itime][ivar][inode]);
-	ASSERT_FLOAT_EQ(bin_tensor[index], vals[itime][ivar][inode]);
+	GENTEN_ASSERT_REAL_EQ(exo_tensor[index], vals[itime][ivar][inode]);
+	GENTEN_ASSERT_REAL_EQ(bin_tensor[index], vals[itime][ivar][inode]);
       }
     }
   }
@@ -341,8 +341,8 @@ TYPED_TEST(TestExodusT, TensorFromExodusParallel) {
         {
 	  index[0] = inode;
 	  double val = all_vals[itime][ivar][inode+3*rank];
-	  ASSERT_FLOAT_EQ(exo_tensor[index], val);
-	  ASSERT_FLOAT_EQ(bin_tensor[index], val);
+	  GENTEN_ASSERT_REAL_EQ(exo_tensor[index], val);
+	  GENTEN_ASSERT_REAL_EQ(bin_tensor[index], val);
 	}
       }
     }

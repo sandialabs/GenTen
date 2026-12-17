@@ -137,7 +137,8 @@ void Genten_Test_MomentTensorImpl(int infolevel) {
               Genten::create_and_compute_moment_tensor(x, blockSize, teamSize);
             // Genten::print_tensor(refactoredAlgoRes, std::cout, "refactoredAlgoRes");
 
-            constexpr auto epsilon = 1.0E-10;
+            // Tolerance chosen for double, scaled to the precision of ttb_real
+            const ttb_real epsilon = Impl::scale_tol(1.0e-10);
             const auto tensorsAreEqual =
               naiveAlgoRes.getValues().isEqual(
                 refactoredAlgoRes.getValues(), epsilon

@@ -256,7 +256,7 @@ TEST(TestTensor, Norm) {
   t[0] = 1.0;
   t[1] = 3.0;
 
-  ASSERT_FLOAT_EQ(t.norm(), std::sqrt(10.0));
+  GENTEN_ASSERT_REAL_EQ(t.norm(), std::sqrt(10.0));
 }
 
 TYPED_TEST(TestTensorT, DenseTensorFromSparseTensor) {
@@ -279,7 +279,7 @@ TYPED_TEST(TestTensorT, DenseTensorFromSparseTensor) {
   SptensorT<ttb_real,exec_space> st_dev = create_mirror_view(exec_space(), st);
   deep_copy(st_dev, st);
   TensorT<ttb_real,exec_space> t_dev(st_dev);
-  ASSERT_FLOAT_EQ(t_dev.norm(), st_dev.norm());
+  GENTEN_ASSERT_REAL_EQ(t_dev.norm(), st_dev.norm());
 }
 
 TYPED_TEST(TestTensorT, DenseTensorFromKruskalTensor) {
@@ -305,12 +305,12 @@ TYPED_TEST(TestTensorT, DenseTensorFromKruskalTensor) {
   sub[0] = 0;
   sub[1] = 0;
 
-  ASSERT_FLOAT_EQ(t[sub], compute_Ktensor_value(kt, sub));
+  GENTEN_ASSERT_REAL_EQ(t[sub], compute_Ktensor_value(kt, sub));
 
   sub[0] = 0;
   sub[1] = 1;
 
-  ASSERT_FLOAT_EQ(t[sub], compute_Ktensor_value(kt, sub));
+  GENTEN_ASSERT_REAL_EQ(t[sub], compute_Ktensor_value(kt, sub));
 }
 
 } // namespace UnitTests

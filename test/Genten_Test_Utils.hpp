@@ -44,6 +44,11 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cmath>
+#include <iomanip>
+#include <limits>
+
 // Scalar type used by this (non-templated) file
 typedef Genten::DefaultScalarType ttb_real;
 
@@ -126,7 +131,20 @@ using genten_test_types = testing_types_pack_6;
 
 #define GENTEN_FLOAT_EQ(lhs, rhs, msg)                                         \
   Impl::test_message(msg, __LINE__, __FILE__);                                 \
-  ASSERT_FLOAT_EQ(lhs, rhs)
+  GENTEN_ASSERT_REAL_EQ(lhs, rhs)
+
+// Assert two real values are equal to the relative tolerance
+// Impl::real_eq_tol(), appropriate for the scalar type ttb_real.  Use this
+// instead of ASSERT_FLOAT_EQ, whose tolerance is fixed by the type float.
+#define GENTEN_ASSERT_REAL_EQ(lhs, rhs)                                        \
+  ASSERT_PRED_FORMAT2(::Genten::UnitTests::Impl::assert_real_eq, lhs, rhs)
+
+// Same as GENTEN_ASSERT_REAL_EQ, but for values that are sums of n terms
+// computed in different ways (e.g., inner products or MTTKRPs of large
+// tensors), whose rounding errors grow with n.  The relative tolerance is
+// Impl::real_eq_tol(n).
+#define GENTEN_ASSERT_REAL_EQ_N(lhs, rhs, n)                                   \
+  ASSERT_PRED_FORMAT3(::Genten::UnitTests::Impl::assert_real_eq_n, lhs, rhs, n)
 
 #define GENTEN_THROW(statement, expected_exception, msg)                       \
   Impl::test_message(msg, __LINE__, __FILE__);                                 \
@@ -191,6 +209,69 @@ std::string make_verbose_message(const char *msg, const int line,
   oss << msg << " (File: " << file_name << ", Line: " << line << ")";
 
   return oss.str();
+}
+
+// Machine epsilon of the scalar type the tests use
+constexpr double eps = std::numeric_limits<ttb_real>::epsilon();
+
+// Scale a tolerance chosen for double precision to the precision of ttb_real.
+// Use power = 1 for tolerances on rounding errors, and power = 1/2 for
+// tolerances on errors that scale as sqrt(eps), such as forward finite
+// differences.  For double, the tolerance is returned unchanged.
+inline ttb_real scale_tol(const double tol_double, const double power = 1.0) {
+  return tol_double *
+    std::pow(eps / std::numeric_limits<double>::epsilon(), power);
+}
+
+// Relative tolerance used by GENTEN_ASSERT_REAL_EQ.  The tests historically
+// used ASSERT_FLOAT_EQ, which with double values checks agreement to about
+// 4 single-precision ULPs.  Keep that tolerance for double, but use a modest
+// multiple of machine epsilon for lower precision types, where 4 ULPs is too
+// tight for values computed in different ways (e.g., summation orders).
+inline double real_eq_tol() {
+  return std::max(4.0 * std::numeric_limits<float>::epsilon(), 100.0 * eps);
+}
+
+// Relative tolerance used by GENTEN_ASSERT_REAL_EQ_N for sums of n terms.  The
+// rounding error of such sums typically grows like sqrt(n)*eps.
+inline double real_eq_tol(const double n) {
+  return std::max(real_eq_tol(), std::sqrt(n) * eps);
+}
+
+template <typename T1, typename T2>
+::testing::AssertionResult real_eq_tol_impl(const char *lhs_expr,
+                                            const char *rhs_expr,
+                                            const T1 &lhs, const T2 &rhs,
+                                            const double rel_tol) {
+  const double a = lhs;
+  const double b = rhs;
+  const double diff = std::fabs(a - b);
+  const double tol = rel_tol * std::max(std::fabs(a), std::fabs(b));
+  if (a == b || diff <= tol)
+    return ::testing::AssertionSuccess();
+  return ::testing::AssertionFailure()
+         << "Expected " << lhs_expr << " and " << rhs_expr
+         << " to be equal to relative tolerance " << rel_tol << "\n  "
+         << lhs_expr << " = " << std::setprecision(17) << a << "\n  "
+         << rhs_expr << " = " << b << "\n  relative difference = "
+         << diff / std::max(std::fabs(a), std::fabs(b));
+}
+
+template <typename T1, typename T2>
+::testing::AssertionResult assert_real_eq(const char *lhs_expr,
+                                          const char *rhs_expr,
+                                          const T1 &lhs, const T2 &rhs) {
+  return real_eq_tol_impl(lhs_expr, rhs_expr, lhs, rhs, real_eq_tol());
+}
+
+template <typename T1, typename T2, typename T3>
+::testing::AssertionResult assert_real_eq_n(const char *lhs_expr,
+                                            const char *rhs_expr,
+                                            const char * /* n_expr */,
+                                            const T1 &lhs, const T2 &rhs,
+                                            const T3 &n) {
+  return real_eq_tol_impl(lhs_expr, rhs_expr, lhs, rhs,
+                          real_eq_tol(double(n)));
 }
 
 KOKKOS_INLINE_FUNCTION

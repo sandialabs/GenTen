@@ -40,6 +40,9 @@
 
 #pragma once
 
+#include <cmath>
+#include <limits>
+
 #include "Genten_Ktensor.hpp"
 #include "Genten_MixedFormatOps.hpp"
 #include "Genten_HessVec.hpp"
@@ -335,7 +338,12 @@ namespace Genten {
     }
     else if (algParams.hess_vec_method == Hess_Vec_Method::FiniteDifference)
     {
-      const ttb_real h = 1.0e-7;
+      // Finite-difference step:  1e-7 for double, scaled by the square root
+      // of the ratio of machine epsilons for other precisions (forward
+      // differences are most accurate for h ~ sqrt(eps))
+      const double eps_ratio = double(std::numeric_limits<ttb_real>::epsilon()) /
+        std::numeric_limits<double>::epsilon();
+      const ttb_real h = 1.0e-7 * std::sqrt(eps_ratio);
       const ttb_indx nc = M.ncomponents();
 
       KtensorT<ttb_real,exec_space> Mp(nc, nd, X.size(), M.getProcessorMap()),

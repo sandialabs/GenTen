@@ -147,13 +147,13 @@ TEST(TestArray, AssignmentOperatorScalar) {
   Array arr(5, 0.0);
   ASSERT_EQ(arr.size(), 5);
   for (ttb_indx i = 0; i < arr.size(); ++i) {
-    ASSERT_FLOAT_EQ(arr[i], 0.0);
+    GENTEN_ASSERT_REAL_EQ(arr[i], 0.0);
   }
 
   arr = 0.5;
   ASSERT_EQ(arr.size(), 5);
   for (ttb_indx i = 0; i < arr.size(); ++i) {
-    ASSERT_FLOAT_EQ(arr[i], 0.5);
+    GENTEN_ASSERT_REAL_EQ(arr[i], 0.5);
   }
 }
 
@@ -165,7 +165,7 @@ TEST(TestArray, Reset) {
   arr = Array(3, 0.5);
   ASSERT_EQ(arr.size(), 3);
   for (ttb_indx i = 0; i < arr.size(); ++i) {
-    ASSERT_FLOAT_EQ(arr[i], 0.5);
+    GENTEN_ASSERT_REAL_EQ(arr[i], 0.5);
   }
 
   arr = Array(0, 0.0);
@@ -191,7 +191,7 @@ TEST(TestArray, OperatorSubscriptNonConst) {
   }
 
   for (int i = 0; i < 5; ++i) {
-    ASSERT_FLOAT_EQ(arr[i], static_cast<ttb_real>(i));
+    GENTEN_ASSERT_REAL_EQ(arr[i], static_cast<ttb_real>(i));
   }
 }
 
@@ -207,7 +207,7 @@ TYPED_TEST(TestArrayT, NormTwo) {
   using exec_space = typename TestFixture::exec_space;
   ArrayT<ttb_real,exec_space> arr_dev = create_mirror_view(exec_space(), arr);
   deep_copy(arr_dev, arr);
-  ASSERT_FLOAT_EQ(arr_dev.norm(NormTwo), ans);
+  GENTEN_ASSERT_REAL_EQ(arr_dev.norm(NormTwo), ans);
 }
 
 TYPED_TEST(TestArrayT, NormOne) {
@@ -221,7 +221,7 @@ TYPED_TEST(TestArrayT, NormOne) {
   using exec_space = typename TestFixture::exec_space;
   ArrayT<ttb_real,exec_space> arr_dev = create_mirror_view(exec_space(), arr);
   deep_copy(arr_dev, arr);
-  ASSERT_FLOAT_EQ(arr_dev.norm(NormOne), ans);
+  GENTEN_ASSERT_REAL_EQ(arr_dev.norm(NormOne), ans);
 }
 
 TEST(TestArray, NormInf) {
@@ -234,7 +234,7 @@ TEST(TestArray, NormInf) {
 
   ans = 4.0 / 11.0;
 
-  ASSERT_FLOAT_EQ(arr.norm(NormInf), ans);
+  GENTEN_ASSERT_REAL_EQ(arr.norm(NormInf), ans);
 }
 
 TEST(TestArray, NNZ) {
@@ -259,7 +259,7 @@ TEST(TestArray, Dot) {
     ans += 2.0 * arr_a[i];
   }
 
-  ASSERT_FLOAT_EQ(arr_a.dot(arr_b), ans);
+  GENTEN_ASSERT_REAL_EQ(arr_a.dot(arr_b), ans);
 }
 
 TEST(TestArray, Equal) {

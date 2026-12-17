@@ -88,7 +88,7 @@ TEST(TestKtensor, FactorsAndWeights) {
   kt[2].entry(2, 1) = 3.0;
   kt[1].entry(1, 1) = 4.0;
   ASSERT_EQ(kt[2].entry(2, 1), 3.0);
-  ASSERT_FLOAT_EQ(kt.normFsq(), 48 * 48);
+  GENTEN_ASSERT_REAL_EQ(kt.normFsq(), 48 * 48);
 }
 
 TEST(TestKtensor, CopyConstructor) {
@@ -105,7 +105,7 @@ TEST(TestKtensor, CopyConstructor) {
   ASSERT_EQ(kt_copy.ncomponents(), kt.ncomponents());
   ASSERT_EQ(kt_copy.ndims(), kt.ndims());
   ASSERT_EQ(kt_copy.weights(0), 1.0);
-  ASSERT_FLOAT_EQ(kt_copy[0].entry(0, 0), 1.0);
+  GENTEN_ASSERT_REAL_EQ(kt_copy[0].entry(0, 0), 1.0);
 }
 
 TEST(TestKtensor, AssignmentOperator) {
@@ -123,7 +123,7 @@ TEST(TestKtensor, AssignmentOperator) {
   ASSERT_EQ(kt_copy.ncomponents(), kt.ncomponents());
   ASSERT_EQ(kt_copy.ndims(), kt.ndims());
   ASSERT_EQ(kt_copy.weights(0), 1.0);
-  ASSERT_FLOAT_EQ(kt_copy[0].entry(0, 0), 1.0);
+  GENTEN_ASSERT_REAL_EQ(kt_copy[0].entry(0, 0), 1.0);
 }
 
 TEST(TestKtensor, Arrange) {
@@ -153,17 +153,17 @@ TEST(TestKtensor, Arrange) {
   kt[2].entry(1, 2) = 8.0;
   kt[2].entry(2, 2) = 9.0;
 
-  ASSERT_FLOAT_EQ(kt.normFsq(), 3443252.0);
+  GENTEN_ASSERT_REAL_EQ(kt.normFsq(), 3443252.0);
 
   kt.arrange();
 
-  ASSERT_FLOAT_EQ(kt.weights(0), 3.0);
-  ASSERT_FLOAT_EQ(kt.weights(1), 2.0);
-  ASSERT_FLOAT_EQ(kt.weights(2), 1.0);
-  ASSERT_FLOAT_EQ(kt[0].entry(0, 0), 3.0);
-  ASSERT_FLOAT_EQ(kt[0].entry(0, 1), 2.0);
-  ASSERT_FLOAT_EQ(kt[0].entry(0, 2), 1.0);
-  ASSERT_FLOAT_EQ(kt.normFsq(), 3443252.0);
+  GENTEN_ASSERT_REAL_EQ(kt.weights(0), 3.0);
+  GENTEN_ASSERT_REAL_EQ(kt.weights(1), 2.0);
+  GENTEN_ASSERT_REAL_EQ(kt.weights(2), 1.0);
+  GENTEN_ASSERT_REAL_EQ(kt[0].entry(0, 0), 3.0);
+  GENTEN_ASSERT_REAL_EQ(kt[0].entry(0, 1), 2.0);
+  GENTEN_ASSERT_REAL_EQ(kt[0].entry(0, 2), 1.0);
+  GENTEN_ASSERT_REAL_EQ(kt.normFsq(), 3443252.0);
 }
 
 } // namespace UnitTests

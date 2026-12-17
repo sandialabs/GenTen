@@ -53,6 +53,10 @@
 // Scalar type used by this (non-templated) file
 typedef Genten::DefaultScalarType ttb_real;
 
+// Turn the (macro) name of a type into a string
+#define GENTEN_DRIVER_STRINGIFY_IMPL(x) #x
+#define GENTEN_DRIVER_STRINGIFY(x) GENTEN_DRIVER_STRINGIFY_IMPL(x)
+
 
 void print_banner(std::ostream& out)
 {
@@ -361,8 +365,22 @@ int main_driver(Genten::AlgParams& algParams,
     if (testing_input_o) {
       auto testing_input = *testing_input_o;
 
+      // Tests may depend on the scalar type (e.g., iteration counts), so a
+      // test given under the name of the default scalar type replaces the
+      // default one
+      const std::string scalar_name =
+        GENTEN_DRIVER_STRINGIFY(GENTEN_DEFAULT_SCALAR_TYPE);
+      const auto scalar_testing_input =
+        testing_input.get_child_optional(scalar_name);
+      auto get_test = [&](const std::string& name) -> Genten::ptree {
+        auto test = scalar_testing_input.get_child_optional(name);
+        if (test)
+          return test;
+        return testing_input.get_child_optional(name);
+      };
+
       // Final fit
-      auto fit_input_o = testing_input.get_child_optional("final-fit");
+      Genten::ptree fit_input_o = get_test("final-fit");
       if (fit_input_o) {
         auto fit_input = *fit_input_o;
         double fit_expected = fit_input.get<double>("value");
@@ -387,7 +405,7 @@ int main_driver(Genten::AlgParams& algParams,
       }
 
       // Final residual
-      auto res_input_o = testing_input.get_child_optional("final-residual");
+      Genten::ptree res_input_o = get_test("final-residual");
       if (res_input_o) {
         auto res_input = *res_input_o;
         double res_expected = res_input.get<double>("value");
@@ -412,8 +430,8 @@ int main_driver(Genten::AlgParams& algParams,
       }
 
       // Final gradient norm
-      auto grad_input_o =
-        testing_input.get_child_optional("final-gradient-norm");
+      Genten::ptree grad_input_o =
+        get_test("final-gradient-norm");
       if (grad_input_o) {
         auto grad_input = *grad_input_o;
         double grad_expected = grad_input.get<double>("value");
@@ -438,7 +456,7 @@ int main_driver(Genten::AlgParams& algParams,
       }
 
       // Number of iterations
-      auto itr_input_o = testing_input.get_child_optional("iterations");
+      Genten::ptree itr_input_o = get_test("iterations");
       if (itr_input_o) {
         auto itr_input = *itr_input_o;
         int itr_expected = itr_input.get<int>("value");

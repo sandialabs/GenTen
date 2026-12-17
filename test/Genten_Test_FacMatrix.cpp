@@ -73,7 +73,7 @@ TEST(TestFacMatrix, DataConstructor) {
   double val = 1;
   for (ttb_indx j = 0; j < fm.nRows(); ++j) {
     for (ttb_indx i = 0; i < fm.nCols(); ++i) {
-      ASSERT_FLOAT_EQ(fm.entry(i, j), val);
+      GENTEN_ASSERT_REAL_EQ(fm.entry(i, j), val);
       ++val;
     }
   }
@@ -97,10 +97,10 @@ TEST(TestFacMatrix, Resize) {
 TEST(TestFacMatrix, AssignmentOperator) {
   FacMatrix fm(2, 2);
   fm = 5;
-  ASSERT_FLOAT_EQ(fm.entry(0, 0), 5);
-  ASSERT_FLOAT_EQ(fm.entry(0, 1), 5);
-  ASSERT_FLOAT_EQ(fm.entry(1, 0), 5);
-  ASSERT_FLOAT_EQ(fm.entry(1, 1), 5);
+  GENTEN_ASSERT_REAL_EQ(fm.entry(0, 0), 5);
+  GENTEN_ASSERT_REAL_EQ(fm.entry(0, 1), 5);
+  GENTEN_ASSERT_REAL_EQ(fm.entry(1, 0), 5);
+  GENTEN_ASSERT_REAL_EQ(fm.entry(1, 1), 5);
 }
 
 TEST(TestFacMatrix, Reset) {
@@ -111,7 +111,7 @@ TEST(TestFacMatrix, Reset) {
   fm = 3;
   ASSERT_EQ(fm.nRows(), 1);
   ASSERT_EQ(fm.nCols(), 1);
-  ASSERT_FLOAT_EQ(fm.entry(0, 0), 3);
+  GENTEN_ASSERT_REAL_EQ(fm.entry(0, 0), 3);
 }
 
 TYPED_TEST(TestFacMatrixT, Gramian) {
@@ -134,7 +134,7 @@ TYPED_TEST(TestFacMatrixT, Gramian) {
 
   for (ttb_indx j = 0; j < fm_e.nCols(); j++) {
     for (ttb_indx i = 0; i < fm_e.nRows(); i++) {
-      ASSERT_FLOAT_EQ(fm_e.entry(i, j), fm_d.entry(i, j));
+      GENTEN_ASSERT_REAL_EQ(fm_e.entry(i, j), fm_d.entry(i, j));
     }
   }
 }
@@ -262,7 +262,7 @@ TYPED_TEST(TestFacMatrixT, HadamardProduct) {
   ttb_real val = 0.1;
   for (ttb_indx j = 0; j < fm_f.nCols(); j++) {
     for (ttb_indx i = 0; i < fm_f.nRows(); i++) {
-      ASSERT_FLOAT_EQ(fm_f.entry(i, j), 2 * val);
+      GENTEN_ASSERT_REAL_EQ(fm_f.entry(i, j), 2 * val);
       val += 0.1;
     }
   }
@@ -279,7 +279,7 @@ TEST(TestFacMatrix, Transpose) {
 
   for (ttb_indx j = 0; j < fm.nCols(); j++) {
     for (ttb_indx i = 0; i < fm.nRows(); i++) {
-      ASSERT_FLOAT_EQ(fm.entry(i, j), fm_b.entry(j, i));
+      GENTEN_ASSERT_REAL_EQ(fm.entry(i, j), fm_b.entry(j, i));
     }
   }
 }
@@ -301,7 +301,7 @@ TYPED_TEST(TestFacMatrixT, Oprod) {
   for (ttb_indx j = 0; j < fm.nCols(); j++) {
     for (ttb_indx i = 0; i < fm.nRows(); i++) {
       const ttb_real val = arr[i] * arr[j];
-      ASSERT_FLOAT_EQ(fm.entry(i, j), val);
+      GENTEN_ASSERT_REAL_EQ(fm.entry(i, j), val);
     }
   }
 }
@@ -483,7 +483,7 @@ TYPED_TEST(TestFacMatrixT, ColScale) {
 
   for (ttb_indx i = 0; i < 3; i++) {
     for (ttb_indx j = 0; j < 3; j++) {
-      ASSERT_FLOAT_EQ(fm_a.entry(i, j), fm_b.entry(i, j) * weights[j]);
+      GENTEN_ASSERT_REAL_EQ(fm_a.entry(i, j), fm_b.entry(i, j) * weights[j]);
     }
   }
 
@@ -519,7 +519,7 @@ TYPED_TEST(TestFacMatrixT, RowScale) {
 
   for (ttb_indx i = 0; i < 3; i++) {
     for (ttb_indx j = 0; j < 3; j++) {
-      ASSERT_FLOAT_EQ(fm_a.entry(i, j), fm_b.entry(i, j) * weights[i]);
+      GENTEN_ASSERT_REAL_EQ(fm_a.entry(i, j), fm_b.entry(i, j) * weights[i]);
     }
   }
 
@@ -546,7 +546,7 @@ TYPED_TEST(TestFacMatrixT, Permute) {
 
   for (ttb_indx i = 0; i < 3; i++) {
     for (ttb_indx j = 0; j < 3; j++) {
-      ASSERT_FLOAT_EQ(p.entry(i, j), p_new.entry(i, j));
+      GENTEN_ASSERT_REAL_EQ(p.entry(i, j), p_new.entry(i, j));
     }
   }
 }
@@ -580,7 +580,7 @@ TYPED_TEST(TestFacMatrixT, Innerprod) {
   deep_copy(w_dev, w);
   ttb_real ip = fm_a_dev.innerprod(fm_b_dev, w_dev);
 
-  ASSERT_FLOAT_EQ(ip, ip_true);
+  GENTEN_ASSERT_REAL_EQ(ip, ip_true);
 }
 
 } // namespace UnitTests

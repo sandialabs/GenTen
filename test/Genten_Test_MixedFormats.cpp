@@ -296,8 +296,8 @@ void RunTensorKtensorMTTKRP(const TensorLayout layout, const char *label)
   INFO_MSG("mttkrp result shape correct for index [0]");
 
   for (ttb_indx j=0; j<nc; ++j) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, j), 180.0*(j+1)*(j+1));
-    ASSERT_FLOAT_EQ(oFM.entry(1, j), 0.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, j), 180.0*(j+1)*(j+1));
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(1, j), 0.0);
   }
   INFO_MSG("mttkrp result values correct for index [0]");
 
@@ -318,8 +318,8 @@ void RunTensorKtensorMTTKRP(const TensorLayout layout, const char *label)
   INFO_MSG("mttkrp result shape correct for index [1]");
 
   for (ttb_indx j=0; j<nc; ++j) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, j), 150.0*(j+1)*(j+1));
-    ASSERT_FLOAT_EQ(oFM.entry(1, j), 0.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, j), 150.0*(j+1)*(j+1));
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(1, j), 0.0);
   }
   INFO_MSG("mttkrp result values correct for index [1]");
 
@@ -335,8 +335,8 @@ void RunTensorKtensorMTTKRP(const TensorLayout layout, const char *label)
   INFO_MSG("mttkrp result shape correct for index [2]");
 
   for (ttb_indx j=0; j<nc; ++j) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, j), 120.0*(j+1)*(j+1));
-    ASSERT_FLOAT_EQ(oFM.entry(1, j), 0.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, j), 120.0*(j+1)*(j+1));
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(1, j), 0.0);
   }
   INFO_MSG("mttkrp result values correct for index [2]");
 
@@ -350,8 +350,8 @@ void RunTensorKtensorMTTKRP(const TensorLayout layout, const char *label)
   deep_copy(oFM, oFM_dev);
 
   for (ttb_indx j=0; j<nc; ++j) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, j), 180.0*(j+1)*(j+1));
-    ASSERT_FLOAT_EQ(oFM.entry(1, j), 252.0*(j+1)*(j+1));
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, j), 180.0*(j+1)*(j+1));
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(1, j), 252.0*(j+1)*(j+1));
   }
   INFO_MSG("mttkrp result values correct for index [0], 2 sparse nnz");
 
@@ -362,8 +362,8 @@ void RunTensorKtensorMTTKRP(const TensorLayout layout, const char *label)
   deep_copy(oFM, oFM_dev);
 
   for (ttb_indx j=0; j<nc; ++j) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, j), 150.0*(j+1)*(j+1));
-    ASSERT_FLOAT_EQ(oFM.entry(2, j), 198.0*(j+1)*(j+1));
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, j), 150.0*(j+1)*(j+1));
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(2, j), 198.0*(j+1)*(j+1));
   }
   INFO_MSG("mttkrp result values correct for index [1], 2 sparse nnz");
 
@@ -374,8 +374,8 @@ void RunTensorKtensorMTTKRP(const TensorLayout layout, const char *label)
   deep_copy(oFM, oFM_dev);
 
   for (ttb_indx j=0; j<nc; ++j) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, j), 120.0*(j+1)*(j+1));
-    ASSERT_FLOAT_EQ(oFM.entry(3, j), 154.0*(j+1)*(j+1));
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, j), 120.0*(j+1)*(j+1));
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(3, j), 154.0*(j+1)*(j+1));
   }
   INFO_MSG("mttkrp result values correct for index [3], 2 sparse nnz");
 }
@@ -425,7 +425,7 @@ TYPED_TEST(TestMixedFormatsT, TensorPermAminoAcid) {
 
     for (ttb_indx i=0; i<Xl.size(n); ++i)
       for (ttb_indx j=0; j<nc; ++j)
-        ASSERT_FLOAT_EQ(vrh[n](i,j), vph[n](i,j));
+        GENTEN_ASSERT_REAL_EQ_N(vrh[n](i,j), vph[n](i,j), Xl.numel()/Xl.size(n));
   }
 
   // Test Perm MTTKRP algorithm for layout-right matches Row-based algorithm
@@ -443,7 +443,7 @@ TYPED_TEST(TestMixedFormatsT, TensorPermAminoAcid) {
 
     for (ttb_indx i=0; i<Xl.size(n); ++i)
       for (ttb_indx j=0; j<nc; ++j)
-        ASSERT_FLOAT_EQ(vrh[n](i,j), vph[n](i,j));
+        GENTEN_ASSERT_REAL_EQ_N(vrh[n](i,j), vph[n](i,j), Xl.numel()/Xl.size(n));
   }
 }
 
@@ -484,7 +484,7 @@ TYPED_TEST(TestMixedFormatsT, TensorPhanAminoAcid) {
 
     for (ttb_indx i=0; i<Xl.size(n); ++i)
       for (ttb_indx j=0; j<nc; ++j)
-        ASSERT_FLOAT_EQ(vrh[n](i,j), vph[n](i,j));
+        GENTEN_ASSERT_REAL_EQ_N(vrh[n](i,j), vph[n](i,j), Xl.numel()/Xl.size(n));
   }
 
   // Test Phan MTTKRP algorithm for layout-right matches Row-based algorithm
@@ -502,7 +502,7 @@ TYPED_TEST(TestMixedFormatsT, TensorPhanAminoAcid) {
 
     for (ttb_indx i=0; i<Xl.size(n); ++i)
       for (ttb_indx j=0; j<nc; ++j)
-        ASSERT_FLOAT_EQ(vrh[n](i,j), vph[n](i,j));
+        GENTEN_ASSERT_REAL_EQ_N(vrh[n](i,j), vph[n](i,j), Xl.numel()/Xl.size(n));
   }
 }
 
@@ -541,20 +541,20 @@ TYPED_TEST(TestMixedFormatsT, LayoutRightTensorAminoAcid) {
 
     for (ttb_indx i=0; i<Xl.size(n); ++i)
       for (ttb_indx j=0; j<nc; ++j)
-        ASSERT_FLOAT_EQ(vlh[n](i,j), vrh[n](i,j));
+        GENTEN_ASSERT_REAL_EQ_N(vlh[n](i,j), vrh[n](i,j), Xl.numel()/Xl.size(n));
   }
 
   // Test inner product for layout-right matches layout-left
   const ttb_real ipl = innerprod(Xl, u);
   const ttb_real ipr = innerprod(Xr, u);
   INFO_MSG("innerprod result correct for LayoutRight tensor");
-  ASSERT_FLOAT_EQ(ipl, ipr);
+  GENTEN_ASSERT_REAL_EQ_N(ipl, ipr, Xl.numel()*nc);
 
   // Test norm
   const ttb_real nrml = Xl.norm();
   const ttb_real nrmr = Xr.norm();
   INFO_MSG("norm result correct for LayoutRight tensor");
-  ASSERT_FLOAT_EQ(nrml, nrmr);
+  GENTEN_ASSERT_REAL_EQ_N(nrml, nrmr, Xl.numel());
 }
 
 template <typename exec_space>
@@ -653,8 +653,8 @@ void RunMTTKRPTypeTest(MTTKRP_Method::type mttkrp_method,
   INFO_MSG("mttkrp result shape correct for index [0]");
 
   if (dtc.gridRank() == 0) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, 0), 180.0);
-    ASSERT_FLOAT_EQ(oFM.entry(1, 0), 0.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, 0), 180.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(1, 0), 0.0);
     INFO_MSG("mttkrp result values correct for index [0]");
   }
 
@@ -673,8 +673,8 @@ void RunMTTKRPTypeTest(MTTKRP_Method::type mttkrp_method,
   INFO_MSG("mttkrp result shape correct for index [1]");
 
   if (dtc.gridRank() == 0) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, 0), 150.0);
-    ASSERT_FLOAT_EQ(oFM.entry(1, 0), 0.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, 0), 150.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(1, 0), 0.0);
     INFO_MSG("mttkrp result values correct for index [1]");
   }
 
@@ -688,8 +688,8 @@ void RunMTTKRPTypeTest(MTTKRP_Method::type mttkrp_method,
   INFO_MSG("mttkrp result shape correct for index [2]");
 
   if (dtc.gridRank() == 0) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, 0), 120.0);
-    ASSERT_FLOAT_EQ(oFM.entry(1, 0), 0.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, 0), 120.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(1, 0), 0.0);
     INFO_MSG("mttkrp result values correct for index [2]");
   }
 
@@ -719,8 +719,8 @@ void RunMTTKRPTypeTest(MTTKRP_Method::type mttkrp_method,
   oFM = dtc.template importToRoot<DefaultHostExecutionSpace>(0, res_dev_dist[0]);
 
   if (dtc.gridRank() == 0) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, 0), 180.0);
-    ASSERT_FLOAT_EQ(oFM.entry(1, 0), 252.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, 0), 180.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(1, 0), 252.0);
     INFO_MSG("mttkrp result values correct for index [0], 2 sparse nnz");
   }
 
@@ -729,8 +729,8 @@ void RunMTTKRPTypeTest(MTTKRP_Method::type mttkrp_method,
   oFM = dtc.template importToRoot<DefaultHostExecutionSpace>(1, res_dev_dist[1]);
 
   if (dtc.gridRank() == 0) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, 0), 150.0);
-    ASSERT_FLOAT_EQ(oFM.entry(2, 0), 198.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, 0), 150.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(2, 0), 198.0);
     INFO_MSG("mttkrp result values correct for index [0], 2 sparse nnz");
   }
 
@@ -739,8 +739,8 @@ void RunMTTKRPTypeTest(MTTKRP_Method::type mttkrp_method,
   oFM = dtc.template importToRoot<DefaultHostExecutionSpace>(2, res_dev_dist[2]);
 
   if (dtc.gridRank() == 0) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, 0), 120.0);
-    ASSERT_FLOAT_EQ(oFM.entry(3, 0), 154.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, 0), 120.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(3, 0), 154.0);
     INFO_MSG("mttkrp result values correct for index [0], 2 sparse nnz");
   }
 
@@ -870,24 +870,24 @@ void RunMTTKRAllTypeTest(MTTKRP_All_Method::type mttkrp_method,
     ASSERT_EQ(v[0].nCols(), 1);
     INFO_MSG("mttkrp result shape correct for index [0]");
 
-    ASSERT_FLOAT_EQ(v[0].entry(0, 0), 180.0);
-    ASSERT_FLOAT_EQ(v[0].entry(1, 0), 0.0);
+    GENTEN_ASSERT_REAL_EQ(v[0].entry(0, 0), 180.0);
+    GENTEN_ASSERT_REAL_EQ(v[0].entry(1, 0), 0.0);
     INFO_MSG("mttkrp result values correct for index [0]");
 
     ASSERT_EQ(v[1].nRows(), 3);
     ASSERT_EQ(v[1].nCols(), 1);
     INFO_MSG("mttkrp result shape correct for index [1]");
 
-    ASSERT_FLOAT_EQ(v[1].entry(0, 0), 150.0);
-    ASSERT_FLOAT_EQ(v[1].entry(1, 0), 0.0);
+    GENTEN_ASSERT_REAL_EQ(v[1].entry(0, 0), 150.0);
+    GENTEN_ASSERT_REAL_EQ(v[1].entry(1, 0), 0.0);
     INFO_MSG("mttkrp result values correct for index [1]");
 
     ASSERT_EQ(v[2].nRows(), 4);
     ASSERT_EQ(v[2].nCols(), 1);
     INFO_MSG("mttkrp result shape correct for index [2]");
 
-    ASSERT_FLOAT_EQ(v[2].entry(0, 0), 120.0);
-    ASSERT_FLOAT_EQ(v[2].entry(1, 0), 0.0);
+    GENTEN_ASSERT_REAL_EQ(v[2].entry(0, 0), 120.0);
+    GENTEN_ASSERT_REAL_EQ(v[2].entry(1, 0), 0.0);
     INFO_MSG("mttkrp result values correct for index [2]");
   }
 
@@ -914,16 +914,16 @@ void RunMTTKRAllTypeTest(MTTKRP_All_Method::type mttkrp_method,
   v = dtc.template importToRoot<DefaultHostExecutionSpace>(v_dev_dist);
 
   if (DistContext::rank() == 0) {
-    ASSERT_FLOAT_EQ(v[0].entry(0, 0), 180.0);
-    ASSERT_FLOAT_EQ(v[0].entry(1, 0), 252.0);
+    GENTEN_ASSERT_REAL_EQ(v[0].entry(0, 0), 180.0);
+    GENTEN_ASSERT_REAL_EQ(v[0].entry(1, 0), 252.0);
     INFO_MSG("mttkrp result values correct for index [0], 2 sparse nnz");
 
-    ASSERT_FLOAT_EQ(v[1].entry(0, 0), 150.0);
-    ASSERT_FLOAT_EQ(v[1].entry(2, 0), 198.0);
+    GENTEN_ASSERT_REAL_EQ(v[1].entry(0, 0), 150.0);
+    GENTEN_ASSERT_REAL_EQ(v[1].entry(2, 0), 198.0);
     INFO_MSG("mttkrp result values correct for index [0], 2 sparse nnz");
 
-    ASSERT_FLOAT_EQ(v[2].entry(0, 0), 120.0);
-    ASSERT_FLOAT_EQ(v[2].entry(3, 0), 154.0);
+    GENTEN_ASSERT_REAL_EQ(v[2].entry(0, 0), 120.0);
+    GENTEN_ASSERT_REAL_EQ(v[2].entry(3, 0), 154.0);
     INFO_MSG("mttkrp result values correct for index [0], 2 sparse nnz");
   }
 
