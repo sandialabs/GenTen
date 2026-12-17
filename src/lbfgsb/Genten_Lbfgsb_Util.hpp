@@ -57,7 +57,7 @@ template <typename ViewType>
 class LbfgsbHostVector {
 public:
   using scalar_type = typename ViewType::non_const_value_type;
-  using mirror_type = typename ViewType::HostMirror;
+  using mirror_type = typename ViewType::host_mirror_type;
   static constexpr bool is_double = std::is_same<scalar_type,double>::value;
 
   LbfgsbHostVector(const ViewType& v) : mirror(Kokkos::create_mirror_view(v))
