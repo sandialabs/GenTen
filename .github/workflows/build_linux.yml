@@ -84,7 +84,8 @@ jobs:
 
   # Build with Trilinos (Teuchos, Tpetra and ROL) and MPI
   build-trilinos:
-    runs-on: ubuntu-latest
+    # Trilinos 16.0 doesn't compile with GCC 15 (the default in ubuntu-26.04)
+    runs-on: ubuntu-24.04
     env:
       TRILINOS_BRANCH: trilinos-release-16-0-branch
       TRILINOS_INSTALL: ${{ github.workspace }}/trilinos-install
