@@ -636,9 +636,10 @@ IF(Kokkos_ENABLE_CUDA)
   ENDIF()
   MESSAGE(STATUS "GenTen: Using NVTX")
 
-  # Add useful CXX flags when building with Cuda
-  SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} --expt-relaxed-constexpr")
+  # Add useful CXX flags when building with Cuda (nvcc only, since clang
+  # doesn't accept these)
   IF (KOKKOS_CXX_COMPILER_ID STREQUAL NVIDIA)
+    SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} --expt-relaxed-constexpr")
     SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Xcudafe --diag_suppress=code_is_unreachable")
     #message("CMAKE_CXX_FLAGS = ${CMAKE_CXX_FLAGS}")
   ENDIF()
@@ -869,7 +870,7 @@ SET (Genten_SOURCE_LIST
   ${Genten_SOURCE_DIR}/src/Genten_MixedFormatOps.cpp
   # Disabling TTM for now.  Will remove later
   #${Genten_SOURCE_DIR}/src/Genten_TTM.cpp
-  ${Genten_SOURCE_DIR}/src/Genten_MathLibs_Wpr.cpp
+  ${Genten_SOURCE_DIR}/src/Genten_Blas.cpp
   ${Genten_SOURCE_DIR}/src/Genten_portability.cpp
   ${Genten_SOURCE_DIR}/src/Genten_Sptensor.cpp
   ${Genten_SOURCE_DIR}/src/Genten_Tensor.cpp

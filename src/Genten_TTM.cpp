@@ -45,7 +45,7 @@
 
 #include "Genten_TTM.hpp"
 #include "Genten_Util.hpp"
-#include "Genten_MathLibs.hpp"
+#include "Genten_Blas.hpp"
 
 #if (defined(KOKKOS_ENABLE_CUDA) || defined(ENABLE_SYCL_FOR_CUDA)) && defined(HAVE_CUBLAS)
 #include "Genten_CublasHandle.hpp"
