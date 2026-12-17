@@ -16,10 +16,10 @@ jobs:
       fail-fast: false
 
       matrix:
-        os: [macos-14]
+        os: [macos-15]
         build_type: [Release]
         include:
-          - os: macos-14
+          - os: macos-15
             openmp: ON
             serial: OFF
     steps:
