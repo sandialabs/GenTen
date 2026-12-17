@@ -134,6 +134,10 @@ SET_PROPERTY(GLOBAL PROPERTY TARGET_SUPPORTS_SHARED_LIBS TRUE)
 #---- to the directory where cmake has been invoked.
 project(Genten VERSION "0.0.0")
 
+# Explicitly instantiating on multiple scalar types and execution spaces can
+# exceed MSVC's default limit on the number of sections in an object file
+add_compile_options("$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CXX_COMPILER_ID:MSVC>>:/bigobj>")
+
 # Setup architectures when building pyGenTen through pip.  We do this
 # because pip/scikit-build doesn't have a way to specify meta-options, so
 # we try to set things up for the user based on a single meta-cmake option
