@@ -205,7 +205,7 @@ TYPED_TEST(TestArrayT, NormTwo) {
   ans = sqrt(ans);
 
   using exec_space = typename TestFixture::exec_space;
-  ArrayT<exec_space> arr_dev = create_mirror_view(exec_space(), arr);
+  ArrayT<ttb_real,exec_space> arr_dev = create_mirror_view(exec_space(), arr);
   deep_copy(arr_dev, arr);
   ASSERT_FLOAT_EQ(arr_dev.norm(NormTwo), ans);
 }
@@ -219,7 +219,7 @@ TYPED_TEST(TestArrayT, NormOne) {
   }
 
   using exec_space = typename TestFixture::exec_space;
-  ArrayT<exec_space> arr_dev = create_mirror_view(exec_space(), arr);
+  ArrayT<ttb_real,exec_space> arr_dev = create_mirror_view(exec_space(), arr);
   deep_copy(arr_dev, arr);
   ASSERT_FLOAT_EQ(arr_dev.norm(NormOne), ans);
 }
@@ -355,11 +355,11 @@ TYPED_TEST(TestArrayT, TimesArray) {
   using exec_space = typename TestFixture::exec_space;
 
   Array arr_a(5, 2.3);
-  ArrayT<exec_space> arr_a_dev = create_mirror_view(exec_space(), arr_a);
+  ArrayT<ttb_real,exec_space> arr_a_dev = create_mirror_view(exec_space(), arr_a);
   deep_copy(arr_a_dev, arr_a);
 
   Array arr_b(5, 2.5);
-  ArrayT<exec_space> arr_b_dev = create_mirror_view(exec_space(), arr_b);
+  ArrayT<ttb_real,exec_space> arr_b_dev = create_mirror_view(exec_space(), arr_b);
   deep_copy(arr_b_dev, arr_b);
 
   arr_a_dev.times(arr_b_dev);

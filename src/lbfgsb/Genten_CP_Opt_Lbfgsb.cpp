@@ -56,6 +56,7 @@
 #include "Genten_PCP_Model.hpp"
 #include "Genten_IOtext.hpp"
 #include "Genten_SystemTimer.hpp"
+#include "Genten_Lbfgsb_Util.hpp"
 
 extern "C" {
 #include "lbfgsb.h"
@@ -153,12 +154,12 @@ namespace Genten {
     }
   }
 
-  template<typename TensorT, typename ExecSpace>
-  void cp_opt_lbfgsb(const TensorT& X, KtensorT<ExecSpace>& u,
+  template <typename TensorT, typename ExecSpace, typename ttb_real>
+  void cp_opt_lbfgsb(const TensorT& X, KtensorT<ttb_real,ExecSpace>& u,
                      const AlgParams& algParams,
                      PerfHistory& history)
   {
-    typedef KokkosVector<ExecSpace> kokkos_vector;
+    typedef KokkosVector<ttb_real,ExecSpace> kokkos_vector;
 #ifdef HAVE_CALIPER
     cali::Function cali_func("Genten::cp_opt_lbfgsb");
 #endif
@@ -184,14 +185,14 @@ namespace Genten {
     // Solution vector
     kokkos_vector z(u); // this is doesn't copy the values
     z.copyFromKtensor(u);
-    auto z_host = Kokkos::create_mirror_view(z.getView());
-    Kokkos::deep_copy(z_host, z.getView());
+    Impl::LbfgsbHostVector<typename kokkos_vector::view_type> z_host(z.getView());
+    z_host.copy_from(z.getView());
     integer n = z.dimension();
 
     // function and gradient values
     double f = 0.0;
     kokkos_vector g = z.clone();
-    auto g_host = Kokkos::create_mirror_view(g.getView());
+    Impl::LbfgsbHostVector<typename kokkos_vector::view_type> g_host(g.getView());
 
     // CP model
     CP_Model<TensorT> *cp_model = nullptr;
@@ -204,8 +205,8 @@ namespace Genten {
       Genten::error("cp-opt only supports Gaussian and Poisson loss types");
 
     // Bounds -- require lower == 0 for Poisson
-    ttb_real lb = algParams.lower;
-    ttb_real ub = algParams.upper;
+    double lb = algParams.lower;
+    double ub = algParams.upper;
     if (pcp_model != nullptr)
       lb = 0.0;
     std::vector<double> lower(n, lb);
@@ -251,7 +252,7 @@ namespace Genten {
 
     // L-BFGS-B data
     integer m = algParams.memory;
-    double factr = algParams.ftol/MACHINE_EPSILON;
+    double factr = algParams.ftol/std::numeric_limits<ttb_real>::epsilon();
     double pgtol = algParams.gtol;
     ttb_indx iterMax = algParams.maxiters;
     ttb_indx total_iterMax = iterMax * algParams.sub_iters;
@@ -281,9 +282,9 @@ namespace Genten {
              &csave,lsave,isave,dsave);
 
       if ( IS_FG(task) ) {
-        Kokkos::deep_copy(z.getView(), z_host);
-        KtensorT<ExecSpace> M = z.getKtensor();
-        KtensorT<ExecSpace> G = g.getKtensor();
+        z_host.copy_to(z.getView());
+        KtensorT<ttb_real,ExecSpace> M = z.getKtensor();
+        KtensorT<ttb_real,ExecSpace> G = g.getKtensor();
         if (cp_model != nullptr) {
           cp_model->update(M);
           f = cp_model->value_and_gradient(G, M);
@@ -292,7 +293,7 @@ namespace Genten {
           pcp_model->update(M);
           f = pcp_model->value_and_gradient(G, M);
         }
-        deep_copy(g_host, g.getView());
+        g_host.copy_from(g.getView());
 
         const ttb_real nrmg = g.normInf();
         const ttb_real time = timer.getTotalTime(0);
@@ -386,16 +387,16 @@ namespace Genten {
 
 }
 
-#define INST_MACRO(SPACE)                                               \
-  template void cp_opt_lbfgsb<SptensorT<SPACE>,SPACE>(                  \
-    const SptensorT<SPACE>& x,                                          \
-    KtensorT<SPACE>& u,                                                 \
+#define INST_MACRO(SCALAR,SPACE)                                               \
+  template void cp_opt_lbfgsb<SptensorT<SCALAR,SPACE>,SPACE>(                  \
+    const SptensorT<SCALAR,SPACE>& x,                                          \
+    KtensorT<SCALAR,SPACE>& u,                                                 \
     const AlgParams& algParms,                                          \
     PerfHistory& history);                                              \
                                                                         \
-  template void cp_opt_lbfgsb<TensorT<SPACE>,SPACE>(                    \
-    const TensorT<SPACE>& x,                                            \
-    KtensorT<SPACE>& u,                                                 \
+  template void cp_opt_lbfgsb<TensorT<SCALAR,SPACE>,SPACE>(                    \
+    const TensorT<SCALAR,SPACE>& x,                                            \
+    KtensorT<SCALAR,SPACE>& u,                                                 \
     const AlgParams& algParms,                                          \
     PerfHistory& history);
 

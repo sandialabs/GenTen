@@ -47,8 +47,10 @@
 
 namespace Genten {
 
+  template <typename ttb_real>
   class RayleighLossFunction {
   public:
+    typedef ttb_real value_type;
     RayleighLossFunction(const AlgParams& algParams) :
       eps(algParams.loss_eps), pi_over_4(std::atan(ttb_real(1.0))) {}
 
@@ -75,7 +77,7 @@ namespace Genten {
     KOKKOS_INLINE_FUNCTION static constexpr bool has_lower_bound() { return true; }
     KOKKOS_INLINE_FUNCTION static constexpr bool has_upper_bound() { return false; }
     KOKKOS_INLINE_FUNCTION static constexpr ttb_real lower_bound() { return 0.0; }
-    KOKKOS_INLINE_FUNCTION static constexpr ttb_real upper_bound() { return DOUBLE_MAX; }
+    KOKKOS_INLINE_FUNCTION static constexpr ttb_real upper_bound() { return Kokkos::Experimental::finite_max_v<ttb_real>; }
 
   private:
     ttb_real eps;

@@ -196,7 +196,7 @@ void RunCpOptRolTest(MTTKRP_All_Method::type mttkrp_method,
   dims[1] = 3;
   dims[2] = 4;
 
-  SptensorT<host_space> X(dims, 11);
+  SptensorT<ttb_real,host_space> X(dims, 11);
   X.subscript(0, 0) = 0;
   X.subscript(0, 1) = 0;
   X.subscript(0, 2) = 0;
@@ -244,8 +244,8 @@ void RunCpOptRolTest(MTTKRP_All_Method::type mttkrp_method,
 
   GENTEN_EQ(X.nnz(), 11, "Data tensor has 11 nonzeroes");
 
-  Genten::DistTensorContext<exec_space> dtc;
-  SptensorT<exec_space> X_dev = dtc.distributeTensor(X);
+  Genten::DistTensorContext<ttb_real,exec_space> dtc;
+  SptensorT<ttb_real,exec_space> X_dev = dtc.distributeTensor(X);
 
   INFO_MSG("Creating a ktensor with initial guess of lin indep basis vectors");
 
@@ -288,7 +288,7 @@ void RunCpOptRolTest(MTTKRP_All_Method::type mttkrp_method,
   algParams.mttkrp_all_method = mttkrp_method;
   Ktensor result(nNumComponents, dims.size(), dims);
   deep_copy(result, initialBasis);
-  KtensorT<exec_space> result_dev = dtc.exportFromRoot(result);
+  KtensorT<ttb_real,exec_space> result_dev = dtc.exportFromRoot(result);
   result_dev.setProcessorMap(pmap);
   EXPECT_NO_THROW({
     PerfHistory history;
@@ -305,11 +305,11 @@ void RunCpOptRolTest(MTTKRP_All_Method::type mttkrp_method,
     // Repeat the tests using the same data, but in a dense Tensor.
 
     INFO_MSG("Creating a dense tensor with data to model");
-    TensorT<exec_space> Xd_dev(X_dev);
+    TensorT<ttb_real,exec_space> Xd_dev(X_dev);
 
     // Factorize.
     EXPECT_NO_THROW({
-      KtensorT<exec_space> result_dev =
+      KtensorT<ttb_real,exec_space> result_dev =
         create_mirror_view(exec_space(), result);
       deep_copy(result_dev, initialBasis);
       PerfHistory history;

@@ -53,8 +53,11 @@ namespace Genten {
   namespace Impl {
 
     // Modified Poisson loss function that removes the first (model) term for use with sparse tensors
+    template <typename ttb_real>
     class ModifiedPoissonLossFunction {
     public:
+      typedef ttb_real value_type;
+
       ModifiedPoissonLossFunction(const AlgParams& algParams) : eps(algParams.loss_eps) {}
 
       std::string name() const { return "Modified Poisson (count)"; }
@@ -78,7 +81,7 @@ namespace Genten {
       KOKKOS_INLINE_FUNCTION static constexpr bool has_lower_bound() { return true; }
       KOKKOS_INLINE_FUNCTION static constexpr bool has_upper_bound() { return false; }
       KOKKOS_INLINE_FUNCTION static constexpr ttb_real lower_bound() { return 0.0; }
-      KOKKOS_INLINE_FUNCTION static constexpr ttb_real upper_bound() { return DOUBLE_MAX; }
+      KOKKOS_INLINE_FUNCTION static constexpr ttb_real upper_bound() { return Kokkos::Experimental::finite_max_v<ttb_real>; }
 
     private:
       ttb_real eps;
@@ -91,13 +94,13 @@ namespace Genten {
   template <typename Tensor>
   class PCP_Model {};
 
-  template <typename ExecSpace>
-  class PCP_Model< SptensorT<ExecSpace> > {
+  template <typename ttb_real, typename ExecSpace>
+  class PCP_Model< SptensorT<ttb_real,ExecSpace> > {
   public:
 
-    typedef SptensorT<ExecSpace> tensor_type;
+    typedef SptensorT<ttb_real,ExecSpace> tensor_type;
     typedef typename tensor_type::exec_space exec_space;
-    typedef KtensorT<exec_space> ktensor_type;
+    typedef KtensorT<ttb_real,exec_space> ktensor_type;
 
     PCP_Model(const tensor_type& X, const ktensor_type& M,
               const AlgParams& algParms);
@@ -127,7 +130,7 @@ namespace Genten {
     void prec_vec(ktensor_type& U, const ktensor_type& M, const ktensor_type& V);
 
     // Whether the ktensor is replicated across sub-grids
-    const DistKtensorUpdate<exec_space> *getDistKtensorUpdate() const {
+    const DistKtensorUpdate<ttb_real,exec_space> *getDistKtensorUpdate() const {
       return dku;
     }
 
@@ -135,28 +138,28 @@ namespace Genten {
 
     tensor_type X;
     AlgParams algParams;
-    Impl::ModifiedPoissonLossFunction f;
+    Impl::ModifiedPoissonLossFunction<ttb_real> f;
 
-    std::vector< ArrayT<exec_space> > col_sums;
+    std::vector< ArrayT<ttb_real,exec_space> > col_sums;
     tensor_type Y;
-    ArrayT<exec_space> w;
+    ArrayT<ttb_real,exec_space> w;
 
-    DistKtensorUpdate<exec_space> *dku;
+    DistKtensorUpdate<ttb_real,exec_space> *dku;
     mutable ktensor_type M_overlap, G_overlap;
     //mutable ktensor_type V_overlap, U_overlap;
 
   };
 
-  template <typename ExecSpace>
-  class PCP_Model< TensorT<ExecSpace> > {
+  template <typename ttb_real, typename ExecSpace>
+  class PCP_Model< TensorT<ttb_real,ExecSpace> > {
   public:
 
-    typedef TensorT<ExecSpace> tensor_type;
+    typedef TensorT<ttb_real,ExecSpace> tensor_type;
     typedef typename tensor_type::exec_space exec_space;
-    typedef KtensorT<exec_space> ktensor_type;
+    typedef KtensorT<ttb_real,exec_space> ktensor_type;
 
     PCP_Model(const tensor_type& X, const ktensor_type& M, const AlgParams& algParms) :
-      gcp_model(X,M,PoissonLossFunction(algParms),algParms) {}
+      gcp_model(X,M,PoissonLossFunction<ttb_real>(algParms),algParms) {}
 
     ~PCP_Model() {}
 
@@ -197,13 +200,13 @@ namespace Genten {
     }
 
     // Whether the ktensor is replicated across sub-grids
-    const DistKtensorUpdate<exec_space> *getDistKtensorUpdate() const {
+    const DistKtensorUpdate<ttb_real,exec_space> *getDistKtensorUpdate() const {
       return gcp_model.getDistKtensorUpdate();
     }
 
   protected:
 
-    GCP_Model< ExecSpace, PoissonLossFunction> gcp_model;
+    GCP_Model< ExecSpace, PoissonLossFunction<ttb_real> > gcp_model;
 
   };
 

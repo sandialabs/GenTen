@@ -61,12 +61,12 @@
 
 namespace Genten {
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 class GCP_FedOpt {
 public:
-  GCP_FedOpt(const DistTensorContext<ExecSpace>& dtc,
-             const SptensorT<ExecSpace>& spTensor,
-             const KtensorT<ExecSpace>& kTensor,
+  GCP_FedOpt(const DistTensorContext<ttb_real,ExecSpace>& dtc,
+             const SptensorT<ttb_real,ExecSpace>& spTensor,
+             const KtensorT<ttb_real,ExecSpace>& kTensor,
              const AlgParams& algParams,
              PerfHistory& history);
   ~GCP_FedOpt() = default;
@@ -88,9 +88,9 @@ private:
 
   template <typename Loss> ttb_real fedOpt(Loss const &loss);
 
-  DistTensorContext<ExecSpace> dtc_;
-  SptensorT<ExecSpace> spTensor_;
-  KtensorT<ExecSpace> Kfac_;
+  DistTensorContext<ttb_real,ExecSpace> dtc_;
+  SptensorT<ttb_real,ExecSpace> spTensor_;
+  KtensorT<ttb_real,ExecSpace> Kfac_;
   AlgParams algParams_;
   PerfHistory& history_;
 
@@ -104,11 +104,11 @@ private:
   int percent_nz_epoch;
 };
 
-template <typename ExecSpace>
-GCP_FedOpt<ExecSpace>::
-GCP_FedOpt(const DistTensorContext<ExecSpace>& dtc,
-           const SptensorT<ExecSpace>& spTensor,
-           const KtensorT<ExecSpace>& kTensor,
+template <typename ttb_real, typename ExecSpace>
+GCP_FedOpt<ttb_real,ExecSpace>::
+GCP_FedOpt(const DistTensorContext<ttb_real,ExecSpace>& dtc,
+           const SptensorT<ttb_real,ExecSpace>& spTensor,
+           const KtensorT<ttb_real,ExecSpace>& kTensor,
            const AlgParams& algParams,
            PerfHistory& history) :
   dtc_(dtc), spTensor_(spTensor), Kfac_(kTensor), algParams_(algParams),
@@ -193,10 +193,10 @@ GCP_FedOpt(const DistTensorContext<ExecSpace>& dtc,
   pmap().gridBarrier();
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 template <typename Loss>
 void
-GCP_FedOpt<ExecSpace>::
+GCP_FedOpt<ttb_real,ExecSpace>::
 operator() (const Loss& loss) {
   const ProcessorMap* pmap = &dtc_.pmap();
 
@@ -211,10 +211,10 @@ operator() (const Loss& loss) {
   Kfac_.distribute();
 
   // TODO reduce number of copies?
-  using VectorType = KokkosVector<ExecSpace>;
+  using VectorType = KokkosVector<ttb_real,ExecSpace>;
   auto u = VectorType(Kfac_);
   u.copyFromKtensor(Kfac_);
-  KtensorT<ExecSpace> ut = u.getKtensor();
+  KtensorT<ttb_real,ExecSpace> ut = u.getKtensor();
   dtc_.allReduce(ut, true);
 
   // Copy Ktensor for restoring previous solution
@@ -229,12 +229,12 @@ operator() (const Loss& loss) {
   // Copy Ktensor for federated steps
   VectorType meta_u = u.clone();
   meta_u.set(u);
-  KtensorT<ExecSpace> MUFac = meta_u.getKtensor();
+  KtensorT<ttb_real,ExecSpace> MUFac = meta_u.getKtensor();
 
   // Copy local ktensor for intermediary fed-opt axpbys
   VectorType diff = meta_u.clone();
   diff.zero();
-  KtensorT<ExecSpace> Dfac = diff.getKtensor();
+  KtensorT<ttb_real,ExecSpace> Dfac = diff.getKtensor();
 
   // Create sampler -- must use u from iterator to get the right padding
   // Only semi-stratified sampling supported for now.
@@ -337,7 +337,7 @@ operator() (const Loss& loss) {
   timer.start(timer_fest);
   ttb_real fest;
   ttb_real ften;
-  StreamingHistory<ExecSpace> hist;
+  StreamingHistory<ttb_real,ExecSpace> hist;
   ttb_real penalty = 0.0;
   sampler.value(ut, hist, penalty, loss, fest, ften);
   fest = pmap->gridAllReduce(fest);
@@ -582,11 +582,11 @@ operator() (const Loss& loss) {
   //return fest_prev;
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-gcp_fed(const DistTensorContext<ExecSpace>& dtc,
-        const SptensorT<ExecSpace>& spTensor,
-        const KtensorT<ExecSpace>& kTensor,
+gcp_fed(const DistTensorContext<ttb_real,ExecSpace>& dtc,
+        const SptensorT<ttb_real,ExecSpace>& spTensor,
+        const KtensorT<ttb_real,ExecSpace>& kTensor,
         const AlgParams& algParams,
         PerfHistory& history)
 {
@@ -596,8 +596,8 @@ gcp_fed(const DistTensorContext<ExecSpace>& dtc,
 #endif
 
   // Dispatch implementation based on loss function type
-  GCP_FedOpt<ExecSpace> f(dtc, spTensor, kTensor, algParams, history);
-  dispatch_loss(algParams, f);
+  GCP_FedOpt<ttb_real,ExecSpace> f(dtc, spTensor, kTensor, algParams, history);
+  dispatch_loss<ttb_real>(algParams, f);
 }
 
 } // namespace Genten

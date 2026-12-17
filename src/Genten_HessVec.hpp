@@ -48,39 +48,39 @@
 
 namespace Genten
 {
-  template <typename ExecSpace>
-  void hess_vec(const SptensorT<ExecSpace>& X,
-                const KtensorT<ExecSpace>& a,
-                const KtensorT<ExecSpace>& v,
-                const KtensorT<ExecSpace>& u,
-                const KtensorT<ExecSpace>& a_overlap,
-                const KtensorT<ExecSpace>& v_overlap,
-                const KtensorT<ExecSpace>& u_overlap,
-                const DistKtensorUpdate<ExecSpace>& dku,
+  template <typename ttb_real, typename ExecSpace>
+  void hess_vec(const SptensorT<ttb_real,ExecSpace>& X,
+                const KtensorT<ttb_real,ExecSpace>& a,
+                const KtensorT<ttb_real,ExecSpace>& v,
+                const KtensorT<ttb_real,ExecSpace>& u,
+                const KtensorT<ttb_real,ExecSpace>& a_overlap,
+                const KtensorT<ttb_real,ExecSpace>& v_overlap,
+                const KtensorT<ttb_real,ExecSpace>& u_overlap,
+                const DistKtensorUpdate<ttb_real,ExecSpace>& dku,
                 const AlgParams& algParams);
 
-  template <typename ExecSpace>
-  void hess_vec(const TensorT<ExecSpace>& X,
-                const KtensorT<ExecSpace>& a,
-                const KtensorT<ExecSpace>& v,
-                const KtensorT<ExecSpace>& u,
-                const KtensorT<ExecSpace>& a_overlap,
-                const KtensorT<ExecSpace>& v_overlap,
-                const KtensorT<ExecSpace>& u_overlap,
-                const DistKtensorUpdate<ExecSpace>& dku,
+  template <typename ttb_real, typename ExecSpace>
+  void hess_vec(const TensorT<ttb_real,ExecSpace>& X,
+                const KtensorT<ttb_real,ExecSpace>& a,
+                const KtensorT<ttb_real,ExecSpace>& v,
+                const KtensorT<ttb_real,ExecSpace>& u,
+                const KtensorT<ttb_real,ExecSpace>& a_overlap,
+                const KtensorT<ttb_real,ExecSpace>& v_overlap,
+                const KtensorT<ttb_real,ExecSpace>& u_overlap,
+                const DistKtensorUpdate<ttb_real,ExecSpace>& dku,
                 const AlgParams& algParams);
 
-  template <typename TensorType>
+  template <typename TensorType, typename ttb_real>
   void gauss_newton_hess_vec(const TensorType& X,
-                             const KtensorT<typename TensorType::exec_space>& a,
-                             const KtensorT<typename TensorType::exec_space>& v,
-                             const KtensorT<typename TensorType::exec_space>& u,
+                             const KtensorT<ttb_real,typename TensorType::exec_space>& a,
+                             const KtensorT<ttb_real,typename TensorType::exec_space>& v,
+                             const KtensorT<ttb_real,typename TensorType::exec_space>& u,
                              const AlgParams& algParams);
 
-  template <typename TensorType>
+  template <typename TensorType, typename ttb_real>
   void blk_diag_prec_vec(const TensorType& X,
-                         const KtensorT<typename TensorType::exec_space>& a,
-                         const KtensorT<typename TensorType::exec_space>& v,
-                         const KtensorT<typename TensorType::exec_space>& u,
+                         const KtensorT<ttb_real,typename TensorType::exec_space>& a,
+                         const KtensorT<ttb_real,typename TensorType::exec_space>& v,
+                         const KtensorT<ttb_real,typename TensorType::exec_space>& u,
                          const AlgParams& algParams);
 }

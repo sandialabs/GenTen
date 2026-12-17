@@ -91,11 +91,25 @@ IF(DEFINED MATLAB_PATH)
   SET(Matlab_ROOT ${MATLAB_PATH})
 ENDIF()
 
+# The scalar type GenTen is instantiated on (and the default scalar type)
 IF(FLOAT_TYPE)
   SET(GENTEN_FLOAT_TYPE ${FLOAT_TYPE})
 ELSE()
   SET(GENTEN_FLOAT_TYPE "double")
 ENDIF()
+
+# Additional scalar types to explicitly instantiate the library on
+# (experimental:  executables, python and matlab interfaces only use the default
+# scalar type above)
+SET(GENTEN_EXTRA_SCALAR_TYPES "" CACHE STRING
+  "Additional scalar types to instantiate GenTen library code on (experimental)")
+MARK_AS_ADVANCED(GENTEN_EXTRA_SCALAR_TYPES)
+SET(GENTEN_SCALAR_TYPES ${GENTEN_FLOAT_TYPE} ${GENTEN_EXTRA_SCALAR_TYPES})
+LIST(REMOVE_DUPLICATES GENTEN_SCALAR_TYPES)
+SET(GENTEN_FOR_EACH_SCALAR_TYPE_BODY "")
+FOREACH(SCALAR ${GENTEN_SCALAR_TYPES})
+  STRING(APPEND GENTEN_FOR_EACH_SCALAR_TYPE_BODY " MACRO(ARG,${SCALAR})")
+ENDFOREACH()
 
 IF(INDEX_TYPE)
   SET(GENTEN_INDEX_TYPE ${INDEX_TYPE})
@@ -514,11 +528,10 @@ IF (ENABLE_CALIPER)
   SET(HAVE_CALIPER ${ENABLE_CALIPER})
 ENDIF()
 
-# L-BFGS-B requires ttb_real == double
-IF (GENTEN_FLOAT_TYPE STREQUAL "double")
-  SET(ENABLE_LBFGSB ON)
-  SET(HAVE_LBFGSB ON)
-ENDIF()
+# L-BFGS-B always works in double precision, but GenTen converts to/from
+# the scalar type it is instantiated on, so it is always available
+SET(ENABLE_LBFGSB ON)
+SET(HAVE_LBFGSB ON)
 
 IF(ENABLE_MATLAB)
   IF(NOT BUILD_SHARED_LIBS)
@@ -898,12 +911,12 @@ IF (ENABLE_GCP)
     SET(LOSS_INC "#include \"${LOSS_FILE_NAME}\"")
     STRING(TOLOWER "${LOSS}" LOSS_NAME)
     IF (FIRST)
-      SET(LOSS_DIS "    if (loss == \"${LOSS_NAME}\")\n      f(${LOSS}LossFunction(algParams));")
+      SET(LOSS_DIS "    if (loss == \"${LOSS_NAME}\")\n      f(${LOSS}LossFunction<ttb_real>(algParams));")
       SET(FIRST FALSE)
     ELSE()
-      SET(LOSS_DIS "    else if (loss == \"${LOSS_NAME}\")\n      f(${LOSS}LossFunction(algParams));")
+      SET(LOSS_DIS "    else if (loss == \"${LOSS_NAME}\")\n      f(${LOSS}LossFunction<ttb_real>(algParams));")
     ENDIF()
-    SET(LOSS_INS "  LOSS_INST_MACRO(SPACE,Genten::${LOSS}LossFunction) \\")
+    SET(LOSS_INS "  LOSS_INST_MACRO(SCALAR,SPACE,Genten::${LOSS}LossFunction<SCALAR>) \\")
     STRING(APPEND GCP_INC "${LOSS_INC}\n")
     STRING(APPEND GCP_DIS "${LOSS_DIS}\n")
     STRING(APPEND GCP_INS "${LOSS_INS}\n")

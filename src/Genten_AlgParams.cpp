@@ -58,7 +58,7 @@ Genten::AlgParams::AlgParams() :
   debug(false),
   timings(false),
   timings_xml(""),
-  full_gram(FacMatrixT<DefaultExecutionSpace>::full_gram_default),
+  full_gram(FacMatrixT<DefaultScalarType,DefaultExecutionSpace>::full_gram_default),
   rank_def_solver(false),
   rcond(1e-8),
   penalty(0.0),
@@ -351,7 +351,7 @@ void Genten::AlgParams::parse(const ptree& input)
   // Generic options
   parse_ptree_enum<Execution_Space>(input, "exec-space", exec_space);
   if (input.contains("proc-grid")) {
-    std::vector<ttb_real> grid;
+    std::vector<double> grid;
     parse_ptree_value(input, "proc-grid", grid, 1, INT_MAX);
     proc_grid = IndxArray(grid.size(), grid.data());
   }
@@ -936,12 +936,12 @@ void Genten::AlgParams::print(std::ostream& out) const
   out << "  factor-penalty = " << factor_penalty << std::endl;
 }
 
-ttb_real
+double
 Genten::parse_ttb_real(std::vector<std::string>& args,
                        const std::string& cl_arg,
-                       ttb_real default_value, ttb_real min, ttb_real max)
+                       double default_value, double min, double max)
 {
-  ttb_real tmp = default_value;
+  double tmp = default_value;
   auto it = std::find(args.begin(), args.end(), cl_arg);
   // If not found, try removing the '--'
   if ((it == args.end()) && (cl_arg.size() > 2) &&

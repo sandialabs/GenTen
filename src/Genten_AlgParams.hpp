@@ -66,16 +66,16 @@ namespace Genten {
     unsigned long seed;  // Random number seed for initial guess
     bool prng;           // Use parallel random number generator
     ttb_indx maxiters;   // Maximum number of iterations
-    ttb_real maxsecs;    // Maximum amount of time
-    ttb_real tol;        // Decomposition tolerance
+    double   maxsecs;    // Maximum amount of time
+    double   tol;        // Decomposition tolerance
     ttb_indx printitn;   // Print iterations
     bool debug;          // Print debugging info
     bool timings;        // Print accurate kernel timing info (requires fences)
     std::string timings_xml; // XML file to save timing info
     bool full_gram;      // Use full Gram matrix formulation
     bool rank_def_solver; // Use rank-deficient least-squares solver
-    ttb_real rcond;      // Truncation threshold in rank-deficient solver
-    ttb_real penalty;    // Regularization penalty
+    double   rcond;      // Truncation threshold in rank-deficient solver
+    double   penalty;    // Regularization penalty
     std::string dist_guess_method; // Method for distributed initial guess
     bool scale_guess_by_norm_x; // Scale initial guess by norm of the tensor
 
@@ -85,7 +85,7 @@ namespace Genten {
     unsigned mttkrp_nnz_tile_size; // Nonzero tile size (i.e., RowBlockSize)
     unsigned mttkrp_dense_tile_width; // Dense tile width (i.e., pow(RowBlockSize, 1.0/(nd-1)))
     unsigned mttkrp_duplicated_factor_matrix_tile_size; // Tile size for MTTKRP
-    ttb_real mttkrp_duplicated_threshold;  // Theshold for when dup is used
+    double   mttkrp_duplicated_threshold;  // Theshold for when dup is used
     Dist_Update_Method::type dist_update_method;
     bool optimize_maps;  // Optimize Tpetra maps to reduce communication'
     bool build_maps_on_device;  //Build Tpetra maps on the device
@@ -96,11 +96,11 @@ namespace Genten {
 
     // CP-Opt options
     Opt_Method::type opt_method; // Optimization method
-    ttb_real lower;              // Lower bound of factorization
-    ttb_real upper;              // Upper bound of factorization
+    double   lower;              // Lower bound of factorization
+    double   upper;              // Upper bound of factorization
     std::string rolfilename;     // Filename for ROL solver options
-    ttb_real ftol;               // residual tolerance for L-BFGS-B
-    ttb_real gtol;               // gradient tolerance for L-BFGS-B
+    double   ftol;               // residual tolerance for L-BFGS-B
+    double   gtol;               // gradient tolerance for L-BFGS-B
     ttb_indx memory;             // memory parameter for L-BFGS-B
     ttb_indx sub_iters;          // inner iterations for L-BFGS-B
     Hess_Vec_Method::type hess_vec_method; // Hessian-vector product method
@@ -109,9 +109,9 @@ namespace Genten {
 
     // GCP options
     std::string loss_function_type;      // Loss function for GCP
-    ttb_real loss_eps;                   // Perturbation for GCP
-    ttb_real loss_param;                 // Generic parameter for loss functions
-    ttb_real gcp_tol;                    // Tolerance for GCP algorithm
+    double   loss_eps;                   // Perturbation for GCP
+    double   loss_param;                 // Generic parameter for loss functions
+    double   gcp_tol;                    // Tolerance for GCP algorithm
     GCP_Goal_Method::type goal_method;   // Way of supplying goal function
     std::string python_module_name;      // Module name for python goal
     std::string python_object_name;      // Object name for python module goal
@@ -121,8 +121,8 @@ namespace Genten {
 
     // GCP-SGD options
     GCP_Sampling::type sampling_type;    // Sampling type
-    ttb_real rate;                       // Initial step size
-    ttb_real decay;                      // Rate step size decreases on fails
+    double   rate;                       // Initial step size
+    double   decay;                      // Rate step size decreases on fails
     ttb_indx max_fails;                  // Maximum number of fails
     ttb_indx epoch_iters;                // Number of iterations per epoch
     ttb_indx frozen_iters;               // Number of iterations w/frozen grad
@@ -132,31 +132,31 @@ namespace Genten {
     ttb_indx num_samples_zeros_value;    // Zero sampels for f-est
     ttb_indx num_samples_nonzeros_grad;  // Nonzero samples for gradient
     ttb_indx num_samples_zeros_grad;     // Zero samples for gradient
-    ttb_real oversample_factor;          // Factor for oversampling of zeros
+    double   oversample_factor;          // Factor for oversampling of zeros
     ttb_indx bulk_factor;                // Factor for bulk sampling
-    ttb_real w_f_nz;                     // Nonzero sample weight for f
-    ttb_real w_f_z;                      // Zero sample weight for f
-    ttb_real w_g_nz;                     // Nonzero sample weight for grad
-    ttb_real w_g_z;                      // Zero sample weight for grad
+    double   w_f_nz;                     // Nonzero sample weight for f
+    double   w_f_z;                      // Zero sample weight for f
+    double   w_g_nz;                     // Nonzero sample weight for grad
+    double   w_g_z;                      // Zero sample weight for grad
     bool normalize;                      // Normalize initial Ktensor
     bool hash;                           // Hash tensor instead of sorting
     bool fuse;                           // Fuse sampling and gradient kernels
     bool fuse_sa;                        // Fused with sparse array gradient
     bool compute_fit;                    // Compute fit metric
     GCP_Step::type step_type;            // GCP-SGD step type
-    ttb_real adam_beta1;                 // Decay rate of first moment avg.
-    ttb_real adam_beta2;                 // Decay rate of second moment avg.
-    ttb_real adam_eps;                   // Shift in ADAM/AdaGrad step
+    double   adam_beta1;                 // Decay rate of first moment avg.
+    double   adam_beta2;                 // Decay rate of second moment avg.
+    double   adam_eps;                   // Shift in ADAM/AdaGrad step
     bool async;                          // Asynchronous SGD solver
     GCP_AnnealerMethod::type annealer;   // Annealer method
-    ttb_real anneal_min_lr;              // Cosine annealer min learning rate
-    ttb_real anneal_max_lr;              // Cosine annealer max learning rate
-    ttb_real anneal_Ti;                  // Cosine annealer initial temperature
+    double   anneal_min_lr;              // Cosine annealer min learning rate
+    double   anneal_max_lr;              // Cosine annealer max learning rate
+    double   anneal_Ti;                  // Cosine annealer initial temperature
 
     // GCP Federated learning options
     GCP_FedMethod::type fed_method;      // Learning method (FedOpt or FedAvg)
     GCP_Step::type meta_step_type;       // Meta step type
-    ttb_real meta_rate;                  // Initial meta step size
+    double   meta_rate;                  // Initial meta step size
     ttb_indx downpour_iters;             // Downpour iterations
 
     // Streaming GCP options
@@ -164,9 +164,9 @@ namespace Genten {
     GCP_Streaming_History_Method::type history_method; // History method
     GCP_Streaming_Window_Method::type window_method; // Windowing method
     ttb_indx window_size;                // Number of terms in window
-    ttb_real window_weight;              // Multiplier for each window term
-    ttb_real window_penalty;             // Multiplier for entire window
-    ttb_real factor_penalty;             // Penalty term on factor matrices
+    double   window_weight;              // Multiplier for each window term
+    double   window_penalty;             // Multiplier for entire window
+    double   factor_penalty;             // Penalty term on factor matrices
 
     // Constructor initializing values to defaults
     AlgParams();
@@ -182,11 +182,11 @@ namespace Genten {
     void print(std::ostream& out) const;
 
     // Fixup alg params to correct values
-    template <typename ExecSpace>
+    template <typename ttb_real, typename ExecSpace>
     void fixup(std::ostream& out);
   };
 
-  ttb_real parse_ttb_real(std::vector<std::string>& args, const std::string& cl_arg, ttb_real default_value, ttb_real min=0.0, ttb_real max=1.0);
+  double parse_ttb_real(std::vector<std::string>& args, const std::string& cl_arg, double default_value, double min=0.0, double max=1.0);
   ttb_indx parse_ttb_indx(std::vector<std::string>& args, const std::string& cl_arg, ttb_indx default_value, ttb_indx min=0, ttb_indx max=100);
   ttb_bool parse_ttb_bool(std::vector<std::string>& args, const std::string& cl_arg_on, const std::string& cl_off_off, ttb_bool default_value);
   std::string parse_string(std::vector<std::string>& args, const std::string& cl_arg, const std::string& default_value);
@@ -315,7 +315,7 @@ namespace Genten {
   bool check_and_print_unused_args(const std::vector<std::string>& args,
                                    std::ostream& out);
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   void AlgParams::fixup(std::ostream& out) {
     typedef SpaceProperties<ExecSpace> space_prop;
 

@@ -97,9 +97,9 @@ namespace Genten {
    *                        or tensor arguments are incompatible.
    */
 
-  template<typename TensorT, typename ExecSpace>
+  template <typename TensorT, typename ExecSpace, typename ttb_real>
   void cpals_core (const TensorT& x,
-                   KtensorT<ExecSpace>& u,
+                   KtensorT<ttb_real,ExecSpace>& u,
                    const AlgParams& algParams,
                    ttb_indx& numIters,
                    ttb_real& resNorm,
@@ -107,9 +107,9 @@ namespace Genten {
                    PerfHistory& perfInfo,
                    std::ostream& out);
 
-  template<typename TensorT, typename ExecSpace>
+  template <typename TensorT, typename ExecSpace, typename ttb_real>
   void cpals_core (const TensorT& x,
-                   KtensorT<ExecSpace>& u,
+                   KtensorT<ttb_real,ExecSpace>& u,
                    const AlgParams& algParams,
                    ttb_indx& numIters,
                    ttb_real& resNorm,

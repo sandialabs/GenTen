@@ -53,6 +53,10 @@
 #include "Genten_Sptensor.hpp"
 #include "Genten_AlgParams.hpp"
 
+// Scalar type used by this (non-templated) file
+typedef Genten::DefaultScalarType ttb_real;
+
+
 using namespace std;
 
 static void  makeInitialGuess (const ttb_indx  nNumComponents,
@@ -159,7 +163,7 @@ int main(int argc, char* argv[])
       cout << "*** Exiting, failed to open ./data\n";
       return( -1 );
     }
-    Genten::SptensorT<Genten::DefaultExecutionSpace> data =
+    Genten::SptensorT<ttb_real,Genten::DefaultExecutionSpace> data =
       create_mirror_view( Genten::DefaultExecutionSpace(), data_host );
     deep_copy( data, data_host );
 
@@ -171,7 +175,7 @@ int main(int argc, char* argv[])
     Genten::Ktensor initialGuess_host(nNumComponents, data_host.ndims(),
                                       data_host.size());
     makeInitialGuess (nNumComponents, data_host.size(), initialGuess_host);
-    Genten::KtensorT<Genten::DefaultExecutionSpace> initialGuess =
+    Genten::KtensorT<ttb_real,Genten::DefaultExecutionSpace> initialGuess =
       create_mirror_view( Genten::DefaultExecutionSpace(), initialGuess_host );
     deep_copy( initialGuess, initialGuess_host );
 
@@ -181,13 +185,13 @@ int main(int argc, char* argv[])
     algParams.maxiters = 100;
     algParams.maxsecs = -1.0;
     algParams.printitn = 10;
-    algParams.fixup<Genten::DefaultExecutionSpace>(std::cout);
+    algParams.template fixup<ttb_real,Genten::DefaultExecutionSpace>(std::cout);
 
     // Perform any post-processing (e.g., permutation and row ptr generation)
     if (algParams.mttkrp_method == Genten::MTTKRP_Method::Perm)
       data.createPermutation();
 
-    Genten::KtensorT<Genten::DefaultExecutionSpace> result;
+    Genten::KtensorT<ttb_real,Genten::DefaultExecutionSpace> result;
     ttb_indx  itersCompleted;
     ttb_real  resNorm;
 

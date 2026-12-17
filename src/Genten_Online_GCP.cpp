@@ -61,7 +61,7 @@ namespace Genten {
   template <typename TensorT, typename ExecSpace, typename LossFunction>
   OnlineGCP<TensorT,ExecSpace,LossFunction>::
   OnlineGCP(TensorT& Xinit,
-            const KtensorT<ExecSpace>& u,
+            const KtensorT<ttb_real,ExecSpace>& u,
             const LossFunction& loss_func,
             const AlgParams& algParams_,
             const AlgParams& temporalAlgParams_,
@@ -88,18 +88,18 @@ namespace Genten {
         temporalAlgParams.streaming_solver == GCP_Streaming_Solver::OnlineCP ||
         spatialAlgParams.streaming_solver == GCP_Streaming_Solver::OnlineCP)
     {
-      A = FacMatrixT<ExecSpace>(nc,nc);
-      tmp = FacMatrixT<ExecSpace>(nc,nc);
+      A = FacMatrixT<ttb_real,ExecSpace>(nc,nc);
+      tmp = FacMatrixT<ttb_real,ExecSpace>(nc,nc);
     }
 
     if (spatialAlgParams.streaming_solver == GCP_Streaming_Solver::OnlineCP) {
-      P = std::vector< FacMatrixT<ExecSpace> >(nd-1);
-      Q = std::vector< FacMatrixT<ExecSpace> >(nd-1);
+      P = std::vector< FacMatrixT<ttb_real,ExecSpace> >(nd-1);
+      Q = std::vector< FacMatrixT<ttb_real,ExecSpace> >(nd-1);
       for (ttb_indx k=0; k<nd-1; ++k) {
-        P[k] = FacMatrixT<ExecSpace>(u[k].nRows(),nc);
-        Q[k] = FacMatrixT<ExecSpace>(nc,nc);
+        P[k] = FacMatrixT<ttb_real,ExecSpace>(u[k].nRows(),nc);
+        Q[k] = FacMatrixT<ttb_real,ExecSpace>(nc,nc);
       }
-      if constexpr (std::is_same_v<TensorT,SptensorT<ExecSpace> >) {
+      if constexpr (std::is_same_v<TensorT,SptensorT<ttb_real,ExecSpace> >) {
         if (algParams.mttkrp_method == MTTKRP_Method::Perm &&
             !Xinit.havePerm())
           Xinit.createPermutation();
@@ -131,7 +131,7 @@ namespace Genten {
   template <typename TensorT, typename ExecSpace, typename LossFunction>
   void
   OnlineGCP<TensorT,ExecSpace,LossFunction>::
-  init(const TensorT& X, KtensorT<ExecSpace>& u)
+  init(const TensorT& X, KtensorT<ttb_real,ExecSpace>& u)
   {
     hist.updateHistory(u);
 
@@ -143,7 +143,7 @@ namespace Genten {
     if (u[nd-1].nRows() > nt) {
       const ttb_indx nc = u.ncomponents();
       const ttb_indx s = u[nd-1].nRows();
-      FacMatrixT<ExecSpace> t(nt,nc);
+      FacMatrixT<ttb_real,ExecSpace> t(nt,nc);
       auto tt = Kokkos::subview(u[nd-1].view(),
                                 std::pair<ttb_indx,ttb_indx>(s-nt,s),
                                 Kokkos::ALL);
@@ -156,7 +156,7 @@ namespace Genten {
   void
   OnlineGCP<TensorT,ExecSpace,LossFunction>::
   processSlice(TensorT& X,
-               KtensorT<ExecSpace>& u,
+               KtensorT<ttb_real,ExecSpace>& u,
                ttb_real& fest,
                ttb_real& ften,
                std::ostream& out,
@@ -194,7 +194,7 @@ namespace Genten {
       leastSquaresSolve(false,X,u,fest,ften,out,print);
     else if (spatialAlgParams.streaming_solver ==
              GCP_Streaming_Solver::OnlineCP) {
-      if constexpr (std::is_same_v<TensorT,SptensorT<ExecSpace> >) {
+      if constexpr (std::is_same_v<TensorT,SptensorT<ttb_real,ExecSpace> >) {
         if (algParams.mttkrp_method == MTTKRP_Method::Perm &&
             !X.havePerm())
           X.createPermutation();
@@ -238,7 +238,7 @@ namespace Genten {
   OnlineGCP<TensorT,ExecSpace,LossFunction>::
   leastSquaresSolve(const bool temporal,
                     TensorT& X,
-                    KtensorT<ExecSpace>& u,
+                    KtensorT<ttb_real,ExecSpace>& u,
                     ttb_real& fest,
                     ttb_real& ften,
                     std::ostream& out,
@@ -249,7 +249,7 @@ namespace Genten {
     const ttb_indx nd = u.ndims();
     const bool full = algParams.full_gram;
 
-    if constexpr (std::is_same_v<TensorT,SptensorT<ExecSpace> >) {
+    if constexpr (std::is_same_v<TensorT,SptensorT<ttb_real,ExecSpace> >) {
       if (algParams.mttkrp_method == MTTKRP_Method::Perm &&
           !X.havePerm())
         X.createPermutation();
@@ -300,17 +300,17 @@ namespace Genten {
       out << "f = " << fest << std::endl;
   }
 
-  template <typename TensorT, typename ExecSpace, typename LossFunction>
+  template <typename TensorT, typename ExecSpace, typename LossFunction, typename ttb_real>
   void online_gcp_impl(std::vector<TensorT>& X,
                        TensorT& Xinit,
-                       KtensorT<ExecSpace>& u,
+                       KtensorT<ttb_real,ExecSpace>& u,
                        const LossFunction& loss_func,
                        const AlgParams& algParams,
                        const AlgParams& temporalAlgParams,
                        const AlgParams& spatialAlgParams,
                        std::ostream& out,
-                       Array& fest,
-                       Array& ften)
+                       ArrayT<ttb_real,DefaultHostExecutionSpace>& fest,
+                       ArrayT<ttb_real,DefaultHostExecutionSpace>& ften)
   {
     const ttb_indx nd = u.ndims();
     const ttb_indx nc = u.ncomponents();
@@ -337,11 +337,11 @@ namespace Genten {
     }
 
     // Allocate factor matrix for time mode
-    FacMatrixT<ExecSpace> time_mode(nt, nc);
+    FacMatrixT<ttb_real,ExecSpace> time_mode(nt, nc);
 
     // Loop over slices, processing one at a time
-    fest = Array(num_slices);
-    ften = Array(num_slices);
+    fest = ArrayT<ttb_real,DefaultHostExecutionSpace>(num_slices);
+    ften = ArrayT<ttb_real,DefaultHostExecutionSpace>(num_slices);
     ttb_indx row = 0;
     for (ttb_indx i=0; i<num_slices; ++i) {
       const bool print =
@@ -371,16 +371,16 @@ namespace Genten {
     u.set_factor(nd-1, time_mode);
   }
 
-  template<typename TensorT, typename ExecSpace>
+  template <typename TensorT, typename ExecSpace, typename ttb_real>
   void online_gcp(std::vector<TensorT>& X,
                   TensorT& Xinit,
-                  KtensorT<ExecSpace>& u,
+                  KtensorT<ttb_real,ExecSpace>& u,
                   const AlgParams& algParams,
                   const AlgParams& temporalAlgParams,
                   const AlgParams& spatialAlgParams,
                   std::ostream& out,
-                  Array& fest,
-                  Array& ften)
+                  ArrayT<ttb_real,DefaultHostExecutionSpace>& fest,
+                  ArrayT<ttb_real,DefaultHostExecutionSpace>& ften)
   {
 #ifdef HAVE_CALIPER
     cali::Function cali_func("Genten::online_gcp");
@@ -391,7 +391,7 @@ namespace Genten {
       Genten::error("Genten::online_gcp - ktensor u is not consistent");
 
     // Dispatch implementation based on loss function type
-    dispatch_loss(algParams, [&](const auto& loss)
+    dispatch_loss<ttb_real>(algParams, [&](const auto& loss)
     {
       online_gcp_impl(X, Xinit, u, loss, algParams, temporalAlgParams,
                       spatialAlgParams, out, fest, ften);
@@ -400,33 +400,33 @@ namespace Genten {
 
 }
 
-#define LOSS_INST_MACRO(SPACE,LOSS)                                     \
-  template class Genten::OnlineGCP<SptensorT<SPACE>,SPACE,LOSS>;        \
-  template class Genten::OnlineGCP<TensorT<SPACE>,SPACE,LOSS>;
+#define LOSS_INST_MACRO(SCALAR,SPACE,LOSS)                                     \
+  template class Genten::OnlineGCP<SptensorT<SCALAR,SPACE>,SPACE,LOSS>;        \
+  template class Genten::OnlineGCP<TensorT<SCALAR,SPACE>,SPACE,LOSS>;
 
-#define INST_MACRO(SPACE)                                               \
-  GENTEN_INST_LOSS(SPACE,LOSS_INST_MACRO)                               \
+#define INST_MACRO(SCALAR,SPACE)                                               \
+  GENTEN_INST_LOSS(SCALAR,SPACE,LOSS_INST_MACRO)                               \
                                                                         \
-  template void online_gcp<SptensorT<SPACE>,SPACE>(                     \
-    std::vector<SptensorT<SPACE>>& x,                                   \
-    SptensorT<SPACE>& x_init,                                           \
-    KtensorT<SPACE>& u,                                                 \
+  template void online_gcp<SptensorT<SCALAR,SPACE>,SPACE>(                     \
+    std::vector<SptensorT<SCALAR,SPACE>>& x,                                   \
+    SptensorT<SCALAR,SPACE>& x_init,                                           \
+    KtensorT<SCALAR,SPACE>& u,                                                 \
     const AlgParams& algParams,                                         \
     const AlgParams& temporalAlgParams,                                 \
     const AlgParams& spatialAlgParams,                                  \
     std::ostream& out,                                                  \
-    Array& fest,                                                        \
-    Array& ften);                                                       \
+    ArrayT<SCALAR,DefaultHostExecutionSpace>& fest,                                                       \
+    ArrayT<SCALAR,DefaultHostExecutionSpace>& ften);                                                       \
                                                                         \
-  template void online_gcp<TensorT<SPACE>,SPACE>(                       \
-    std::vector<TensorT<SPACE>>& x,                                     \
-    TensorT<SPACE>& x_init,                                             \
-    KtensorT<SPACE>& u,                                                 \
+  template void online_gcp<TensorT<SCALAR,SPACE>,SPACE>(                       \
+    std::vector<TensorT<SCALAR,SPACE>>& x,                                     \
+    TensorT<SCALAR,SPACE>& x_init,                                             \
+    KtensorT<SCALAR,SPACE>& u,                                                 \
     const AlgParams& algParams,                                         \
     const AlgParams& temporalAlgParams,                                 \
     const AlgParams& spatialAlgParams,                                  \
     std::ostream& out,                                                  \
-    Array& fest,                                                        \
-    Array& ften);
+    ArrayT<SCALAR,DefaultHostExecutionSpace>& fest,                                                        \
+    ArrayT<SCALAR,DefaultHostExecutionSpace>& ften);
 
 GENTEN_INST(INST_MACRO)

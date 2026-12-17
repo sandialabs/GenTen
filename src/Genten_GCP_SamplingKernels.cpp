@@ -245,9 +245,9 @@ namespace {
        build_tensor_maps_on_host(subs_lids, subs_gids, factorMaps, tensorMaps, importers, algParams);
   }
 
-  template <typename ExecSpace>
-  KtensorT<ExecSpace> import_ktensor_to_tensor_map(
-    const KtensorT<ExecSpace>& u,
+  template <typename ttb_real, typename ExecSpace>
+  KtensorT<ttb_real,ExecSpace> import_ktensor_to_tensor_map(
+    const KtensorT<ttb_real,ExecSpace>& u,
     const std::vector< Teuchos::RCP< const tpetra_map_type<ExecSpace> > >& factorMaps,
     const std::vector< Teuchos::RCP< const tpetra_map_type<ExecSpace> > >& tensorMaps,
     const std::vector< Teuchos::RCP< const tpetra_import_type<ExecSpace> > >& importers)
@@ -255,9 +255,9 @@ namespace {
     GENTEN_START_TIMER("create overlapped k-tensor");
     const unsigned nd = u.ndims();
     const unsigned nc = u.ncomponents();
-    KtensorT<ExecSpace> u_overlap(nc, nd);
+    KtensorT<ttb_real,ExecSpace> u_overlap(nc, nd);
     for (unsigned n=0; n<nd; ++n) {
-      FacMatrixT<ExecSpace> mat(tensorMaps[n]->getLocalNumElements(), nc);
+      FacMatrixT<ttb_real,ExecSpace> mat(tensorMaps[n]->getLocalNumElements(), nc);
       u_overlap.set_factor(n, mat);
     }
     u_overlap.setProcessorMap(u.getProcessorMap());
@@ -265,8 +265,8 @@ namespace {
 
     GENTEN_START_TIMER("k-tensor import");
     for (unsigned n=0; n<nd; ++n) {
-      DistFacMatrix<ExecSpace> src(u[n], factorMaps[n]);
-      DistFacMatrix<ExecSpace> dst(u_overlap[n], tensorMaps[n]);
+      DistFacMatrix<ttb_real,ExecSpace> src(u[n], factorMaps[n]);
+      DistFacMatrix<ttb_real,ExecSpace> dst(u_overlap[n], tensorMaps[n]);
       dst.doImport(src, *(importers[n]), Tpetra::INSERT);
     }
     GENTEN_STOP_TIMER("k-tensor import");
@@ -278,17 +278,17 @@ namespace {
 
   namespace Impl {
 
-    template <typename TensorType, typename ExecSpace, typename Searcher, typename LossFunction>
+    template <typename TensorType, typename ExecSpace, typename Searcher, typename LossFunction, typename ttb_real>
     void uniform_sample_tensor(
       const TensorType& Xd,
       const Searcher& searcher,
       const ttb_indx num_samples,
       const ttb_real weight,
-      const KtensorT<ExecSpace>& ud,
+      const KtensorT<ttb_real,ExecSpace>& ud,
       const LossFunction& loss_func,
       const bool compute_gradient,
-      SptensorT<ExecSpace>& Yd,
-      ArrayT<ExecSpace>& w,
+      SptensorT<ttb_real,ExecSpace>& Yd,
+      ArrayT<ttb_real,ExecSpace>& w,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams)
     {
@@ -318,8 +318,8 @@ namespace {
       // Resize Y if necessary
       const ttb_indx total_samples = num_samples;
       if (Yd.ndims() == 0 || Yd.nnz() < total_samples) {
-        Yd = SptensorT<ExecSpace>(sz, total_samples);
-        w = ArrayT<ExecSpace>(total_samples);
+        Yd = SptensorT<ttb_real,ExecSpace>(sz, total_samples);
+        w = ArrayT<ttb_real,ExecSpace>(total_samples);
       }
       const auto Y = Yd.impl();
 
@@ -376,19 +376,19 @@ namespace {
       });
     }
 
-    template <typename TensorType, typename ExecSpace, typename Searcher, typename LossFunction>
+    template <typename TensorType, typename ExecSpace, typename Searcher, typename LossFunction, typename ttb_real>
     void uniform_sample_tensor_onesided(
       const TensorType& Xd,
       const Searcher& searcher,
       const ttb_indx num_samples,
       const ttb_real weight,
-      const KtensorT<ExecSpace>& ud,
+      const KtensorT<ttb_real,ExecSpace>& ud,
       const LossFunction& loss_func,
       const bool compute_gradient,
-      SptensorT<ExecSpace>& Yd,
-      ArrayT<ExecSpace>& w,
-      DistKtensorUpdate<ExecSpace>& dku,
-      KtensorT<ExecSpace>& u_overlap_d,
+      SptensorT<ttb_real,ExecSpace>& Yd,
+      ArrayT<ttb_real,ExecSpace>& w,
+      DistKtensorUpdate<ttb_real,ExecSpace>& dku,
+      KtensorT<ttb_real,ExecSpace>& u_overlap_d,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams)
     {
@@ -418,8 +418,8 @@ namespace {
       // Resize Y if necessary
       const ttb_indx total_samples = num_samples;
       if (Yd.ndims() == 0 || Yd.nnz() < total_samples) {
-        Yd = SptensorT<ExecSpace>(sz, total_samples);
-        w = ArrayT<ExecSpace>(total_samples);
+        Yd = SptensorT<ttb_real,ExecSpace>(sz, total_samples);
+        w = ArrayT<ttb_real,ExecSpace>(total_samples);
       }
       const auto Y = Yd.impl();
 
@@ -495,18 +495,18 @@ namespace {
       }
     }
 
-    template <typename TensorType, typename ExecSpace, typename Searcher, typename LossFunction>
+    template <typename TensorType, typename ExecSpace, typename Searcher, typename LossFunction, typename ttb_real>
     void uniform_sample_tensor_tpetra(
       const TensorType& Xd,
       const Searcher& searcher,
       const ttb_indx num_samples,
       const ttb_real weight,
-      const KtensorT<ExecSpace>& ud,
+      const KtensorT<ttb_real,ExecSpace>& ud,
       const LossFunction& loss_func,
       const bool compute_gradient,
-      SptensorT<ExecSpace>& Yd,
-      ArrayT<ExecSpace>& w,
-      KtensorT<ExecSpace>& u_overlap_d,
+      SptensorT<ttb_real,ExecSpace>& Yd,
+      ArrayT<ttb_real,ExecSpace>& w,
+      KtensorT<ttb_real,ExecSpace>& u_overlap_d,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams)
     {
@@ -539,12 +539,12 @@ namespace {
       // Resize Y if necessary
       const ttb_indx total_samples = num_samples;
       if (Yd.ndims() == 0 || Yd.nnz() < total_samples) {
-        Yd = SptensorT<ExecSpace>(sz, total_samples);// Correct size is set later
+        Yd = SptensorT<ttb_real,ExecSpace>(sz, total_samples);// Correct size is set later
         Yd.allocGlobalSubscripts();
         deep_copy(Yd.getLowerBounds(), lb);
         deep_copy(Yd.getUpperBounds(), ub);
         Yd.setProcessorMap(Xd.getProcessorMap());
-        w = ArrayT<ExecSpace>(total_samples);
+        w = ArrayT<ttb_real,ExecSpace>(total_samples);
       }
       const auto Y = Yd.impl();
 
@@ -632,19 +632,19 @@ namespace {
 #endif
     }
 
-    template <typename ExecSpace, typename Searcher, typename Gradient>
+    template <typename ExecSpace, typename Searcher, typename Gradient, typename ttb_real>
     void stratified_sample_tensor(
-      const SptensorT<ExecSpace>& Xd,
+      const SptensorT<ttb_real,ExecSpace>& Xd,
       const Searcher& searcher,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const KtensorT<ExecSpace>& ud,
+      const KtensorT<ttb_real,ExecSpace>& ud,
       const Gradient& gradient,
       const bool compute_gradient,
-      SptensorT<ExecSpace>& Yd,
-      ArrayT<ExecSpace>& w,
+      SptensorT<ttb_real,ExecSpace>& Yd,
+      ArrayT<ttb_real,ExecSpace>& w,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams)
     {
@@ -676,8 +676,8 @@ namespace {
       // Resize Y if necessary
       const ttb_indx total_samples = num_samples_nonzeros + num_samples_zeros;
       if (Yd.ndims() == 0 || Yd.nnz() < total_samples) {
-        Yd = SptensorT<ExecSpace>(X.size(), total_samples);
-        w = ArrayT<ExecSpace>(total_samples);
+        Yd = SptensorT<ttb_real,ExecSpace>(X.size(), total_samples);
+        w = ArrayT<ttb_real,ExecSpace>(total_samples);
       }
       const auto Y = Yd.impl();
 
@@ -796,20 +796,20 @@ namespace {
       });
     }
 
-    template <typename ExecSpace, typename Searcher, typename Gradient>
+    template <typename ExecSpace, typename Searcher, typename Gradient, typename ttb_real>
     void stratified_sample_tensor_tpetra(
-      const SptensorT<ExecSpace>& Xd,
+      const SptensorT<ttb_real,ExecSpace>& Xd,
       const Searcher& searcher,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const KtensorT<ExecSpace>& ud,
+      const KtensorT<ttb_real,ExecSpace>& ud,
       const Gradient& gradient,
       const bool compute_gradient,
-      SptensorT<ExecSpace>& Yd,
-      ArrayT<ExecSpace>& w,
-      KtensorT<ExecSpace>& u_overlap_d,
+      SptensorT<ttb_real,ExecSpace>& Yd,
+      ArrayT<ttb_real,ExecSpace>& w,
+      KtensorT<ttb_real,ExecSpace>& u_overlap_d,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams)
     {
@@ -844,12 +844,12 @@ namespace {
       // Resize Y if necessary
       const ttb_indx total_samples = num_samples_nonzeros + num_samples_zeros;
       if (Yd.ndims() == 0 || Yd.nnz() < total_samples) {
-        Yd = SptensorT<ExecSpace>(Xd.size(), total_samples); // Correct size is set later
+        Yd = SptensorT<ttb_real,ExecSpace>(Xd.size(), total_samples); // Correct size is set later
         Yd.allocGlobalSubscripts();
         deep_copy(Yd.getLowerBounds(), Xd.getLowerBounds());
         deep_copy(Yd.getUpperBounds(), Xd.getUpperBounds());
         Yd.setProcessorMap(Xd.getProcessorMap());
-        w = ArrayT<ExecSpace>(total_samples);
+        w = ArrayT<ttb_real,ExecSpace>(total_samples);
       }
       auto Y = Yd.impl();
 
@@ -991,21 +991,21 @@ namespace {
 #endif
     }
 
-    template <typename ExecSpace, typename Searcher, typename Gradient>
+    template <typename ExecSpace, typename Searcher, typename Gradient, typename ttb_real>
     void stratified_sample_tensor_onesided(
-      const SptensorT<ExecSpace>& Xd,
+      const SptensorT<ttb_real,ExecSpace>& Xd,
       const Searcher& searcher,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const KtensorT<ExecSpace>& ud,
+      const KtensorT<ttb_real,ExecSpace>& ud,
       const Gradient& gradient,
       const bool compute_gradient,
-      SptensorT<ExecSpace>& Yd,
-      ArrayT<ExecSpace>& w,
-      DistKtensorUpdate<ExecSpace>& dku,
-      KtensorT<ExecSpace>& u_overlap_d,
+      SptensorT<ttb_real,ExecSpace>& Yd,
+      ArrayT<ttb_real,ExecSpace>& w,
+      DistKtensorUpdate<ttb_real,ExecSpace>& dku,
+      KtensorT<ttb_real,ExecSpace>& u_overlap_d,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams)
     {
@@ -1039,8 +1039,8 @@ namespace {
       // Resize Y if necessary
       const ttb_indx total_samples = num_samples_nonzeros + num_samples_zeros;
       if (Yd.ndims() == 0 || Yd.nnz() < total_samples) {
-        Yd = SptensorT<ExecSpace>(Xd.size(), total_samples);
-        w = ArrayT<ExecSpace>(total_samples);
+        Yd = SptensorT<ttb_real,ExecSpace>(Xd.size(), total_samples);
+        w = ArrayT<ttb_real,ExecSpace>(total_samples);
       }
       auto Y = Yd.impl();
 
@@ -1176,19 +1176,19 @@ namespace {
     // In this function, X is a stratified sampled tensor from some other
     // tensor, and the history term uses the same set of samples from the
     // samples tensor for each slice in the history term
-    template <typename ExecSpace, typename LossFunction>
+    template <typename ExecSpace, typename LossFunction, typename ttb_real>
     void stratified_ktensor_grad(
-      const SptensorT<ExecSpace>& Xd,
+      const SptensorT<ttb_real,ExecSpace>& Xd,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const KtensorT<ExecSpace>& ud,
-      const KtensorT<ExecSpace>& upd,
-      const ArrayT<ExecSpace>& window,
+      const KtensorT<ttb_real,ExecSpace>& ud,
+      const KtensorT<ttb_real,ExecSpace>& upd,
+      const ArrayT<ttb_real,ExecSpace>& window,
       const ttb_real window_penalty,
       const LossFunction& loss_func,
-      SptensorT<ExecSpace>& Yd,
+      SptensorT<ttb_real,ExecSpace>& Yd,
       const AlgParams& algParams)
     {
       const auto X = Xd.impl();
@@ -1226,7 +1226,7 @@ namespace {
         deep_copy(sz_host, sz);
         sz_host[nd-1] = nh;
         deep_copy(sz, sz_host);
-        Yd = SptensorT<ExecSpace>(sz, total_samples*nh);
+        Yd = SptensorT<ttb_real,ExecSpace>(sz, total_samples*nh);
       }
 
       const auto Y = Yd.impl();
@@ -1287,16 +1287,16 @@ namespace {
     // This function uniformly samples a Ktensor for computing the history
     // window term gradient.  It currently samples each slice in the history
     // term independently.
-    template <typename ExecSpace, typename LossFunction>
+    template <typename ExecSpace, typename LossFunction, typename ttb_real>
     void uniform_ktensor_grad(
       const ttb_indx num_samples,
       const ttb_real weight,
-      const KtensorT<ExecSpace>& ud,
-      const KtensorT<ExecSpace>& upd,
-      const ArrayT<ExecSpace>& window,
+      const KtensorT<ttb_real,ExecSpace>& ud,
+      const KtensorT<ttb_real,ExecSpace>& upd,
+      const ArrayT<ttb_real,ExecSpace>& window,
       const ttb_real window_penalty,
       const LossFunction& loss_func,
-      SptensorT<ExecSpace>& Yd,
+      SptensorT<ttb_real,ExecSpace>& Yd,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams)
     {
@@ -1335,7 +1335,7 @@ namespace {
         for (unsigned i=0; i<nd; ++i)
           sz_host[i] = u[i].nRows();
         deep_copy(sz, sz_host);
-        Yd = SptensorT<ExecSpace>(sz, num_samples*nh);
+        Yd = SptensorT<ttb_real,ExecSpace>(sz, num_samples*nh);
       }
       const auto Y = Yd.impl();
 
@@ -1392,346 +1392,346 @@ namespace {
 
 #include "Genten_GCP_LossFunctions.hpp"
 
-#define LOSS_INST_MACRO(SPACE,LOSS)                                     \
+#define LOSS_INST_MACRO(SCALAR,SPACE,LOSS)                                     \
   template void Impl::uniform_sample_tensor(                            \
-    const TensorT<SPACE>& X,                                            \
-    const Impl::DenseSearcher<SPACE,Impl::TensorLayoutLeft>& searcher,  \
+    const TensorT<SCALAR,SPACE>& X,                                            \
+    const Impl::DenseSearcher<SCALAR,SPACE,Impl::TensorLayoutLeft>& searcher,  \
     const ttb_indx num_samples,                                         \
-    const ttb_real weight,                                              \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight,                                              \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const LOSS& loss_func,                                              \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::uniform_sample_tensor(                            \
-    const TensorT<SPACE>& X,                                            \
-    const Impl::DenseSearcher<SPACE,Impl::TensorLayoutRight>& searcher, \
+    const TensorT<SCALAR,SPACE>& X,                                            \
+    const Impl::DenseSearcher<SCALAR,SPACE,Impl::TensorLayoutRight>& searcher, \
     const ttb_indx num_samples,                                         \
-    const ttb_real weight,                                              \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight,                                              \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const LOSS& loss_func,                                              \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::uniform_sample_tensor(                            \
-    const SptensorT<SPACE>& X,                                          \
-    const Impl::SortSearcher<SPACE>& searcher,                          \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
+    const Impl::SortSearcher<SCALAR,SPACE>& searcher,                          \
     const ttb_indx num_samples,                                         \
-    const ttb_real weight,                                              \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight,                                              \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const LOSS& loss_func,                                              \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::uniform_sample_tensor(                            \
-    const SptensorT<SPACE>& X,                                          \
-    const Impl::HashSearcher<SPACE>& searcher,                          \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
+    const Impl::HashSearcher<SCALAR,SPACE>& searcher,                          \
     const ttb_indx num_samples,                                         \
-    const ttb_real weight,                                              \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight,                                              \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const LOSS& loss_func,                                              \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::uniform_sample_tensor_onesided(                   \
-    const TensorT<SPACE>& X,                                            \
-    const Impl::DenseSearcher<SPACE,Impl::TensorLayoutLeft>& searcher,  \
+    const TensorT<SCALAR,SPACE>& X,                                            \
+    const Impl::DenseSearcher<SCALAR,SPACE,Impl::TensorLayoutLeft>& searcher,  \
     const ttb_indx num_samples,                                         \
-    const ttb_real weight,                                              \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight,                                              \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const LOSS& loss_func,                                              \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
-    DistKtensorUpdate<SPACE>& dku,                                      \
-    KtensorT<SPACE>& u_overlap,                                         \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
+    DistKtensorUpdate<SCALAR,SPACE>& dku,                                      \
+    KtensorT<SCALAR,SPACE>& u_overlap,                                         \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
     template void Impl::uniform_sample_tensor_onesided(                 \
-    const TensorT<SPACE>& X,                                            \
-    const Impl::DenseSearcher<SPACE,Impl::TensorLayoutRight>& searcher, \
+    const TensorT<SCALAR,SPACE>& X,                                            \
+    const Impl::DenseSearcher<SCALAR,SPACE,Impl::TensorLayoutRight>& searcher, \
     const ttb_indx num_samples,                                         \
-    const ttb_real weight,                                              \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight,                                              \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const LOSS& loss_func,                                              \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
-    DistKtensorUpdate<SPACE>& dku,                                      \
-    KtensorT<SPACE>& u_overlap,                                         \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
+    DistKtensorUpdate<SCALAR,SPACE>& dku,                                      \
+    KtensorT<SCALAR,SPACE>& u_overlap,                                         \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::uniform_sample_tensor_onesided(                   \
-    const SptensorT<SPACE>& X,                                          \
-    const Impl::SortSearcher<SPACE>& searcher,                          \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
+    const Impl::SortSearcher<SCALAR,SPACE>& searcher,                          \
     const ttb_indx num_samples,                                         \
-    const ttb_real weight,                                              \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight,                                              \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const LOSS& loss_func,                                              \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
-    DistKtensorUpdate<SPACE>& dku,                                      \
-    KtensorT<SPACE>& u_overlap,                                         \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
+    DistKtensorUpdate<SCALAR,SPACE>& dku,                                      \
+    KtensorT<SCALAR,SPACE>& u_overlap,                                         \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::uniform_sample_tensor_onesided(                   \
-    const SptensorT<SPACE>& X,                                          \
-    const Impl::HashSearcher<SPACE>& searcher,                          \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
+    const Impl::HashSearcher<SCALAR,SPACE>& searcher,                          \
     const ttb_indx num_samples,                                         \
-    const ttb_real weight,                                              \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight,                                              \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const LOSS& loss_func,                                              \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
-    DistKtensorUpdate<SPACE>& dku,                                      \
-    KtensorT<SPACE>& u_overlap,                                         \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
+    DistKtensorUpdate<SCALAR,SPACE>& dku,                                      \
+    KtensorT<SCALAR,SPACE>& u_overlap,                                         \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::uniform_sample_tensor_tpetra(                     \
-    const TensorT<SPACE>& X,                                            \
-    const Impl::DenseSearcher<SPACE,Impl::TensorLayoutLeft>& searcher,  \
+    const TensorT<SCALAR,SPACE>& X,                                            \
+    const Impl::DenseSearcher<SCALAR,SPACE,Impl::TensorLayoutLeft>& searcher,  \
     const ttb_indx num_samples,                                         \
-    const ttb_real weight,                                              \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight,                                              \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const LOSS& loss_func,                                              \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
-    KtensorT<SPACE>& u_overlap,                                         \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
+    KtensorT<SCALAR,SPACE>& u_overlap,                                         \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::uniform_sample_tensor_tpetra(                     \
-    const TensorT<SPACE>& X,                                            \
-    const Impl::DenseSearcher<SPACE,Impl::TensorLayoutRight>& searcher, \
+    const TensorT<SCALAR,SPACE>& X,                                            \
+    const Impl::DenseSearcher<SCALAR,SPACE,Impl::TensorLayoutRight>& searcher, \
     const ttb_indx num_samples,                                         \
-    const ttb_real weight,                                              \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight,                                              \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const LOSS& loss_func,                                              \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
-    KtensorT<SPACE>& u_overlap,                                         \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
+    KtensorT<SCALAR,SPACE>& u_overlap,                                         \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::uniform_sample_tensor_tpetra(                     \
-    const SptensorT<SPACE>& X,                                          \
-    const Impl::SortSearcher<SPACE>& searcher,                          \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
+    const Impl::SortSearcher<SCALAR,SPACE>& searcher,                          \
     const ttb_indx num_samples,                                         \
-    const ttb_real weight,                                              \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight,                                              \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const LOSS& loss_func,                                              \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
-    KtensorT<SPACE>& u_overlap,                                         \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
+    KtensorT<SCALAR,SPACE>& u_overlap,                                         \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::uniform_sample_tensor_tpetra(                     \
-    const SptensorT<SPACE>& X,                                          \
-    const Impl::HashSearcher<SPACE>& searcher,                          \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
+    const Impl::HashSearcher<SCALAR,SPACE>& searcher,                          \
     const ttb_indx num_samples,                                         \
-    const ttb_real weight,                                              \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight,                                              \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const LOSS& loss_func,                                              \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
-    KtensorT<SPACE>& u_overlap,                                         \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
+    KtensorT<SCALAR,SPACE>& u_overlap,                                         \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::stratified_sample_tensor(                         \
-    const SptensorT<SPACE>& X,                                          \
-    const Impl::SortSearcher<SPACE>& searcher,                          \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
+    const Impl::SortSearcher<SCALAR,SPACE>& searcher,                          \
     const ttb_indx num_samples_nonzeros,                                \
     const ttb_indx num_samples_zeros,                                   \
-    const ttb_real weight_nonzeros,                                     \
-    const ttb_real weight_zeros,                                        \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight_nonzeros,                                     \
+    const SCALAR weight_zeros,                                        \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const Impl::StratifiedGradient<LOSS>& gradient,                     \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::stratified_sample_tensor(                         \
-    const SptensorT<SPACE>& X,                                          \
-    const Impl::HashSearcher<SPACE>& searcher,                          \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
+    const Impl::HashSearcher<SCALAR,SPACE>& searcher,                          \
     const ttb_indx num_samples_nonzeros,                                \
     const ttb_indx num_samples_zeros,                                   \
-    const ttb_real weight_nonzeros,                                     \
-    const ttb_real weight_zeros,                                        \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight_nonzeros,                                     \
+    const SCALAR weight_zeros,                                        \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const Impl::StratifiedGradient<LOSS>& gradient,                     \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::stratified_sample_tensor(                         \
-    const SptensorT<SPACE>& X,                                          \
-    const Impl::SemiStratifiedSearcher<SPACE>& searcher,                \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
+    const Impl::SemiStratifiedSearcher<SCALAR,SPACE>& searcher,                \
     const ttb_indx num_samples_nonzeros,                                \
     const ttb_indx num_samples_zeros,                                   \
-    const ttb_real weight_nonzeros,                                     \
-    const ttb_real weight_zeros,                                        \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight_nonzeros,                                     \
+    const SCALAR weight_zeros,                                        \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const Impl::SemiStratifiedGradient<LOSS>& gradient,                 \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::stratified_sample_tensor_tpetra(                  \
-    const SptensorT<SPACE>& X,                                          \
-    const Impl::SortSearcher<SPACE>& searcher,                          \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
+    const Impl::SortSearcher<SCALAR,SPACE>& searcher,                          \
     const ttb_indx num_samples_nonzeros,                                \
     const ttb_indx num_samples_zeros,                                   \
-    const ttb_real weight_nonzeros,                                     \
-    const ttb_real weight_zeros,                                        \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight_nonzeros,                                     \
+    const SCALAR weight_zeros,                                        \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const Impl::StratifiedGradient<LOSS>& gradient,                     \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
-    KtensorT<SPACE>& u_overlap,                                         \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
+    KtensorT<SCALAR,SPACE>& u_overlap,                                         \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::stratified_sample_tensor_tpetra(                  \
-    const SptensorT<SPACE>& X,                                          \
-    const Impl::HashSearcher<SPACE>& searcher,                          \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
+    const Impl::HashSearcher<SCALAR,SPACE>& searcher,                          \
     const ttb_indx num_samples_nonzeros,                                \
     const ttb_indx num_samples_zeros,                                   \
-    const ttb_real weight_nonzeros,                                     \
-    const ttb_real weight_zeros,                                        \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight_nonzeros,                                     \
+    const SCALAR weight_zeros,                                        \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const Impl::StratifiedGradient<LOSS>& gradient,                     \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
-    KtensorT<SPACE>& u_overlap,                                         \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
+    KtensorT<SCALAR,SPACE>& u_overlap,                                         \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::stratified_sample_tensor_tpetra(                  \
-    const SptensorT<SPACE>& X,                                          \
-    const Impl::SemiStratifiedSearcher<SPACE>& searcher,                \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
+    const Impl::SemiStratifiedSearcher<SCALAR,SPACE>& searcher,                \
     const ttb_indx num_samples_nonzeros,                                \
     const ttb_indx num_samples_zeros,                                   \
-    const ttb_real weight_nonzeros,                                     \
-    const ttb_real weight_zeros,                                        \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight_nonzeros,                                     \
+    const SCALAR weight_zeros,                                        \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const Impl::SemiStratifiedGradient<LOSS>& gradient,                 \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
-    KtensorT<SPACE>& u_overlap,                                         \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
+    KtensorT<SCALAR,SPACE>& u_overlap,                                         \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::stratified_sample_tensor_onesided(                \
-    const SptensorT<SPACE>& X,                                          \
-    const Impl::SortSearcher<SPACE>& searcher,                          \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
+    const Impl::SortSearcher<SCALAR,SPACE>& searcher,                          \
     const ttb_indx num_samples_nonzeros,                                \
     const ttb_indx num_samples_zeros,                                   \
-    const ttb_real weight_nonzeros,                                     \
-    const ttb_real weight_zeros,                                        \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight_nonzeros,                                     \
+    const SCALAR weight_zeros,                                        \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const Impl::StratifiedGradient<LOSS>& gradient,                     \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
-    DistKtensorUpdate<SPACE>& dku,                                      \
-    KtensorT<SPACE>& u_overlap,                                         \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
+    DistKtensorUpdate<SCALAR,SPACE>& dku,                                      \
+    KtensorT<SCALAR,SPACE>& u_overlap,                                         \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::stratified_sample_tensor_onesided(                \
-    const SptensorT<SPACE>& X,                                          \
-    const Impl::HashSearcher<SPACE>& searcher,                          \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
+    const Impl::HashSearcher<SCALAR,SPACE>& searcher,                          \
     const ttb_indx num_samples_nonzeros,                                \
     const ttb_indx num_samples_zeros,                                   \
-    const ttb_real weight_nonzeros,                                     \
-    const ttb_real weight_zeros,                                        \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight_nonzeros,                                     \
+    const SCALAR weight_zeros,                                        \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const Impl::StratifiedGradient<LOSS>& gradient,                     \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
-    DistKtensorUpdate<SPACE>& dku,                                      \
-    KtensorT<SPACE>& u_overlap,                                         \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
+    DistKtensorUpdate<SCALAR,SPACE>& dku,                                      \
+    KtensorT<SCALAR,SPACE>& u_overlap,                                         \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::stratified_sample_tensor_onesided(                \
-    const SptensorT<SPACE>& X,                                          \
-    const Impl::SemiStratifiedSearcher<SPACE>& searcher,                \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
+    const Impl::SemiStratifiedSearcher<SCALAR,SPACE>& searcher,                \
     const ttb_indx num_samples_nonzeros,                                \
     const ttb_indx num_samples_zeros,                                   \
-    const ttb_real weight_nonzeros,                                     \
-    const ttb_real weight_zeros,                                        \
-    const KtensorT<SPACE>& u,                                           \
+    const SCALAR weight_nonzeros,                                     \
+    const SCALAR weight_zeros,                                        \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const Impl::SemiStratifiedGradient<LOSS>& gradient,                 \
     const bool compute_gradient,                                        \
-    SptensorT<SPACE>& Y,                                                \
-    ArrayT<SPACE>& w,                                                   \
-    DistKtensorUpdate<SPACE>& dku,                                      \
-    KtensorT<SPACE>& u_overlap,                                         \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
+    DistKtensorUpdate<SCALAR,SPACE>& dku,                                      \
+    KtensorT<SCALAR,SPACE>& u_overlap,                                         \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::stratified_ktensor_grad(                          \
-    const SptensorT<SPACE>& X,                                          \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
     const ttb_indx num_samples_nonzeros,                                \
     const ttb_indx num_samples_zeros,                                   \
-    const ttb_real weight_nonzeros,                                     \
-    const ttb_real weight_zeros,                                        \
-    const KtensorT<SPACE>& u,                                           \
-    const KtensorT<SPACE>& up,                                          \
-    const ArrayT<SPACE>& window,                                        \
-    const ttb_real window_penalty,                                      \
+    const SCALAR weight_nonzeros,                                     \
+    const SCALAR weight_zeros,                                        \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
+    const KtensorT<SCALAR,SPACE>& up,                                          \
+    const ArrayT<SCALAR,SPACE>& window,                                        \
+    const SCALAR window_penalty,                                      \
     const LOSS& loss_func,                                              \
-    SptensorT<SPACE>& Y,                                                \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
     const AlgParams& algParams);                                        \
                                                                         \
   template void Impl::uniform_ktensor_grad(                             \
     const ttb_indx num_samples,                                         \
-    const ttb_real weight,                                              \
-    const KtensorT<SPACE>& u,                                           \
-    const KtensorT<SPACE>& up,                                          \
-    const ArrayT<SPACE>& window,                                        \
-    const ttb_real window_penalty,                                      \
+    const SCALAR weight,                                              \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
+    const KtensorT<SCALAR,SPACE>& up,                                          \
+    const ArrayT<SCALAR,SPACE>& window,                                        \
+    const SCALAR window_penalty,                                      \
     const LOSS& loss_func,                                              \
-    SptensorT<SPACE>& Y,                                                \
+    SptensorT<SCALAR,SPACE>& Y,                                                \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams);
 
-#define INST_MACRO(SPACE)                                               \
-  GENTEN_INST_LOSS(SPACE,LOSS_INST_MACRO)
+#define INST_MACRO(SCALAR,SPACE)                                               \
+  GENTEN_INST_LOSS(SCALAR,SPACE,LOSS_INST_MACRO)
 
 GENTEN_INST(INST_MACRO)

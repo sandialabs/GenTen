@@ -187,7 +187,7 @@ TYPED_TEST(TestCpOptLbfgsbT, CpOptLbfgsb) {
   dims[1] = 3;
   dims[2] = 4;
 
-  SptensorT<host_exec_space> X(dims, 11);
+  SptensorT<ttb_real,host_exec_space> X(dims, 11);
   X.subscript(0, 0) = 0;
   X.subscript(0, 1) = 0;
   X.subscript(0, 2) = 0;
@@ -235,7 +235,7 @@ TYPED_TEST(TestCpOptLbfgsbT, CpOptLbfgsb) {
 
   GENTEN_EQ(X.nnz(), 11, "Data tensor has 11 nonzeroes");
 
-  SptensorT<exec_space> X_dev = create_mirror_view(exec_space(), X);
+  SptensorT<ttb_real,exec_space> X_dev = create_mirror_view(exec_space(), X);
   deep_copy(X_dev, X);
 
   INFO_MSG("Creating a ktensor with initial guess of lin indep basis vectors");
@@ -263,7 +263,7 @@ TYPED_TEST(TestCpOptLbfgsbT, CpOptLbfgsb) {
   initialBasis[2].entry(3, 1) = 0.7;
   initialBasis.weights(0) = 2.0; // Test with weights different from one.
 
-  KtensorT<exec_space> initialBasis_dev =
+  KtensorT<ttb_real,exec_space> initialBasis_dev =
       create_mirror_view(exec_space(), initialBasis);
   deep_copy(initialBasis_dev, initialBasis);
 
@@ -275,7 +275,7 @@ TYPED_TEST(TestCpOptLbfgsbT, CpOptLbfgsb) {
   algParams.printitn = 0;
   algParams.mttkrp_all_method = MTTKRP_All_Method::Atomic;
   Ktensor result(nNumComponents, dims.size(), dims);
-  KtensorT<exec_space> result_dev = create_mirror_view(exec_space(), result);
+  KtensorT<ttb_real,exec_space> result_dev = create_mirror_view(exec_space(), result);
   PerfHistory history;
   EXPECT_NO_THROW({
     deep_copy(result_dev, initialBasis_dev);
@@ -289,7 +289,7 @@ TYPED_TEST(TestCpOptLbfgsbT, CpOptLbfgsb) {
   // Repeat the tests using the same data, but in a dense Tensor.
 
   INFO_MSG("Creating a dense tensor with data to model");
-  TensorT<exec_space> Xd_dev(X_dev);
+  TensorT<ttb_real,exec_space> Xd_dev(X_dev);
 
   // Factorize.
   EXPECT_NO_THROW({

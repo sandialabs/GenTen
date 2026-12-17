@@ -83,7 +83,7 @@ void RunGCPOptTest(const std::string &label, MTTKRP_Method::type mttkrp_method,
   dims[1] = 3;
   dims[2] = 4;
 
-  SptensorT<host_exec_space> X(dims, 11);
+  SptensorT<ttb_real,host_exec_space> X(dims, 11);
   X.subscript(0, 0) = 0;
   X.subscript(0, 1) = 0;
   X.subscript(0, 2) = 0;
@@ -131,7 +131,7 @@ void RunGCPOptTest(const std::string &label, MTTKRP_Method::type mttkrp_method,
 
   GENTEN_EQ(X.nnz(), 11, "Data tensor has 11 nonzeroes");
 
-  SptensorT<exec_space> X_dev = create_mirror_view(exec_space(), X);
+  SptensorT<ttb_real,exec_space> X_dev = create_mirror_view(exec_space(), X);
   deep_copy(X_dev, X);
   if (mttkrp_method == MTTKRP_Method::Perm) {
     X_dev.createPermutation();
@@ -145,7 +145,7 @@ void RunGCPOptTest(const std::string &label, MTTKRP_Method::type mttkrp_method,
   initialBasis.setMatricesScatter(false, false, cRMT);
   initialBasis.setWeights(1.0);
 
-  KtensorT<exec_space> initialBasis_dev =
+  KtensorT<ttb_real,exec_space> initialBasis_dev =
       create_mirror_view(exec_space(), initialBasis);
   deep_copy(initialBasis_dev, initialBasis);
 
@@ -154,11 +154,11 @@ void RunGCPOptTest(const std::string &label, MTTKRP_Method::type mttkrp_method,
   algParams.tol = 1.0e-6;
   algParams.maxiters = 100;
   algParams.mttkrp_method = mttkrp_method;
-  KtensorT<exec_space> result_dev;
+  KtensorT<ttb_real,exec_space> result_dev;
   std::ostream *stream = nullptr;
   EXPECT_NO_THROW({
     result_dev = initialBasis_dev;
-    gcp_opt<SptensorT<exec_space>>(X_dev, result_dev, algParams, stream);
+    gcp_opt<SptensorT<ttb_real,exec_space>>(X_dev, result_dev, algParams, stream);
   });
 
   Ktensor result = initialBasis;

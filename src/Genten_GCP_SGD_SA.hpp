@@ -50,9 +50,9 @@
 namespace Genten {
 
   //! Compute the generalized CP decomposition of a tensor using SGD approach
-  template<typename TensorT, typename ExecSpace>
+  template <typename TensorT, typename ExecSpace, typename ttb_real>
   void gcp_sgd_sa (TensorT& x,
-                   KtensorT<ExecSpace>& u,
+                   KtensorT<ttb_real,ExecSpace>& u,
                    const AlgParams& algParams,
                    ttb_indx& numIters,
                    ttb_real& resNorm,

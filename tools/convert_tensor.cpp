@@ -40,6 +40,10 @@
 
 #include "Genten_TensorIO.hpp"
 
+// Scalar type used by this (non-templated) file
+typedef Genten::DefaultScalarType ttb_real;
+
+
 template <typename TensorType>
 void print_tensor_stats(const TensorType& x)
 {
@@ -79,7 +83,7 @@ void save_tensor(const TensorType& x_in, const std::string& filename,
   if (type == "binary" && !header)
     std::cout << " (no header)";
   std::cout << std::endl;
-  Genten::TensorWriter<Genten::DefaultHostExecutionSpace> writer(
+  Genten::TensorWriter<ttb_real,Genten::DefaultHostExecutionSpace> writer(
     filename,index_base,gz);
   if (format == "sparse") {
     Genten::Sptensor x_out(x_in);
@@ -104,7 +108,7 @@ void read_tensor_file(const std::string& filename,
                       std::string& format, std::string& type, bool gz,
                       Genten::Sptensor& x_sparse, Genten::Tensor& x_dense)
 {
-  Genten::TensorReader<Genten::DefaultHostExecutionSpace> reader(
+  Genten::TensorReader<ttb_real,Genten::DefaultHostExecutionSpace> reader(
     filename,index_base,gz);
   reader.read();
 

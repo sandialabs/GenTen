@@ -61,6 +61,10 @@
 #include "nvToolsExt.h"
 #endif
 
+// Scalar type used by this (non-templated) file
+typedef Genten::DefaultScalarType ttb_real;
+
+
 template <typename Space>
 int run_sparse_mttkrp(const std::string& inputfilename,
                       const ttb_indx index_base,
@@ -74,10 +78,10 @@ int run_sparse_mttkrp(const std::string& inputfilename,
                       const ttb_indx warmup,
                       Genten::AlgParams& algParams)
 {
-  typedef Genten::SptensorT<Space> Sptensor_type;
-  typedef Genten::SptensorT<Genten::DefaultHostExecutionSpace> Sptensor_host_type;
-  typedef Genten::KtensorT<Space> Ktensor_type;
-  typedef Genten::KtensorT<Genten::DefaultHostExecutionSpace> Ktensor_host_type;
+  typedef Genten::SptensorT<ttb_real,Space> Sptensor_type;
+  typedef Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> Sptensor_host_type;
+  typedef Genten::KtensorT<ttb_real,Space> Ktensor_type;
+  typedef Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace> Ktensor_host_type;
 
   // Construct a random number generator that matches Matlab.
   Genten::RandomMT cRNG(nRNGseed);
@@ -162,7 +166,7 @@ int run_sparse_mttkrp(const std::string& inputfilename,
   deep_copy( cInput, cInput_host );
 
   // Fixup algorithmic choices
-  algParams.fixup<Space>(std::cout);
+  algParams.template fixup<ttb_real,Space>(std::cout);
 
   // Do a pass through the mttkrp to warm up and make sure the tensor
   // is copied to the device before generating any timings.  Use
@@ -170,7 +174,7 @@ int run_sparse_mttkrp(const std::string& inputfilename,
   // createPermutation() timings are not polluted by UVM transfers
   Ktensor_type cResult(nNumComponents, nDims, cFacDims);
   if (warmup == 1) {
-    Genten::SptensorT<Space>& cData_tmp = cData;
+    Genten::SptensorT<ttb_real,Space>& cData_tmp = cData;
     Genten::AlgParams ap = algParams;
     ap.mttkrp_method = Genten::MTTKRP_Method::Atomic;
     for (ttb_indx n=0; n<nDims; ++n)
@@ -317,10 +321,10 @@ int run_dense_mttkrp(const std::string& inputfilename,
                      const ttb_indx warmup,
                      Genten::AlgParams& algParams)
 {
-  typedef Genten::TensorT<Space> Tensor_type;
-  typedef Genten::TensorT<Genten::DefaultHostExecutionSpace> Tensor_host_type;
-  typedef Genten::KtensorT<Space> Ktensor_type;
-  typedef Genten::KtensorT<Genten::DefaultHostExecutionSpace> Ktensor_host_type;
+  typedef Genten::TensorT<ttb_real,Space> Tensor_type;
+  typedef Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace> Tensor_host_type;
+  typedef Genten::KtensorT<ttb_real,Space> Ktensor_type;
+  typedef Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace> Ktensor_host_type;
 
   // Construct a random number generator that matches Matlab.
   Genten::RandomMT cRNG(nRNGseed);

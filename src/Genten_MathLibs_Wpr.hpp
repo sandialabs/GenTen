@@ -428,10 +428,12 @@ struct GemmImpl<ExecSpace, Scalar,
 
 template <typename ViewA, typename ViewB, typename ViewC>
 void
-gemm(const bool trans_a, const bool trans_b, const ttb_real alpha,
+gemm(const bool trans_a, const bool trans_b,
+     const typename ViewC::non_const_value_type alpha,
      const ViewA& A, const ViewB& B,
-     const ttb_real beta, const ViewC& C)
+     const typename ViewC::non_const_value_type beta, const ViewC& C)
 {
+  using ttb_real = typename ViewC::non_const_value_type;
   GENTEN_TIME_MONITOR("GEMM");
 
   // Ensure execution spaces match

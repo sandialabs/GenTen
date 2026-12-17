@@ -19,9 +19,9 @@ namespace Genten {
 
 namespace Impl {
 
-template <typename ExecSpace, typename Layout>
-void copyFromSptensor(const TensorImpl<ExecSpace,Layout>& x,
-                      const SptensorImpl<ExecSpace>& src)
+template <typename ttb_real, typename ExecSpace, typename Layout>
+void copyFromSptensor(const TensorImpl<ttb_real,ExecSpace,Layout>& x,
+                      const SptensorImpl<ttb_real,ExecSpace>& src)
 {
   const ttb_indx nnz = src.nnz();
   Kokkos::parallel_for("copyFromSptensor",
@@ -33,9 +33,9 @@ void copyFromSptensor(const TensorImpl<ExecSpace,Layout>& x,
   });
 }
 
-template <typename ExecSpace, typename Layout>
-void copyFromKtensor(const TensorImpl<ExecSpace,Layout>& x,
-                     const KtensorImpl<ExecSpace>& src)
+template <typename ttb_real, typename ExecSpace, typename Layout>
+void copyFromKtensor(const TensorImpl<ttb_real,ExecSpace,Layout>& x,
+                     const KtensorImpl<ttb_real,ExecSpace>& src)
 {
   typedef Kokkos::TeamPolicy<ExecSpace> Policy;
   typedef typename Policy::member_type TeamMember;
@@ -94,9 +94,9 @@ void copyFromKtensor(const TensorImpl<ExecSpace,Layout>& x,
 
 }
 
-template <typename ExecSpace, typename Layout>
-TensorImpl<ExecSpace,Layout>::
-TensorImpl(const SptensorT<ExecSpace>& src) :
+template <typename ttb_real, typename ExecSpace, typename Layout>
+TensorImpl<ttb_real,ExecSpace,Layout>::
+TensorImpl(const SptensorT<ttb_real,ExecSpace>& src) :
   siz(src.size()),
   lower_bound(src.getLowerBounds().clone()),
   upper_bound(src.getUpperBounds().clone())
@@ -104,13 +104,13 @@ TensorImpl(const SptensorT<ExecSpace>& src) :
   siz_host = create_mirror_view(siz);
   deep_copy(siz_host, siz);
   cumprd = setCumprod();
-  values = ArrayT<ExecSpace>(siz_host.prod(), ttb_real(0.0));
+  values = ArrayT<ttb_real,ExecSpace>(siz_host.prod(), ttb_real(0.0));
   Impl::copyFromSptensor(*this, src.impl());
 }
 
-template <typename ExecSpace, typename Layout>
-TensorImpl<ExecSpace,Layout>::
-TensorImpl(const KtensorT<ExecSpace>& src) :
+template <typename ttb_real, typename ExecSpace, typename Layout>
+TensorImpl<ttb_real,ExecSpace,Layout>::
+TensorImpl(const KtensorT<ttb_real,ExecSpace>& src) :
   siz(src.ndims()),
   lower_bound(src.ndims(),ttb_indx(0))
 {
@@ -120,16 +120,16 @@ TensorImpl(const KtensorT<ExecSpace>& src) :
     siz_host[i] = src[i].nRows();
   deep_copy(siz, siz_host);
   cumprd = setCumprod();
-  values = ArrayT<ExecSpace>(siz_host.prod());
+  values = ArrayT<ttb_real,ExecSpace>(siz_host.prod());
   Impl::copyFromKtensor(*this, src.impl());
   upper_bound = siz.clone();
 }
 
 namespace Impl {
 
-template <typename LayoutTrans, typename ExecSpace, typename Layout>
-TensorImpl<ExecSpace,LayoutTrans>
-transpose(const TensorImpl<ExecSpace,Layout>& X)
+template <typename LayoutTrans, typename ttb_real, typename ExecSpace, typename Layout>
+TensorImpl<ttb_real,ExecSpace,LayoutTrans>
+transpose(const TensorImpl<ttb_real,ExecSpace,Layout>& X)
 {
   typedef Kokkos::TeamPolicy<ExecSpace> Policy;
   typedef typename Policy::member_type TeamMember;
@@ -143,7 +143,7 @@ transpose(const TensorImpl<ExecSpace,Layout>& X)
   for (ttb_indx i=0; i<nd; ++i)
     szt_host[i] = sz_host[nd-i-1];
   deep_copy(szt, szt_host);
-  TensorImpl<ExecSpace,LayoutTrans> Xt(szt);
+  TensorImpl<ttb_real,ExecSpace,LayoutTrans> Xt(szt);
   deep_copy(Xt.getLowerBounds(), X.getLowerBounds());
   deep_copy(Xt.getUpperBounds(), X.getUpperBounds());
 
@@ -188,9 +188,9 @@ transpose(const TensorImpl<ExecSpace,Layout>& X)
   return Xt;
 }
 
-template <typename LayoutTrans, typename ExecSpace, typename Layout>
-TensorImpl<ExecSpace,LayoutTrans>
-switch_layout(const TensorImpl<ExecSpace,Layout>& X)
+template <typename LayoutTrans, typename ttb_real, typename ExecSpace, typename Layout>
+TensorImpl<ttb_real,ExecSpace,LayoutTrans>
+switch_layout(const TensorImpl<ttb_real,ExecSpace,Layout>& X)
 {
   typedef Kokkos::TeamPolicy<ExecSpace> Policy;
   typedef typename Policy::member_type TeamMember;
@@ -198,7 +198,7 @@ switch_layout(const TensorImpl<ExecSpace,Layout>& X)
 
   const ttb_indx nd = X.ndims();
   const ttb_indx ne = X.numel();
-  TensorImpl<ExecSpace,LayoutTrans> X2(X.size());
+  TensorImpl<ttb_real,ExecSpace,LayoutTrans> X2(X.size());
   deep_copy(X2.getLowerBounds(), X.getLowerBounds());
   deep_copy(X2.getUpperBounds(), X.getUpperBounds());
 
@@ -240,56 +240,56 @@ switch_layout(const TensorImpl<ExecSpace,Layout>& X)
 
 }
 
-template <typename ExecSpace>
-TensorT<ExecSpace>
-TensorT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+TensorT<ttb_real,ExecSpace>
+TensorT<ttb_real,ExecSpace>::
 transpose(TensorLayout new_layout) const
 {
-  TensorT<ExecSpace> X;
+  TensorT<ttb_real,ExecSpace> X;
   if (has_left_impl()) {
     auto impl = left_impl();
     if (new_layout == TensorLayout::Left)
-      X = TensorT<ExecSpace>(Impl::transpose<Impl::TensorLayoutLeft>(impl));
+      X = TensorT<ttb_real,ExecSpace>(Impl::transpose<Impl::TensorLayoutLeft>(impl));
     else
-      X = TensorT<ExecSpace>(Impl::transpose<Impl::TensorLayoutRight>(impl));
+      X = TensorT<ttb_real,ExecSpace>(Impl::transpose<Impl::TensorLayoutRight>(impl));
   }
   else {
     auto impl = right_impl();
     if (new_layout == TensorLayout::Left)
-      X = TensorT<ExecSpace>(Impl::transpose<Impl::TensorLayoutLeft>(impl));
+      X = TensorT<ttb_real,ExecSpace>(Impl::transpose<Impl::TensorLayoutLeft>(impl));
     else
-      X = TensorT<ExecSpace>(Impl::transpose<Impl::TensorLayoutRight>(impl));
+      X = TensorT<ttb_real,ExecSpace>(Impl::transpose<Impl::TensorLayoutRight>(impl));
   }
   return X;
 }
 
-template <typename ExecSpace>
-TensorT<ExecSpace>
-TensorT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+TensorT<ttb_real,ExecSpace>
+TensorT<ttb_real,ExecSpace>::
 switch_layout(TensorLayout new_layout) const
 {
-  TensorT<ExecSpace> X;
+  TensorT<ttb_real,ExecSpace> X;
   if (has_left_impl()) {
     auto impl = left_impl();
     if (new_layout == TensorLayout::Left)
-      X = TensorT<ExecSpace>(Impl::switch_layout<Impl::TensorLayoutLeft>(impl));
+      X = TensorT<ttb_real,ExecSpace>(Impl::switch_layout<Impl::TensorLayoutLeft>(impl));
     else
-      X = TensorT<ExecSpace>(Impl::switch_layout<Impl::TensorLayoutRight>(impl));
+      X = TensorT<ttb_real,ExecSpace>(Impl::switch_layout<Impl::TensorLayoutRight>(impl));
   }
   else {
     auto impl = right_impl();
     if (new_layout == TensorLayout::Left)
-      X = TensorT<ExecSpace>(Impl::switch_layout<Impl::TensorLayoutLeft>(impl));
+      X = TensorT<ttb_real,ExecSpace>(Impl::switch_layout<Impl::TensorLayoutLeft>(impl));
     else
-      X = TensorT<ExecSpace>(Impl::switch_layout<Impl::TensorLayoutRight>(impl));
+      X = TensorT<ttb_real,ExecSpace>(Impl::switch_layout<Impl::TensorLayoutRight>(impl));
   }
   return X;
 }
 
 }
 
-#define INST_MACRO(SPACE) \
-  template class Genten::TensorImpl<SPACE,Genten::Impl::TensorLayoutLeft>; \
-  template class Genten::TensorImpl<SPACE,Genten::Impl::TensorLayoutRight>; \
-  template class Genten::TensorT<SPACE>;
+#define INST_MACRO(SCALAR,SPACE) \
+  template class Genten::TensorImpl<SCALAR,SPACE,Genten::Impl::TensorLayoutLeft>; \
+  template class Genten::TensorImpl<SCALAR,SPACE,Genten::Impl::TensorLayoutRight>; \
+  template class Genten::TensorT<SCALAR,SPACE>;
 GENTEN_INST(INST_MACRO)

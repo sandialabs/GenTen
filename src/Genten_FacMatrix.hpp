@@ -68,20 +68,21 @@ namespace Genten
  *  is stored at [i * ncols + j].
  */
 
-template <typename ExecSpace> class FacMatArrayT;   // Forward declaration to avoid circular referencing
+template <typename ttb_real, typename ExecSpace> class FacMatArrayT;   // Forward declaration to avoid circular referencing
 
-template <typename ExecSpace> class FacMatrixT;
-typedef FacMatrixT<DefaultHostExecutionSpace> FacMatrix;
+template <typename ttb_real, typename ExecSpace> class FacMatrixT;
+typedef FacMatrixT<DefaultScalarType,DefaultHostExecutionSpace> FacMatrix;
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 class FacMatrixT
 {
 public:
 
     typedef ExecSpace exec_space;
+    typedef ttb_real value_type;
     typedef Kokkos::View<ttb_real**,Kokkos::LayoutRight,ExecSpace> view_type;
     typedef typename view_type::host_mirror_space::execution_space host_mirror_space;
-    typedef FacMatrixT<host_mirror_space> HostMirror;
+    typedef FacMatrixT<ttb_real,host_mirror_space> HostMirror;
 
     // Default for whether to use full or symmetric Gram matrix.  Currently
     // use full only on GPU, symmetric everywhere else.  Todo:  check KNL
@@ -288,7 +289,7 @@ public:
     void update(const ttb_real a, const FacMatrixT& y, const ttb_real b) const;
 
     // x += yi forall yi in ya
-    void plusAll(const FacMatArrayT<ExecSpace> & ya) const;
+    void plusAll(const FacMatArrayT<ttb_real,ExecSpace> & ya) const;
 
     // X = Y'.
     /* Set this matrix equal to the transpose of the input matrix. */
@@ -309,28 +310,28 @@ public:
 
     // Compute the rank-one matrix that is the outer product of the vector v.
     /* X(i,j) = V(i) * V(j). */
-    void oprod(const ArrayT<ExecSpace> & v) const;
+    void oprod(const ArrayT<ttb_real,ExecSpace> & v) const;
 
     // Compute the rank-one matrix that is the outer product of the vector v.
     /* X(i,j) = V1(i) * V2(j). */
-    void oprod(const ArrayT<ExecSpace> & v1,
-               const ArrayT<ExecSpace> & v2) const;
+    void oprod(const ArrayT<ttb_real,ExecSpace> & v1,
+               const ArrayT<ttb_real,ExecSpace> & v2) const;
 
     // Compute the norms of all the columns.
     /* The norm_type indicates the type of norm.
        The optional "minval" argument sets the minimum value of each column norm. */
-    void colNorms(NormType norm_type, ArrayT<ExecSpace> & norms, ttb_real minval) const;
+    void colNorms(NormType norm_type, ArrayT<ttb_real,ExecSpace> & norms, ttb_real minval) const;
 
     // Compute the sums of all the columns.
-    void colSums(ArrayT<ExecSpace> & sums) const;
+    void colSums(ArrayT<ttb_real,ExecSpace> & sums) const;
 
     // Scale each column by the corresponding scalar entry in s.
     /* If "inverse" is set to true, then scale by the reciprocal of the entries
      * in s. */
-    void colScale(const ArrayT<ExecSpace> & s, bool inverse) const;
+    void colScale(const ArrayT<ttb_real,ExecSpace> & s, bool inverse) const;
 
     // Scale each row by the corresponding scalar entry in s.
-    void rowScale(const ArrayT<ExecSpace> & s, bool inverse) const;
+    void rowScale(const ArrayT<ttb_real,ExecSpace> & s, bool inverse) const;
 
     // see ktensor::scaleRandomElements
     void scaleRandomElements(ttb_real fraction, ttb_real scale, bool columnwise) const;
@@ -360,7 +361,7 @@ public:
      * and op() may be a transpose or not.
      */
     void gemm(const bool trans_a, const bool trans_b, const ttb_real alpha,
-              const FacMatrixT<ExecSpace>& A, const FacMatrixT<ExecSpace>& B,
+              const FacMatrixT<ttb_real,ExecSpace>& A, const FacMatrixT<ttb_real,ExecSpace>& B,
               const ttb_real beta) const;
 
     //! Solve AX = B' where B is this matrix.
@@ -419,7 +420,7 @@ public:
 
     //! Compute inner product of two matrices with column weight array
     ttb_real innerprod(const FacMatrixT& A,
-                       const ArrayT<ExecSpace>& lambda) const;
+                       const ArrayT<ttb_real,ExecSpace>& lambda) const;
 
     //! apply diagonal shift to matrix
     void diagonalShift(const ttb_real shift) const;
@@ -455,8 +456,8 @@ public:
     // ----- Private Functions -----
     // These are private to hide implementation details of the factor matrix.
 
-    ArrayT<ExecSpace> make_data_1d() const {
-      return ArrayT<ExecSpace>(data.span(),data.data(),true);
+    ArrayT<ttb_real,ExecSpace> make_data_1d() const {
+      return ArrayT<ttb_real,ExecSpace>(data.span(),data.data(),true);
     }
 
     // Return pointer to data
@@ -470,24 +471,24 @@ public:
     { return data.data(); }
 };
 
-template <typename ExecSpace>
-typename FacMatrixT<ExecSpace>::HostMirror
-create_mirror_view(const FacMatrixT<ExecSpace>& a)
+template <typename ttb_real, typename ExecSpace>
+typename FacMatrixT<ttb_real,ExecSpace>::HostMirror
+create_mirror_view(const FacMatrixT<ttb_real,ExecSpace>& a)
 {
-  typedef typename FacMatrixT<ExecSpace>::HostMirror HostMirror;
+  typedef typename FacMatrixT<ttb_real,ExecSpace>::HostMirror HostMirror;
   return HostMirror( create_mirror_view(a.view()), a.getProcessorMap() );
 }
 
-template <typename Space, typename ExecSpace>
-FacMatrixT<Space>
-create_mirror_view(const Space& s, const FacMatrixT<ExecSpace>& a)
+template <typename ttb_real, typename Space, typename ExecSpace>
+FacMatrixT<ttb_real,Space>
+create_mirror_view(const Space& s, const FacMatrixT<ttb_real,ExecSpace>& a)
 {
-  return FacMatrixT<Space>( create_mirror_view(s, a.view()),
+  return FacMatrixT<ttb_real,Space>( create_mirror_view(s, a.view()),
                             a.getProcessorMap() );
 }
 
-template <typename E1, typename E2>
-void deep_copy(const FacMatrixT<E1>& dst, const FacMatrixT<E2>& src)
+template <typename ttb_real, typename E1, typename E2>
+void deep_copy(const FacMatrixT<ttb_real,E1>& dst, const FacMatrixT<ttb_real,E2>& src)
 {
   deep_copy( dst.view(), src.view() );
 }
@@ -499,9 +500,9 @@ void deep_copy(const FacMatrixT<E1>& dst, const FacMatrixT<E2>& src)
 // threadIdx.x to the first dimension (regardless of the iteration
 // direction).
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 template <typename Func>
-void FacMatrixT<ExecSpace>::apply_func(const Func& f) const
+void FacMatrixT<ttb_real,ExecSpace>::apply_func(const Func& f) const
 {
   typedef  Kokkos::MDRangePolicy<
     ExecSpace,
@@ -516,9 +517,9 @@ void FacMatrixT<ExecSpace>::apply_func(const Func& f) const
   Kokkos::parallel_for("Genten::FacMatrix::apply_func", policy, f);
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 template <typename Func, typename Reducer>
-void FacMatrixT<ExecSpace>::reduce_func(const Func& f, const Reducer& r) const
+void FacMatrixT<ttb_real,ExecSpace>::reduce_func(const Func& f, const Reducer& r) const
 {
   typedef  Kokkos::MDRangePolicy<
     ExecSpace,
@@ -540,9 +541,9 @@ void FacMatrixT<ExecSpace>::reduce_func(const Func& f, const Reducer& r) const
 // Note:  must use tranposed indexing to be consistent with MDRange
 // implementation above.
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 template <typename Func>
-void FacMatrixT<ExecSpace>::apply_func(const Func& f) const
+void FacMatrixT<ttb_real,ExecSpace>::apply_func(const Func& f) const
 {
   typedef Kokkos::TeamPolicy<ExecSpace> TeamPolicy;
   typedef typename TeamPolicy::member_type team_member;
@@ -573,9 +574,9 @@ void FacMatrixT<ExecSpace>::apply_func(const Func& f) const
   });
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 template <typename Func, typename Reducer>
-void FacMatrixT<ExecSpace>::reduce_func(const Func& f, const Reducer& r) const
+void FacMatrixT<ttb_real,ExecSpace>::reduce_func(const Func& f, const Reducer& r) const
 {
   typedef typename Reducer::value_type reduct_type;
   typedef Kokkos::TeamPolicy<ExecSpace> TeamPolicy;

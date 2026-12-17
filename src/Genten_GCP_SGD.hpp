@@ -56,6 +56,7 @@ namespace Genten {
   template <typename TensorType, typename LossFunction>
   class GCPSGD {
   public:
+    typedef typename TensorType::value_type ttb_real;
     using exec_space = typename TensorType::exec_space;
 
   protected:
@@ -66,13 +67,13 @@ namespace Genten {
     Impl::GCP_SGD_Step<exec_space,LossFunction> *stepper;
 
   public:
-    GCPSGD(const KtensorT<exec_space>& u,
+    GCPSGD(const KtensorT<ttb_real,exec_space>& u,
            const LossFunction& loss_func,
            const ttb_indx mode_begin,
            const ttb_indx mode_end,
            const AlgParams& algParams);
 
-    GCPSGD(const KtensorT<exec_space>& u,
+    GCPSGD(const KtensorT<ttb_real,exec_space>& u,
            const LossFunction& loss_func,
            const AlgParams& algParams);
 
@@ -81,7 +82,7 @@ namespace Genten {
     void reset();
 
     void solve(TensorType& X,
-               KtensorT<exec_space>& u0,
+               KtensorT<ttb_real,exec_space>& u0,
                const ttb_real penalty,
                ttb_indx& numEpochs,
                ttb_real& fest,
@@ -92,8 +93,8 @@ namespace Genten {
                const bool print_itn) const;
 
     void solve(TensorType& X,
-               KtensorT<exec_space>& u,
-               const StreamingHistory<exec_space>& hist,
+               KtensorT<ttb_real,exec_space>& u,
+               const StreamingHistory<ttb_real,exec_space>& hist,
                const ttb_real penalty,
                ttb_indx& numEpochs,
                ttb_real& fest,
@@ -106,9 +107,9 @@ namespace Genten {
   };
 
   //! Compute the generalized CP decomposition of a tensor using SGD approach
-  template<typename TensorType>
+  template <typename TensorType, typename ttb_real>
   void gcp_sgd (TensorType& x,
-                KtensorT<typename TensorType::exec_space>& u,
+                KtensorT<ttb_real,typename TensorType::exec_space>& u,
                 const AlgParams& algParams,
                 ttb_indx& numIters,
                 ttb_real& resNorm,

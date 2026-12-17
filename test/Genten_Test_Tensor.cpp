@@ -268,7 +268,7 @@ TYPED_TEST(TestTensorT, DenseTensorFromSparseTensor) {
   dims[1] = 4;
   dims[2] = 5;
 
-  SptensorT<host_exec_space> st(dims, 5);
+  SptensorT<ttb_real,host_exec_space> st(dims, 5);
   for (ttb_indx i = 0; i < st.nnz(); i++) {
     st.subscript(i, 0) = i % 3;
     st.subscript(i, 1) = (i + 1) % 4;
@@ -276,9 +276,9 @@ TYPED_TEST(TestTensorT, DenseTensorFromSparseTensor) {
     st.value(i) = i * 1.5 + 1;
   }
 
-  SptensorT<exec_space> st_dev = create_mirror_view(exec_space(), st);
+  SptensorT<ttb_real,exec_space> st_dev = create_mirror_view(exec_space(), st);
   deep_copy(st_dev, st);
-  TensorT<exec_space> t_dev(st_dev);
+  TensorT<ttb_real,exec_space> t_dev(st_dev);
   ASSERT_FLOAT_EQ(t_dev.norm(), st_dev.norm());
 }
 
@@ -290,15 +290,15 @@ TYPED_TEST(TestTensorT, DenseTensorFromKruskalTensor) {
   dims[0] = 1;
   dims[1] = 2;
 
-  KtensorT<host_exec_space> kt(3, 2, dims);
+  KtensorT<ttb_real,host_exec_space> kt(3, 2, dims);
   kt.setWeightsRand();
   kt.setMatricesRand();
 
-  KtensorT<exec_space> kt_dev = create_mirror_view(exec_space(), kt);
+  KtensorT<ttb_real,exec_space> kt_dev = create_mirror_view(exec_space(), kt);
   deep_copy(kt_dev, kt);
 
-  TensorT<exec_space> t_dev(kt_dev);
-  TensorT<host_exec_space> t = create_mirror_view(host_exec_space(), t_dev);
+  TensorT<ttb_real,exec_space> t_dev(kt_dev);
+  TensorT<ttb_real,host_exec_space> t = create_mirror_view(host_exec_space(), t_dev);
   deep_copy(t, t_dev);
 
   IndxArray sub(2);

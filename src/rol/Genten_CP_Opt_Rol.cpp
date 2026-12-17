@@ -65,8 +65,8 @@
 
 namespace Genten {
 
-  template<typename TensorT, typename ExecSpace>
-  void cp_opt_rol(const TensorT& x, KtensorT<ExecSpace>& u,
+  template <typename TensorT, typename ExecSpace, typename ttb_real>
+  void cp_opt_rol(const TensorT& x, KtensorT<ttb_real,ExecSpace>& u,
                   const AlgParams& algParams,
                   PerfHistory& history,
                   Teuchos::ParameterList& params,
@@ -88,8 +88,10 @@ namespace Genten {
     timer.start(0);
 
     const bool poisson = algParams.loss_function_type == "poisson";
-    ttb_real lb = poisson ? 0.0 : algParams.lower;
-    ttb_real ub = algParams.upper;
+    // Bounds are kept in double so the unbounded checks below work for any
+    // scalar type, and clamped to the scalar type's range when set
+    double lb = poisson ? 0.0 : algParams.lower;
+    double ub = algParams.upper;
 
     // Distribute the initial guess to have weights of one since the objective
     // does not include gradients w.r.t. weights
@@ -146,8 +148,9 @@ namespace Genten {
     if (lb != -DOUBLE_MAX || ub != DOUBLE_MAX) {
       ROL::Ptr<vector_type> lower = objective->createDesignVector();
       ROL::Ptr<vector_type> upper = objective->createDesignVector();
-      lower->setScalar(lb);
-      upper->setScalar(ub);
+      const double max_t = Kokkos::Experimental::finite_max_v<ttb_real>;
+      lower->setScalar(ttb_real(std::max(lb, -max_t)));
+      upper->setScalar(ttb_real(std::min(ub, max_t)));
       ROL::Ptr<ROL::BoundConstraint<ttb_real> > bounds =
         ROL::makePtr<RolBoundConstraint<vector_type> >(lower, upper);
       problem->addBoundConstraint(bounds);
@@ -200,18 +203,18 @@ namespace Genten {
 
 }
 
-#define INST_MACRO(SPACE)                                               \
-  template void cp_opt_rol<SptensorT<SPACE>,SPACE>(                     \
-    const SptensorT<SPACE>& x,                                          \
-    KtensorT<SPACE>& u,                                                 \
+#define INST_MACRO(SCALAR,SPACE)                                               \
+  template void cp_opt_rol<SptensorT<SCALAR,SPACE>,SPACE>(                     \
+    const SptensorT<SCALAR,SPACE>& x,                                          \
+    KtensorT<SCALAR,SPACE>& u,                                                 \
     const AlgParams& algParms,                                          \
     PerfHistory& history,                                               \
     Teuchos::ParameterList& params,                                     \
     std::ostream& stream);                                              \
                                                                         \
-  template void cp_opt_rol<TensorT<SPACE>,SPACE>(                       \
-    const TensorT<SPACE>& x,                                            \
-    KtensorT<SPACE>& u,                                                 \
+  template void cp_opt_rol<TensorT<SCALAR,SPACE>,SPACE>(                       \
+    const TensorT<SCALAR,SPACE>& x,                                            \
+    KtensorT<SCALAR,SPACE>& u,                                                 \
     const AlgParams& algParms,                                          \
     PerfHistory& history,                                               \
     Teuchos::ParameterList& params,                                     \

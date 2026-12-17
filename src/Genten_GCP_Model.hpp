@@ -58,10 +58,12 @@ namespace Genten {
 
   public:
 
-    typedef TensorT<ExecSpace> tensor_type;
+    typedef typename LossFunction::value_type ttb_real;
+
+    typedef TensorT<ttb_real,ExecSpace> tensor_type;
     typedef LossFunction loss_function_type;
     typedef typename tensor_type::exec_space exec_space;
-    typedef KtensorT<exec_space> ktensor_type;
+    typedef KtensorT<ttb_real,exec_space> ktensor_type;
 
     GCP_Model(const tensor_type& X, const ktensor_type& M,
               const loss_function_type& func, const AlgParams& algParms);
@@ -79,7 +81,7 @@ namespace Genten {
     void gradient(ktensor_type& G, const ktensor_type& M) const;
 
     // Whether the ktensor is replicated across sub-grids
-    const DistKtensorUpdate<exec_space> *getDistKtensorUpdate() const {
+    const DistKtensorUpdate<ttb_real,exec_space> *getDistKtensorUpdate() const {
       return dku;
     }
 
@@ -95,12 +97,12 @@ namespace Genten {
     ttb_real w;
     mutable tensor_type Y;
 
-    DistKtensorUpdate<exec_space> *dku;
+    DistKtensorUpdate<ttb_real,exec_space> *dku;
     mutable ktensor_type M_overlap, G_overlap;
 
     ttb_real nrm_X_sq;
 
-    GCP_Goal<ExecSpace> *goal;
+    GCP_Goal<ttb_real,ExecSpace> *goal;
     ktensor_type G_goal;
     mutable ktensor_type G_goal_overlap;
     ttb_real s;
@@ -133,7 +135,7 @@ namespace Genten {
       // Scale statistical and goal terms so each so each contribute
       // equally to the objective function at the initial guess
       this->update(M);
-      const ttb_real f = Impl::gcp_value(X, M_overlap, 1.0, func);
+      const ttb_real f = Impl::gcp_value(X, M_overlap, ttb_real(1.0), func);
       const ttb_real t = goal->value(M_overlap);
       const ttb_indx q = goal->numGoals();
       if (t == 0.0) {
@@ -176,7 +178,7 @@ namespace Genten {
   }
 
   template <typename ExecSpace, typename LossFunction>
-  ttb_real
+  typename GCP_Model<ExecSpace,LossFunction>::ttb_real
   GCP_Model<ExecSpace,LossFunction>::
   value(const ktensor_type& M) const
   {
@@ -207,7 +209,7 @@ namespace Genten {
   }
 
   template <typename ExecSpace, typename LossFunction>
-  ttb_real
+  typename GCP_Model<ExecSpace,LossFunction>::ttb_real
   GCP_Model<ExecSpace,LossFunction>::
   computeFit(const ktensor_type& M) const
   {

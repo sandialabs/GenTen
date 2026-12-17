@@ -77,11 +77,11 @@ void RunHessVecDenseTest(Genten::Hess_Vec_Tensor_Method::type hess_vec_method,
   ASSERT_TRUE(
       testGen.genSpFromRndKtensor(dims, nc, nnz, rng, x_host, sol_host));
 
-  SptensorT<exec_space> x = create_mirror_view(exec_space(), x_host);
+  SptensorT<ttb_real,exec_space> x = create_mirror_view(exec_space(), x_host);
   deep_copy(x, x_host);
 
   // Create random Ktensors for multiply
-  KtensorT<exec_space> a(nc, nd, x.size()), v(nc, nd, x.size());
+  KtensorT<ttb_real,exec_space> a(nc, nd, x.size()), v(nc, nd, x.size());
   auto a_host = create_mirror_view(a);
   auto v_host = create_mirror_view(v);
   a_host.setMatricesScatter(true, false, rng);
@@ -98,23 +98,23 @@ void RunHessVecDenseTest(Genten::Hess_Vec_Tensor_Method::type hess_vec_method,
 
   // Compute full hess-vec
   algParams.hess_vec_method = Hess_Vec_Method::Full;
-  CP_Model<SptensorT<exec_space>> cp_model_full(x, a, algParams);
-  KtensorT<exec_space> u(nc, nd, x.size());
+  CP_Model<SptensorT<ttb_real,exec_space>> cp_model_full(x, a, algParams);
+  KtensorT<ttb_real,exec_space> u(nc, nd, x.size());
   cp_model_full.update(a);
   cp_model_full.hess_vec(u, a, v);
 
   // Compute finite-difference approximation to hess-vec
   algParams.hess_vec_method = Hess_Vec_Method::FiniteDifference;
-  CP_Model<SptensorT<exec_space>> cp_model_fd(x, a, algParams);
-  KtensorT<exec_space> u_fd(nc, nd, x.size());
+  CP_Model<SptensorT<ttb_real,exec_space>> cp_model_fd(x, a, algParams);
+  KtensorT<ttb_real,exec_space> u_fd(nc, nd, x.size());
   cp_model_fd.update(a);
   cp_model_fd.hess_vec(u_fd, a, v);
 
   // Compute dense hess_vec
   algParams.hess_vec_method = Hess_Vec_Method::Full;
-  TensorT<exec_space> x_dense(x);
-  CP_Model<TensorT<exec_space>> cp_model_dense(x_dense, a, algParams);
-  KtensorT<exec_space> u_dense(nc, nd, x.size());
+  TensorT<ttb_real,exec_space> x_dense(x);
+  CP_Model<TensorT<ttb_real,exec_space>> cp_model_dense(x_dense, a, algParams);
+  KtensorT<ttb_real,exec_space> u_dense(nc, nd, x.size());
   cp_model_dense.update(a);
   cp_model_dense.hess_vec(u_dense, a, v);
 
@@ -168,7 +168,7 @@ template <typename exec_space>
 void RunHessVecTest(Genten::Hess_Vec_Tensor_Method::type hess_vec_method,
                     const std::string &label) {
   DistContext::Barrier();
-  Genten::DistTensorContext<exec_space> dtc;
+  Genten::DistTensorContext<ttb_real,exec_space> dtc;
 
   const ttb_indx nd = 4;
   const ttb_indx nc = 3;
@@ -181,12 +181,12 @@ void RunHessVecTest(Genten::Hess_Vec_Tensor_Method::type hess_vec_method,
   ASSERT_TRUE(
       testGen.genSpFromRndKtensor(dims, nc, nnz, rng, x_host, sol_host));
 
-  SptensorT<exec_space> x_dist = dtc.distributeTensor(x_host);
+  SptensorT<ttb_real,exec_space> x_dist = dtc.distributeTensor(x_host);
   const ProcessorMap *pmap = dtc.pmap_ptr().get();
   x_dist.setProcessorMap(pmap);
 
   // Create random Ktensors for multiply
-  KtensorT<exec_space> a_dev(nc, nd, x_dist.size()),
+  KtensorT<ttb_real,exec_space> a_dev(nc, nd, x_dist.size()),
       v_dev(nc, nd, x_dist.size());
   auto a_host = create_mirror_view(a_dev);
   auto v_host = create_mirror_view(v_dev);
@@ -197,9 +197,9 @@ void RunHessVecTest(Genten::Hess_Vec_Tensor_Method::type hess_vec_method,
   deep_copy(a_dev, a_host);
   deep_copy(v_dev, v_host);
 
-  KtensorT<exec_space> a_dev_dist = dtc.exportFromRoot(a_dev);
+  KtensorT<ttb_real,exec_space> a_dev_dist = dtc.exportFromRoot(a_dev);
   a_dev_dist.setProcessorMap(pmap);
-  KtensorT<exec_space> v_dev_dist = dtc.exportFromRoot(v_dev);
+  KtensorT<ttb_real,exec_space> v_dev_dist = dtc.exportFromRoot(v_dev);
   v_dev_dist.setProcessorMap(pmap);
 
   AlgParams algParams;
@@ -209,18 +209,18 @@ void RunHessVecTest(Genten::Hess_Vec_Tensor_Method::type hess_vec_method,
 
   // Compute full hess-vec
   algParams.hess_vec_method = Hess_Vec_Method::Full;
-  CP_Model<SptensorT<exec_space>> cp_model_full(x_dist, a_dev_dist, algParams);
-  KtensorT<exec_space> u(nc, nd, x_dist.size());
-  KtensorT<exec_space> u_dist = dtc.exportFromRoot(u);
+  CP_Model<SptensorT<ttb_real,exec_space>> cp_model_full(x_dist, a_dev_dist, algParams);
+  KtensorT<ttb_real,exec_space> u(nc, nd, x_dist.size());
+  KtensorT<ttb_real,exec_space> u_dist = dtc.exportFromRoot(u);
   u_dist.setProcessorMap(pmap);
   cp_model_full.update(a_dev_dist);
   cp_model_full.hess_vec(u_dist, a_dev_dist, v_dev_dist);
 
   // Compute finite-difference approximation to hess-vec
   algParams.hess_vec_method = Hess_Vec_Method::FiniteDifference;
-  CP_Model<SptensorT<exec_space>> cp_model_fd(x_dist, a_dev_dist, algParams);
-  KtensorT<exec_space> u_fd(nc, nd, x_dist.size());
-  KtensorT<exec_space> u_fd_dist = dtc.exportFromRoot(u_fd);
+  CP_Model<SptensorT<ttb_real,exec_space>> cp_model_fd(x_dist, a_dev_dist, algParams);
+  KtensorT<ttb_real,exec_space> u_fd(nc, nd, x_dist.size());
+  KtensorT<ttb_real,exec_space> u_fd_dist = dtc.exportFromRoot(u_fd);
   u_fd_dist.setProcessorMap(pmap);
   cp_model_fd.update(a_dev_dist);
   cp_model_fd.hess_vec(u_fd_dist, a_dev_dist, v_dev_dist);
@@ -293,16 +293,16 @@ TYPED_TEST(TestHessVecT, HessVecGaussNewton) {
   RandomMT rng(12345);
   sol_host.setMatricesScatter(true, false, rng);
   sol_host.setWeights(1.0);
-  KtensorT<exec_space> sol = create_mirror_view(exec_space(), sol_host);
+  KtensorT<ttb_real,exec_space> sol = create_mirror_view(exec_space(), sol_host);
   deep_copy(sol, sol_host);
 
   // Create dense tensor from ktensor.  The Gauss-Newton and full Hessian
   // should be equal when the residual is zero, i.e., the ktensor exactly
   // matches the tensor
-  TensorT<exec_space> x(sol);
+  TensorT<ttb_real,exec_space> x(sol);
 
   // Create random Ktensors for multiply
-  KtensorT<exec_space> v(nc, nd, x.size());
+  KtensorT<ttb_real,exec_space> v(nc, nd, x.size());
   auto v_host = create_mirror_view(v);
   v_host.setMatricesScatter(true, false, rng);
   v_host.setWeights(1.0);
@@ -312,16 +312,16 @@ TYPED_TEST(TestHessVecT, HessVecGaussNewton) {
 
   // Compute full hess-vec
   algParams.hess_vec_method = Hess_Vec_Method::Full;
-  CP_Model<TensorT<exec_space>> cp_model_full(x, sol, algParams);
-  KtensorT<exec_space> u_full(nc, nd, x.size());
+  CP_Model<TensorT<ttb_real,exec_space>> cp_model_full(x, sol, algParams);
+  KtensorT<ttb_real,exec_space> u_full(nc, nd, x.size());
 
   cp_model_full.update(sol);
   cp_model_full.hess_vec(u_full, sol, v);
 
   // Compute Gauss-Newton approximation to hess-vec
   algParams.hess_vec_method = Hess_Vec_Method::GaussNewton;
-  CP_Model<TensorT<exec_space>> cp_model_gn(x, sol, algParams);
-  KtensorT<exec_space> u_gn(nc, nd, x.size());
+  CP_Model<TensorT<ttb_real,exec_space>> cp_model_gn(x, sol, algParams);
+  KtensorT<ttb_real,exec_space> u_gn(nc, nd, x.size());
   cp_model_gn.update(sol);
   cp_model_gn.hess_vec(u_gn, sol, v);
 

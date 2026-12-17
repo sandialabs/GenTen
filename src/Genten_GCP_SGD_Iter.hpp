@@ -59,11 +59,12 @@ namespace Genten {
     template <typename TensorType, typename LossFunction>
     class GCP_SGD_Iter {
     public:
+      typedef typename TensorType::value_type ttb_real;
       typedef typename TensorType::exec_space exec_space;
-      typedef KokkosVector<exec_space> VectorType;
+      typedef KokkosVector<ttb_real,exec_space> VectorType;
 
-      GCP_SGD_Iter(const KtensorT<exec_space>& u0,
-                   const StreamingHistory<exec_space>& hist_,
+      GCP_SGD_Iter(const KtensorT<ttb_real,exec_space>& u0,
+                   const StreamingHistory<ttb_real,exec_space>& hist_,
                    const ttb_real penalty_,
                    const ttb_indx mode_beg_,
                    const ttb_indx mode_end_,
@@ -188,7 +189,7 @@ namespace Genten {
       }
 
     protected:
-      const StreamingHistory<exec_space> hist;
+      const StreamingHistory<ttb_real,exec_space> hist;
       const ttb_real penalty;
       const ttb_indx mode_beg;
       const ttb_indx mode_end;
@@ -209,8 +210,8 @@ namespace Genten {
 
       VectorType u;
       VectorType g;
-      KtensorT<exec_space> ut;
-      KtensorT<exec_space> gt;
+      KtensorT<ttb_real,exec_space> ut;
+      KtensorT<ttb_real,exec_space> gt;
       VectorType us;
     };
 

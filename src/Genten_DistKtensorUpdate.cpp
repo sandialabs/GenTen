@@ -43,10 +43,10 @@
 
 namespace Genten {
 
-template <typename ExecSpace>
-KtensorOneSidedUpdate<ExecSpace>::
-KtensorOneSidedUpdate(const DistTensor<ExecSpace>& X,
-                      const KtensorT<ExecSpace>& u) :
+template <typename ttb_real, typename ExecSpace>
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+KtensorOneSidedUpdate(const DistTensor<ttb_real,ExecSpace>& X,
+                      const KtensorT<ttb_real,ExecSpace>& u) :
   pmap(u.getProcessorMap())
 {
   parallel = pmap != nullptr && pmap->gridSize() > 1;
@@ -110,8 +110,8 @@ KtensorOneSidedUpdate(const DistTensor<ExecSpace>& X,
 #endif
 }
 
-template <typename ExecSpace>
-KtensorOneSidedUpdate<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
 ~KtensorOneSidedUpdate()
 {
 #ifdef HAVE_DIST
@@ -123,10 +123,10 @@ KtensorOneSidedUpdate<ExecSpace>::
 #endif
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
-updateTensor(const DistTensor<ExecSpace>& X)
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+updateTensor(const DistTensor<ttb_real,ExecSpace>& X)
 {
   GENTEN_TIME_MONITOR("update tensor");
   sparse = X.isSparse();
@@ -157,10 +157,10 @@ updateTensor(const DistTensor<ExecSpace>& X)
   }
 }
 
-template <typename ExecSpace>
-KtensorT<ExecSpace>
-KtensorOneSidedUpdate<ExecSpace>::
-createOverlapKtensor(const KtensorT<ExecSpace>& u) const
+template <typename ttb_real, typename ExecSpace>
+KtensorT<ttb_real,ExecSpace>
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+createOverlapKtensor(const KtensorT<ttb_real,ExecSpace>& u) const
 {
   GENTEN_TIME_MONITOR("create overlapped k-tensor");
   if (!parallel)
@@ -168,24 +168,24 @@ createOverlapKtensor(const KtensorT<ExecSpace>& u) const
 
   const unsigned nd = u.ndims();
   const unsigned nc = u.ncomponents();
-  KtensorT<ExecSpace> u_overlapped = KtensorT<ExecSpace>(nc, nd);
+  KtensorT<ttb_real,ExecSpace> u_overlapped = KtensorT<ttb_real,ExecSpace>(nc, nd);
   for (unsigned n=0; n<nd; ++n) {
     const unsigned np = offsets[n].size();
     const ttb_indx nrows = offsets[n][np-1]+sizes[n][np-1];
     // Create factor matrix to have same padding as u[n] for consistent
     // dimensions in import/export
-    FacMatrixT<ExecSpace> mat(nrows, nc, nullptr, true, padded[n]);
+    FacMatrixT<ttb_real,ExecSpace> mat(nrows, nc, nullptr, true, padded[n]);
     u_overlapped.set_factor(n, mat);
   }
   u_overlapped.setProcessorMap(u.getProcessorMap());
   return u_overlapped;
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
-doImport(const KtensorT<ExecSpace>& u_overlapped,
-         const KtensorT<ExecSpace>& u) const
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+doImport(const KtensorT<ttb_real,ExecSpace>& u_overlapped,
+         const KtensorT<ttb_real,ExecSpace>& u) const
 {
   GENTEN_TIME_MONITOR("k-tensor import");
   if (parallel) {
@@ -198,11 +198,11 @@ doImport(const KtensorT<ExecSpace>& u_overlapped,
     deep_copy(u_overlapped, u); // no-op if u and u_overlapped are the same
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
-doImport(const KtensorT<ExecSpace>& u_overlapped,
-         const KtensorT<ExecSpace>& u,
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+doImport(const KtensorT<ttb_real,ExecSpace>& u_overlapped,
+         const KtensorT<ttb_real,ExecSpace>& u,
          const ttb_indx n) const
 {
   GENTEN_TIME_MONITOR("k-tensor import");
@@ -216,11 +216,11 @@ doImport(const KtensorT<ExecSpace>& u_overlapped,
     deep_copy(u_overlapped[n], u[n]); // no-op if u and u_overlapped are the same
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
-doExport(const KtensorT<ExecSpace>& u,
-         const KtensorT<ExecSpace>& u_overlapped) const
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+doExport(const KtensorT<ttb_real,ExecSpace>& u,
+         const KtensorT<ttb_real,ExecSpace>& u_overlapped) const
 {
   GENTEN_TIME_MONITOR("k-tensor export");
   if (parallel) {
@@ -233,11 +233,11 @@ doExport(const KtensorT<ExecSpace>& u,
     deep_copy(u, u_overlapped); // no-op if u and u_overlapped are the same
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
-doExport(const KtensorT<ExecSpace>& u,
-         const KtensorT<ExecSpace>& u_overlapped,
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+doExport(const KtensorT<ttb_real,ExecSpace>& u,
+         const KtensorT<ttb_real,ExecSpace>& u_overlapped,
          const ttb_indx n) const
 {
   GENTEN_TIME_MONITOR("k-tensor export");
@@ -251,10 +251,10 @@ doExport(const KtensorT<ExecSpace>& u,
     deep_copy(u[n], u_overlapped[n]); // no-op if u and u_overlapped are the same
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
-copyToWindows(const KtensorT<ExecSpace>& u) const
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+copyToWindows(const KtensorT<ttb_real,ExecSpace>& u) const
 {
 #ifdef HAVE_DIST
   if (parallel) {
@@ -266,10 +266,10 @@ copyToWindows(const KtensorT<ExecSpace>& u) const
 #endif
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
-copyFromWindows(const KtensorT<ExecSpace>& u) const
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+copyFromWindows(const KtensorT<ttb_real,ExecSpace>& u) const
 {
 #ifdef HAVE_DIST
   if (parallel) {
@@ -281,9 +281,9 @@ copyFromWindows(const KtensorT<ExecSpace>& u) const
 #endif
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
 zeroOutWindows() const
 {
 #ifdef HAVE_DIST
@@ -296,9 +296,9 @@ zeroOutWindows() const
 #endif
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
 lockWindows() const
 {
 #ifdef HAVE_DIST
@@ -310,9 +310,9 @@ lockWindows() const
 #endif
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
 unlockWindows() const
 {
 #ifdef HAVE_DIST
@@ -324,9 +324,9 @@ unlockWindows() const
 #endif
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
 fenceWindows() const
 {
 #ifdef HAVE_DIST
@@ -338,11 +338,11 @@ fenceWindows() const
 #endif
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
-importRow(const unsigned n, const ttb_indx row, const KtensorT<ExecSpace>& u,
-          const KtensorT<ExecSpace>& u_overlap) const
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+importRow(const unsigned n, const ttb_indx row, const KtensorT<ttb_real,ExecSpace>& u,
+          const KtensorT<ttb_real,ExecSpace>& u_overlap) const
 {
 #ifdef HAVE_DIST
   if (parallel) {
@@ -371,11 +371,11 @@ importRow(const unsigned n, const ttb_indx row, const KtensorT<ExecSpace>& u,
                       Kokkos::subview(u[n].view(), row, Kokkos::ALL));
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
-exportRow(const unsigned n, const ttb_indx row, const ArrayT<ExecSpace>& grad,
-          const KtensorT<ExecSpace>& g) const
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+exportRow(const unsigned n, const ttb_indx row, const ArrayT<ttb_real,ExecSpace>& grad,
+          const KtensorT<ttb_real,ExecSpace>& g) const
 {
 #ifdef HAVE_DIST
   if (parallel) {
@@ -398,9 +398,9 @@ exportRow(const unsigned n, const ttb_indx row, const ArrayT<ExecSpace>& grad,
                       grad.values());
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 unsigned
-KtensorOneSidedUpdate<ExecSpace>::
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
 find_proc_for_row(unsigned n, unsigned row) const
 {
   // Find processor given row lives on by finding processor where
@@ -412,11 +412,11 @@ find_proc_for_row(unsigned n, unsigned row) const
   return p;
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
-doImportSparse(const KtensorT<ExecSpace>& u_overlapped,
-               const KtensorT<ExecSpace>& u) const
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+doImportSparse(const KtensorT<ttb_real,ExecSpace>& u_overlapped,
+               const KtensorT<ttb_real,ExecSpace>& u) const
 {
 #ifdef HAVE_DIST
   const unsigned nd = u.ndims();
@@ -462,11 +462,11 @@ doImportSparse(const KtensorT<ExecSpace>& u_overlapped,
 #endif
 }
 
-// template <typename ExecSpace>
+// template <typename ttb_real, typename ExecSpace>
 // void
-// KtensorOneSidedUpdate<ExecSpace>::
-// doImportSparse(const KtensorT<ExecSpace>& u_overlapped,
-//                const KtensorT<ExecSpace>& u) const
+// KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+// doImportSparse(const KtensorT<ttb_real,ExecSpace>& u_overlapped,
+//                const KtensorT<ttb_real,ExecSpace>& u) const
 // {
 // #ifdef HAVE_DIST
 //   copyToWindows(u);
@@ -489,11 +489,11 @@ doImportSparse(const KtensorT<ExecSpace>& u_overlapped,
 // #endif
 // }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
-doImportSparse(const KtensorT<ExecSpace>& u_overlapped,
-               const KtensorT<ExecSpace>& u,
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+doImportSparse(const KtensorT<ttb_real,ExecSpace>& u_overlapped,
+               const KtensorT<ttb_real,ExecSpace>& u,
                const ttb_indx n) const
 {
 #ifdef HAVE_DIST
@@ -533,11 +533,11 @@ doImportSparse(const KtensorT<ExecSpace>& u_overlapped,
 #endif
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
-doImportDense(const KtensorT<ExecSpace>& u_overlapped,
-              const KtensorT<ExecSpace>& u) const
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+doImportDense(const KtensorT<ttb_real,ExecSpace>& u_overlapped,
+              const KtensorT<ttb_real,ExecSpace>& u) const
 {
 #ifdef HAVE_DIST
   const unsigned nd = u.ndims();
@@ -572,11 +572,11 @@ doImportDense(const KtensorT<ExecSpace>& u_overlapped,
 #endif
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
-doImportDense(const KtensorT<ExecSpace>& u_overlapped,
-              const KtensorT<ExecSpace>& u,
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+doImportDense(const KtensorT<ttb_real,ExecSpace>& u_overlapped,
+              const KtensorT<ttb_real,ExecSpace>& u,
               const ttb_indx n) const
 {
 #ifdef HAVE_DIST
@@ -605,11 +605,11 @@ doImportDense(const KtensorT<ExecSpace>& u_overlapped,
 #endif
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
-doExportSparse(const KtensorT<ExecSpace>& u,
-               const KtensorT<ExecSpace>& u_overlapped) const
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+doExportSparse(const KtensorT<ttb_real,ExecSpace>& u,
+               const KtensorT<ttb_real,ExecSpace>& u_overlapped) const
 {
 #ifdef HAVE_DIST
   const unsigned nd = u.ndims();
@@ -657,11 +657,11 @@ doExportSparse(const KtensorT<ExecSpace>& u,
 #endif
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
-doExportSparse(const KtensorT<ExecSpace>& u,
-               const KtensorT<ExecSpace>& u_overlapped,
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+doExportSparse(const KtensorT<ttb_real,ExecSpace>& u,
+               const KtensorT<ttb_real,ExecSpace>& u_overlapped,
                const ttb_indx n) const
 {
 #ifdef HAVE_DIST
@@ -703,11 +703,11 @@ doExportSparse(const KtensorT<ExecSpace>& u,
 #endif
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
-doExportDense(const KtensorT<ExecSpace>& u,
-              const KtensorT<ExecSpace>& u_overlapped) const
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+doExportDense(const KtensorT<ttb_real,ExecSpace>& u,
+              const KtensorT<ttb_real,ExecSpace>& u_overlapped) const
 {
 #ifdef HAVE_DIST
   const unsigned nd = u.ndims();
@@ -747,11 +747,11 @@ doExportDense(const KtensorT<ExecSpace>& u,
 #endif
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorOneSidedUpdate<ExecSpace>::
-doExportDense(const KtensorT<ExecSpace>& u,
-              const KtensorT<ExecSpace>& u_overlapped,
+KtensorOneSidedUpdate<ttb_real,ExecSpace>::
+doExportDense(const KtensorT<ttb_real,ExecSpace>& u,
+              const KtensorT<ttb_real,ExecSpace>& u_overlapped,
               const ttb_indx n) const
 {
 #ifdef HAVE_DIST
@@ -784,10 +784,10 @@ doExportDense(const KtensorT<ExecSpace>& u,
 #endif
 }
 
-template <typename ExecSpace>
-KtensorTwoSidedUpdate<ExecSpace>::
-KtensorTwoSidedUpdate(const DistTensor<ExecSpace>& X,
-                      const KtensorT<ExecSpace>& u,
+template <typename ttb_real, typename ExecSpace>
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
+KtensorTwoSidedUpdate(const DistTensor<ttb_real,ExecSpace>& X,
+                      const KtensorT<ttb_real,ExecSpace>& u,
                       const AlgParams& a) :
   pmap(u.getProcessorMap()), algParams(a), nd(u.ndims()), nc(u.ncomponents())
 {
@@ -831,15 +831,15 @@ KtensorTwoSidedUpdate(const DistTensor<ExecSpace>& X,
   updateTensor(X); // build parallel RMA maps
 }
 
-template <typename ExecSpace>
-KtensorTwoSidedUpdate<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
 ~KtensorTwoSidedUpdate()
 {
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorTwoSidedUpdate<ExecSpace>::
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
 extractRowRecvsHost()
 {
   GENTEN_START_TIMER("extract row recvs host");
@@ -948,9 +948,9 @@ find_proc_for_row_dev(const offsets_type& offsets, const ttb_indx row)
 
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorTwoSidedUpdate<ExecSpace>::
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
 extractRowRecvsDevice()
 {
   using unordered_map_type = Kokkos::UnorderedMap<ttb_indx,unsigned,ExecSpace>;
@@ -1065,10 +1065,10 @@ extractRowRecvsDevice()
   GENTEN_STOP_TIMER("extract row recvs device");
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorTwoSidedUpdate<ExecSpace>::
-updateTensor(const DistTensor<ExecSpace>& X)
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
+updateTensor(const DistTensor<ttb_real,ExecSpace>& X)
 {
   GENTEN_TIME_MONITOR("update tensor");
   sparse = X.isSparse();
@@ -1179,32 +1179,32 @@ updateTensor(const DistTensor<ExecSpace>& X)
   }
 }
 
-template <typename ExecSpace>
-KtensorT<ExecSpace>
-KtensorTwoSidedUpdate<ExecSpace>::
-createOverlapKtensor(const KtensorT<ExecSpace>& u) const
+template <typename ttb_real, typename ExecSpace>
+KtensorT<ttb_real,ExecSpace>
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
+createOverlapKtensor(const KtensorT<ttb_real,ExecSpace>& u) const
 {
   GENTEN_TIME_MONITOR("create overlapped k-tensor");
   if (!parallel)
     return u;
 
-  KtensorT<ExecSpace> u_overlapped = KtensorT<ExecSpace>(nc, nd);
+  KtensorT<ttb_real,ExecSpace> u_overlapped = KtensorT<ttb_real,ExecSpace>(nc, nd);
   for (unsigned n=0; n<nd; ++n) {
     const unsigned np = offsets[n].size();
     const ttb_indx nrows = offsets[n][np-1]+sizes[n][np-1];
     // Create factor matrix to have same padding as u[n] for consistent
     // dimensions in import/export
-    FacMatrixT<ExecSpace> mat(nrows, nc, nullptr, true, padded[n]);
+    FacMatrixT<ttb_real,ExecSpace> mat(nrows, nc, nullptr, true, padded[n]);
     u_overlapped.set_factor(n, mat);
   }
   u_overlapped.setProcessorMap(pmap);
   return u_overlapped;
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorTwoSidedUpdate<ExecSpace>::
-initOverlapKtensor(KtensorT<ExecSpace>& u) const
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
+initOverlapKtensor(KtensorT<ttb_real,ExecSpace>& u) const
 {
   GENTEN_TIME_MONITOR("k-tensor init");
   if (parallel && sparse) {
@@ -1233,11 +1233,11 @@ initOverlapKtensor(KtensorT<ExecSpace>& u) const
   Kokkos::fence(); // for accurate timer
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorTwoSidedUpdate<ExecSpace>::
-doImport(const KtensorT<ExecSpace>& u_overlapped,
-         const KtensorT<ExecSpace>& u) const
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
+doImport(const KtensorT<ttb_real,ExecSpace>& u_overlapped,
+         const KtensorT<ttb_real,ExecSpace>& u) const
 {
   GENTEN_TIME_MONITOR("k-tensor import");
   if (parallel) {
@@ -1250,11 +1250,11 @@ doImport(const KtensorT<ExecSpace>& u_overlapped,
     deep_copy(u_overlapped, u); // no-op if u and u_overlapped are the same
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorTwoSidedUpdate<ExecSpace>::
-doImport(const KtensorT<ExecSpace>& u_overlapped,
-         const KtensorT<ExecSpace>& u,
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
+doImport(const KtensorT<ttb_real,ExecSpace>& u_overlapped,
+         const KtensorT<ttb_real,ExecSpace>& u,
          const ttb_indx n) const
 {
   GENTEN_TIME_MONITOR("k-tensor import");
@@ -1269,11 +1269,11 @@ doImport(const KtensorT<ExecSpace>& u_overlapped,
     deep_copy(u_overlapped[n], u[n]); // no-op if u and u_overlapped are the same
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorTwoSidedUpdate<ExecSpace>::
-doExport(const KtensorT<ExecSpace>& u,
-         const KtensorT<ExecSpace>& u_overlapped) const
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
+doExport(const KtensorT<ttb_real,ExecSpace>& u,
+         const KtensorT<ttb_real,ExecSpace>& u_overlapped) const
 {
   GENTEN_TIME_MONITOR("k-tensor export");
   if (parallel) {
@@ -1286,11 +1286,11 @@ doExport(const KtensorT<ExecSpace>& u,
     deep_copy(u, u_overlapped); // no-op if u and u_overlapped are the same
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorTwoSidedUpdate<ExecSpace>::
-doExport(const KtensorT<ExecSpace>& u,
-         const KtensorT<ExecSpace>& u_overlapped,
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
+doExport(const KtensorT<ttb_real,ExecSpace>& u,
+         const KtensorT<ttb_real,ExecSpace>& u_overlapped,
          const ttb_indx n) const
 {
   GENTEN_TIME_MONITOR("k-tensor export");
@@ -1305,9 +1305,9 @@ doExport(const KtensorT<ExecSpace>& u,
     deep_copy(u[n], u_overlapped[n]); // no-op if u and u_overlapped are the same
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 unsigned
-KtensorTwoSidedUpdate<ExecSpace>::
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
 find_proc_for_row(unsigned n, unsigned row) const
 {
   // Find processor given row lives on by finding processor where
@@ -1319,22 +1319,22 @@ find_proc_for_row(unsigned n, unsigned row) const
   return p;
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorTwoSidedUpdate<ExecSpace>::
-doImportSparse(const KtensorT<ExecSpace>& u_overlapped,
-               const KtensorT<ExecSpace>& u) const
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
+doImportSparse(const KtensorT<ttb_real,ExecSpace>& u_overlapped,
+               const KtensorT<ttb_real,ExecSpace>& u) const
 {
   for (unsigned n=0; n<nd; ++n) {
     doImportSparse(u_overlapped, u, n);
   }
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorTwoSidedUpdate<ExecSpace>::
-doImportSparse(const KtensorT<ExecSpace>& u_overlapped,
-               const KtensorT<ExecSpace>& u,
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
+doImportSparse(const KtensorT<ttb_real,ExecSpace>& u_overlapped,
+               const KtensorT<ttb_real,ExecSpace>& u,
                const ttb_indx n) const
 {
   const unsigned rank = pmap->subCommRank(n);
@@ -1387,21 +1387,21 @@ doImportSparse(const KtensorT<ExecSpace>& u_overlapped,
   GENTEN_STOP_TIMER("unpack");
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorTwoSidedUpdate<ExecSpace>::
-doImportDense(const KtensorT<ExecSpace>& u_overlapped,
-              const KtensorT<ExecSpace>& u) const
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
+doImportDense(const KtensorT<ttb_real,ExecSpace>& u_overlapped,
+              const KtensorT<ttb_real,ExecSpace>& u) const
 {
   for (unsigned n=0; n<nd; ++n)
     doImportDense(u_overlapped, u, n);
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorTwoSidedUpdate<ExecSpace>::
-doImportDense(const KtensorT<ExecSpace>& u_overlapped,
-              const KtensorT<ExecSpace>& u,
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
+doImportDense(const KtensorT<ttb_real,ExecSpace>& u_overlapped,
+              const KtensorT<ttb_real,ExecSpace>& u,
               const ttb_indx n) const
 {
   auto uov = u_overlapped[n].view();
@@ -1414,22 +1414,22 @@ doImportDense(const KtensorT<ExecSpace>& u_overlapped,
                          sizes_r[n].data(), offsets_r[n].data());
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorTwoSidedUpdate<ExecSpace>::
-doExportSparse(const KtensorT<ExecSpace>& u,
-               const KtensorT<ExecSpace>& u_overlapped) const
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
+doExportSparse(const KtensorT<ttb_real,ExecSpace>& u,
+               const KtensorT<ttb_real,ExecSpace>& u_overlapped) const
 {
   for (unsigned n=0; n<nd; ++n) {
     doExportSparse(u, u_overlapped, n);
   }
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorTwoSidedUpdate<ExecSpace>::
-doExportSparse(const KtensorT<ExecSpace>& u,
-               const KtensorT<ExecSpace>& u_overlapped,
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
+doExportSparse(const KtensorT<ttb_real,ExecSpace>& u,
+               const KtensorT<ttb_real,ExecSpace>& u_overlapped,
                const ttb_indx n) const
 {
   const unsigned rank = pmap->subCommRank(n);
@@ -1483,21 +1483,21 @@ doExportSparse(const KtensorT<ExecSpace>& u,
   GENTEN_STOP_TIMER("unpack");
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorTwoSidedUpdate<ExecSpace>::
-doExportDense(const KtensorT<ExecSpace>& u,
-              const KtensorT<ExecSpace>& u_overlapped) const
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
+doExportDense(const KtensorT<ttb_real,ExecSpace>& u,
+              const KtensorT<ttb_real,ExecSpace>& u_overlapped) const
 {
   for (unsigned n=0; n<nd; ++n)
     doExportDense(u, u_overlapped, n);
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-KtensorTwoSidedUpdate<ExecSpace>::
-doExportDense(const KtensorT<ExecSpace>& u,
-              const KtensorT<ExecSpace>& u_overlapped,
+KtensorTwoSidedUpdate<ttb_real,ExecSpace>::
+doExportDense(const KtensorT<ttb_real,ExecSpace>& u,
+              const KtensorT<ttb_real,ExecSpace>& u_overlapped,
               const ttb_indx n) const
 {
   auto uv = u[n].view();
@@ -1516,8 +1516,8 @@ doExportDense(const KtensorT<ExecSpace>& u,
 
 }
 
-#define INST_MACRO(SPACE) \
-  template class Genten::KtensorOneSidedUpdate<SPACE>; \
-  template class Genten::KtensorTwoSidedUpdate<SPACE>;
+#define INST_MACRO(SCALAR,SPACE) \
+  template class Genten::KtensorOneSidedUpdate<SCALAR,SPACE>; \
+  template class Genten::KtensorTwoSidedUpdate<SCALAR,SPACE>;
 
 GENTEN_INST(INST_MACRO)

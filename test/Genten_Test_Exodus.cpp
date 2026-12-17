@@ -136,7 +136,7 @@ if(false){
   ptree exo_tree;
   exo_tree.add<std::string>("file-type","exodus");
   exo_tree.add<std::string>("format","dense");
-  TensorReader<host_exec_space> exo_reader(exo_filename, 0, false, exo_tree);
+  TensorReader<ttb_real,host_exec_space> exo_reader(exo_filename, 0, false, exo_tree);
   exo_reader.read();
   auto exo_tensor = exo_reader.getDenseTensor();
 
@@ -158,7 +158,7 @@ if(false){
   bin_tree.add<std::string>("format","dense");
   std::vector<int> dims = {4, 2, 2};
   bin_tree.add<std::vector<int>>("dims", dims);
-  TensorReader<host_exec_space> bin_reader(bin_filename, 0, false, bin_tree);
+  TensorReader<ttb_real,host_exec_space> bin_reader(bin_filename, 0, false, bin_tree);
   bin_reader.read();
   auto bin_tensor = bin_reader.getDenseTensor();
 
@@ -300,8 +300,8 @@ TYPED_TEST(TestExodusT, TensorFromExodusParallel) {
   exo_tree.add<bool>("parallel-read",true);
   std::vector<ttb_indx> global_dims;
   AlgParams params;
-  DistTensorContext<host_exec_space> exo_reader;
-  TensorT<host_exec_space> exo_tensor = std::get<1>(exo_reader.distributeTensor(base_filename+".exo",0,false,exo_tree,params));
+  DistTensorContext<ttb_real,host_exec_space> exo_reader;
+  TensorT<ttb_real,host_exec_space> exo_tensor = std::get<1>(exo_reader.distributeTensor(base_filename+".exo",0,false,exo_tree,params));
 
   // write a binary file with data equivalent to the exodus file
   std::string bin_filename = base_filename + ".bin";
@@ -325,8 +325,8 @@ TYPED_TEST(TestExodusT, TensorFromExodusParallel) {
   bin_tree.add<bool>("parallel-read",true);
   std::vector<int> dims = {6, 2, 2};
   bin_tree.add<std::vector<int>>("dims", dims);
-  DistTensorContext<host_exec_space> bin_reader;
-  TensorT<host_exec_space> bin_tensor = std::get<1>(bin_reader.distributeTensor(bin_filename,0,false,bin_tree,params));
+  DistTensorContext<ttb_real,host_exec_space> bin_reader;
+  TensorT<ttb_real,host_exec_space> bin_tensor = std::get<1>(bin_reader.distributeTensor(bin_filename,0,false,bin_tree,params));
 
   // check that the tensors have the correct values in them
   {

@@ -70,7 +70,8 @@ uint64_t smallestBuiltinThatHolds(uint64_t val) {
 
 namespace Genten {
 
-SptnFileHeader::SptnFileHeader(const Sptensor& X,
+template <typename ttb_real>
+SptnFileHeader::SptnFileHeader(const SptensorT<ttb_real,DefaultHostExecutionSpace>& X,
                                const float_size_type float_size) :
   ndims(X.ndims()), float_bits(float_size), dim_lengths(ndims), dim_bits(ndims),
   nnz(X.nnz())
@@ -221,7 +222,8 @@ SptnFileHeader::writeBinary(std::ostream& out)
   out.write(reinterpret_cast<char*>(&(nnz)), sizeof(nnz_type));
 }
 
-DntnFileHeader::DntnFileHeader(const Tensor& X,
+template <typename ttb_real>
+DntnFileHeader::DntnFileHeader(const TensorT<ttb_real,DefaultHostExecutionSpace>& X,
                                const float_size_type float_size) :
   ndims(X.ndims()), float_bits(float_size), dim_lengths(ndims), nnz(X.nnz())
 {
@@ -447,7 +449,8 @@ double readDataValue(std::istream& inFile, const uint64_t size) {
 
 
 
-Genten::Sptensor read_binary_sparse_tensor(const std::string& filename)
+template <typename ttb_real>
+Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_sparse_tensor(const std::string& filename)
 {
   std::ifstream infile(filename, std::ios::binary);
   if (!infile)
@@ -460,7 +463,7 @@ Genten::Sptensor read_binary_sparse_tensor(const std::string& filename)
   Genten::IndxArray sz(h.ndims);
   for (Genten::SptnFileHeader::nd_type n=0; n<h.ndims; ++n)
     sz[n] = h.dim_lengths[n];
-  Genten::Sptensor x(sz, h.nnz);
+  Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> x(sz, h.nnz);
 
   // Read nonzeros
   for (Genten::SptnFileHeader::nnz_type i=0; i<h.nnz; ++i) {
@@ -472,7 +475,8 @@ Genten::Sptensor read_binary_sparse_tensor(const std::string& filename)
   return x;
 }
 
-Genten::Sptensor read_binary_sparse_tensor(const std::string& filename,
+template <typename ttb_real>
+Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_sparse_tensor(const std::string& filename,
                                            const Genten::SptnFileHeader& h)
 {
   std::ifstream infile(filename, std::ios::binary);
@@ -483,7 +487,7 @@ Genten::Sptensor read_binary_sparse_tensor(const std::string& filename,
   Genten::IndxArray sz(h.ndims);
   for (Genten::SptnFileHeader::nd_type n=0; n<h.ndims; ++n)
     sz[n] = h.dim_lengths[n];
-  Genten::Sptensor x(sz, h.nnz);
+  Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> x(sz, h.nnz);
 
   // Read nonzeros
   for (Genten::SptnFileHeader::nnz_type i=0; i<h.nnz; ++i) {
@@ -495,7 +499,8 @@ Genten::Sptensor read_binary_sparse_tensor(const std::string& filename,
   return x;
 }
 
-Genten::Sptensor read_binary_dense_tensor(const std::string& filename)
+template <typename ttb_real>
+Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_dense_tensor(const std::string& filename)
 {
   std::ifstream infile(filename, std::ios::binary);
   if (!infile)
@@ -508,7 +513,7 @@ Genten::Sptensor read_binary_dense_tensor(const std::string& filename)
   Genten::IndxArray sz(h.ndims);
   for (Genten::DntnFileHeader::nd_type n=0; n<h.ndims; ++n)
     sz[n] = h.dim_lengths[n];
-  Genten::Tensor x(sz);
+  Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace> x(sz);
 
   // Read onzeros
   for (Genten::DntnFileHeader::nnz_type i=0; i<h.nnz; ++i)
@@ -517,7 +522,8 @@ Genten::Sptensor read_binary_dense_tensor(const std::string& filename)
   return x;
 }
 
-Genten::Sptensor read_binary_dense_tensor(const std::string& filename,
+template <typename ttb_real>
+Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_dense_tensor(const std::string& filename,
                                           const Genten::DntnFileHeader& h)
 {
   std::ifstream infile(filename, std::ios::binary);
@@ -528,7 +534,7 @@ Genten::Sptensor read_binary_dense_tensor(const std::string& filename,
   Genten::IndxArray sz(h.ndims);
   for (Genten::DntnFileHeader::nd_type n=0; n<h.ndims; ++n)
     sz[n] = h.dim_lengths[n];
-  Genten::Tensor x(sz);
+  Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace> x(sz);
 
   // Read onzeros
   for (Genten::DntnFileHeader::nnz_type i=0; i<h.nnz; ++i)
@@ -537,7 +543,8 @@ Genten::Sptensor read_binary_dense_tensor(const std::string& filename,
   return x;
 }
 
-Genten::Sptensor read_exodus_dense_tensor(const std::string& filename)
+template <typename ttb_real>
+Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_exodus_dense_tensor(const std::string& filename)
 {
 #ifdef HAVE_SEACAS
   float version;
@@ -600,7 +607,7 @@ Genten::Sptensor read_exodus_dense_tensor(const std::string& filename)
   sz[0] = num_nodes;
   sz[1] = num_nodal_vars;
   sz[2] = num_time_steps;
-  Genten::Tensor x(sz);
+  Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace> x(sz);
 
   // read data into tensor
   if(CPU_word_size==4)
@@ -641,12 +648,13 @@ Genten::Sptensor read_exodus_dense_tensor(const std::string& filename)
 #else
   (void) filename; // fix compiler warning
   Genten::error("Cannot read exodus files without SEACAS enabled");
-  return Genten::Tensor(0);
+  return Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace>(0);
 #endif
 }
 
+template <typename ttb_real>
 void write_binary_sparse_tensor(const std::string filename,
-                                const Genten::Sptensor& x,
+                                const Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>& x,
                                 const bool write_header = true,
                                 Genten::SptnFileHeader::float_size_type float_data_size = 64)
 {
@@ -681,8 +689,9 @@ void write_binary_sparse_tensor(const std::string filename,
   }
 }
 
+template <typename ttb_real>
 void write_binary_dense_tensor(const std::string filename,
-                               const Genten::Tensor& x,
+                               const Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace>& x,
                                const bool write_header = true,
                                Genten::DntnFileHeader::float_size_type float_data_size = 64)
 {
@@ -711,8 +720,8 @@ void write_binary_dense_tensor(const std::string filename,
 
 namespace Genten {
 
-template <typename ExecSpace>
-TensorReader<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+TensorReader<ttb_real,ExecSpace>::
 TensorReader(const std::string& fn,
              const ttb_indx ib,
              const bool comp,
@@ -770,44 +779,44 @@ TensorReader(const std::string& fn,
     Genten::error("The binary format does not support compression\n");
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-TensorReader<ExecSpace>::
+TensorReader<ttb_real,ExecSpace>::
 read()
 {
   if (is_binary && is_sparse) {
-    Sptensor X;
+    SptensorT<ttb_real,DefaultHostExecutionSpace> X;
     if (user_header)
-      X = read_binary_sparse_tensor(filename, sparseHeader);
+      X = read_binary_sparse_tensor<ttb_real>(filename, sparseHeader);
     else
-      X = read_binary_sparse_tensor(filename);
+      X = read_binary_sparse_tensor<ttb_real>(filename);
     X_sparse = create_mirror_view(ExecSpace(), X);
     deep_copy(X_sparse, X);
   }
   else if (is_binary && is_dense) {
-    Tensor X;
+    TensorT<ttb_real,DefaultHostExecutionSpace> X;
     if (user_header)
-      X = read_binary_dense_tensor(filename, denseHeader);
+      X = read_binary_dense_tensor<ttb_real>(filename, denseHeader);
     else
-      X = read_binary_dense_tensor(filename);
+      X = read_binary_dense_tensor<ttb_real>(filename);
     X_dense = create_mirror_view(ExecSpace(), X);
     deep_copy(X_dense, X);
   }
   else if (is_text && is_sparse) {
-    Sptensor X;
+    SptensorT<ttb_real,DefaultHostExecutionSpace> X;
     Genten::import_sptensor(filename, X, index_base, compressed);
     X_sparse = create_mirror_view(ExecSpace(), X);
     deep_copy(X_sparse, X);
   }
   else if (is_text && is_dense) {
-    Tensor X;
+    TensorT<ttb_real,DefaultHostExecutionSpace> X;
     Genten::import_tensor(filename, X, compressed);
     X_dense = create_mirror_view(ExecSpace(), X);
     deep_copy(X_dense, X);
   }
   else if (is_exodus && is_dense) {
-    Tensor X;
-    X = read_exodus_dense_tensor(filename);
+    TensorT<ttb_real,DefaultHostExecutionSpace> X;
+    X = read_exodus_dense_tensor<ttb_real>(filename);
     X_dense = create_mirror_view(ExecSpace(), X);
     deep_copy(X_dense, X);
   }
@@ -818,9 +827,9 @@ read()
 }
 
 #ifdef HAVE_DIST
-template <typename ExecSpace>
-std::vector<SpDataType>
-TensorReader<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+std::vector<SpDataType<ttb_real>>
+TensorReader<ttb_real,ExecSpace>::
 parallelReadBinarySparse(std::vector<ttb_indx>& global_dims,
                          ttb_indx& nnz) const
 {
@@ -832,13 +841,13 @@ parallelReadBinarySparse(std::vector<ttb_indx>& global_dims,
     header = G_MPI_IO::readSparseHeader(DistContext::commWorld(), mpi_file);
   global_dims = header.getGlobalDims();
   nnz = header.getGlobalNnz();
-  return G_MPI_IO::parallelReadElements(DistContext::commWorld(),
+  return G_MPI_IO::parallelReadElements<ttb_real>(DistContext::commWorld(),
                                         mpi_file, header);
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 std::vector<ttb_real>
-TensorReader<ExecSpace>::
+TensorReader<ttb_real,ExecSpace>::
 parallelReadBinaryDense(std::vector<ttb_indx>& global_dims,
                         ttb_indx& nnz,
                         ttb_indx& offset) const
@@ -853,15 +862,15 @@ parallelReadBinaryDense(std::vector<ttb_indx>& global_dims,
   nnz = header.getGlobalNnz();
   offset = header.getGlobalElementOffset(DistContext::rank(), DistContext::nranks());
 
-  return G_MPI_IO::parallelReadElements(DistContext::commWorld(),
+  return G_MPI_IO::parallelReadElements<ttb_real>(DistContext::commWorld(),
                                         mpi_file, header);
 }
 #endif
 
 #if defined(HAVE_TPETRA) && defined(HAVE_SEACAS)
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 std::vector<ttb_real>
-TensorReader<ExecSpace>::
+TensorReader<ttb_real,ExecSpace>::
 parallelReadExodusDense(std::vector<ttb_indx>& global_dims,
                         ttb_indx& nnz,
                         ttb_indx& offset) const
@@ -973,9 +982,9 @@ parallelReadExodusDense(std::vector<ttb_indx>& global_dims,
 }
 #endif
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 SptnFileHeader
-TensorReader<ExecSpace>::
+TensorReader<ttb_real,ExecSpace>::
 readBinarySparseHeader() const
 {
   std::ifstream infile(filename, std::ios::binary);
@@ -988,9 +997,9 @@ readBinarySparseHeader() const
   return h;
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 DntnFileHeader
-TensorReader<ExecSpace>::
+TensorReader<ttb_real,ExecSpace>::
 readBinaryDenseHeader() const
 {
   std::ifstream infile(filename, std::ios::binary);
@@ -1003,9 +1012,9 @@ readBinaryDenseHeader() const
   return h;
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-TensorReader<ExecSpace>::
+TensorReader<ttb_real,ExecSpace>::
 queryFile()
 {
   {
@@ -1088,61 +1097,71 @@ queryFile()
   Genten::error("File " + filename + " cannot be read as a text or binary, sparse or dense tensor!");
 }
 
-template <typename ExecSpace>
-TensorWriter<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+TensorWriter<ttb_real,ExecSpace>::
 TensorWriter(const std::string& fname,
              const ttb_indx ib,
              const bool comp) :
   filename(fname), index_base(ib), compressed(comp) {}
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-TensorWriter<ExecSpace>::
-writeBinary(const SptensorT<ExecSpace>& X,
+TensorWriter<ttb_real,ExecSpace>::
+writeBinary(const SptensorT<ttb_real,ExecSpace>& X,
             const bool write_header) const
 {
-  Sptensor X_host = create_mirror_view(DefaultHostExecutionSpace(), X);
+  SptensorT<ttb_real,DefaultHostExecutionSpace> X_host = create_mirror_view(DefaultHostExecutionSpace(), X);
   deep_copy(X_host, X);
   write_binary_sparse_tensor(filename, X_host, write_header);
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-TensorWriter<ExecSpace>::
-writeBinary(const TensorT<ExecSpace>& X,
+TensorWriter<ttb_real,ExecSpace>::
+writeBinary(const TensorT<ttb_real,ExecSpace>& X,
             const bool write_header) const
 {
-  Tensor X_host = create_mirror_view(DefaultHostExecutionSpace(), X);
+  TensorT<ttb_real,DefaultHostExecutionSpace> X_host = create_mirror_view(DefaultHostExecutionSpace(), X);
   deep_copy(X_host, X);
   write_binary_dense_tensor(filename, X_host, write_header);
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-TensorWriter<ExecSpace>::
-writeText(const SptensorT<ExecSpace>& X) const
+TensorWriter<ttb_real,ExecSpace>::
+writeText(const SptensorT<ttb_real,ExecSpace>& X) const
 {
-  Sptensor X_host = create_mirror_view(DefaultHostExecutionSpace(), X);
+  SptensorT<ttb_real,DefaultHostExecutionSpace> X_host = create_mirror_view(DefaultHostExecutionSpace(), X);
   deep_copy(X_host, X);
   if (index_base != 0 && index_base != 1)
     Genten::error("Writing a sparse tensor requires index base of 0 or 1");
   export_sptensor(filename, X_host, true, 15, index_base==0, compressed);
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 void
-TensorWriter<ExecSpace>::
-writeText(const TensorT<ExecSpace>& X) const
+TensorWriter<ttb_real,ExecSpace>::
+writeText(const TensorT<ttb_real,ExecSpace>& X) const
 {
-  Tensor X_host = create_mirror_view(DefaultHostExecutionSpace(), X);
+  TensorT<ttb_real,DefaultHostExecutionSpace> X_host = create_mirror_view(DefaultHostExecutionSpace(), X);
   deep_copy(X_host, X);
   export_tensor(filename, X_host, true, 15, compressed);
 }
 
 }
 
-#define INST_MACRO(SPACE) \
-  template class Genten::TensorReader<SPACE>; \
-  template class Genten::TensorWriter<SPACE>;
+#define INST_SCALAR_MACRO(SCALAR) \
+  template SptnFileHeader::SptnFileHeader(                              \
+    const SptensorT<SCALAR,DefaultHostExecutionSpace>& X,               \
+    const float_size_type float_size);                                  \
+  template DntnFileHeader::DntnFileHeader(                              \
+    const TensorT<SCALAR,DefaultHostExecutionSpace>& X,                 \
+    const float_size_type float_size);
+
+GENTEN_INST_SCALAR(INST_SCALAR_MACRO)
+
+#define INST_MACRO(SCALAR,SPACE) \
+  template class Genten::TensorReader<SCALAR,SPACE>; \
+  template class Genten::TensorWriter<SCALAR,SPACE>;
 
 GENTEN_INST(INST_MACRO)

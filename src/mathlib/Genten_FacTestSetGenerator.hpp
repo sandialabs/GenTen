@@ -114,12 +114,13 @@ namespace Genten
      *                                was derived.
      *  @return  True if successful.
      */
+    template <typename ttb_real>
     bool  genSpFromRndKtensor (const IndxArray &  cDims,
                                const ttb_indx     nNumComps,
                                const ttb_indx     nMaxNnz,
                                RandomMT  &  cRNG,
-                               Sptensor  &  cDataTensor,
-                               Ktensor   &  cExpectedFactors) const;
+                               SptensorT<ttb_real,DefaultHostExecutionSpace>  &  cDataTensor,
+                               KtensorT<ttb_real,DefaultHostExecutionSpace>   &  cExpectedFactors) const;
 
     //! Generate sparse tensor data from a boosted random Ktensor factorization.
     /*!
@@ -174,15 +175,16 @@ namespace Genten
      *                                was derived.
      *  @return  True if successful.
      */
+    template <typename ttb_real>
     bool  genSpFromBoostedRndKtensor (const IndxArray &  cDims,
                                       const ttb_indx     nNumComps,
                                       const ttb_indx     nMaxNnz,
-                                      const ttb_real     dFracBoosted,
-                                      const ttb_real     dMaxValue,
-                                      const ttb_real     dSmallValue,
+                                      const double       dFracBoosted,
+                                      const double       dMaxValue,
+                                      const double       dSmallValue,
                                       RandomMT  &  cRNG,
-                                      Sptensor  &  cDataTensor,
-                                      Ktensor   &  cExpectedFactors) const;
+                                      SptensorT<ttb_real,DefaultHostExecutionSpace>  &  cDataTensor,
+                                      KtensorT<ttb_real,DefaultHostExecutionSpace>   &  cExpectedFactors) const;
 
     //! Generate dense tensor data from a random Ktensor factorization.
     /*!
@@ -197,11 +199,12 @@ namespace Genten
      *  @param[out] cExpectedFactors  Factorization from which cDataTensor
      *                                was derived.
      */
+    template <typename ttb_real>
     void  genDnFromRndKtensor (const IndxArray &  cDims,
                                const ttb_indx     nNumComps,
                                RandomMT  &  cRNG,
-                               Tensor    &  cDataTensor,
-                               Ktensor   &  cExpectedFactors) const;
+                               TensorT<ttb_real,DefaultHostExecutionSpace>    &  cDataTensor,
+                               KtensorT<ttb_real,DefaultHostExecutionSpace>   &  cExpectedFactors) const;
 
 
   private:

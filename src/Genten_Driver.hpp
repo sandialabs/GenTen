@@ -58,30 +58,30 @@
 
 namespace Genten {
 
-  template <typename ExecSpace>
-  void print_environment(const SptensorT<ExecSpace>& x,
-                         const DistTensorContext<ExecSpace>& dtc,
+  template <typename ttb_real, typename ExecSpace>
+  void print_environment(const SptensorT<ttb_real,ExecSpace>& x,
+                         const DistTensorContext<ttb_real,ExecSpace>& dtc,
                          std::ostream& out);
 
-  template <typename ExecSpace>
-  void print_environment(const TensorT<ExecSpace>& x,
-                         const DistTensorContext<ExecSpace>& dtc,
+  template <typename ttb_real, typename ExecSpace>
+  void print_environment(const TensorT<ttb_real,ExecSpace>& x,
+                         const DistTensorContext<ttb_real,ExecSpace>& dtc,
                          std::ostream& out);
 
-  template<typename ExecSpace>
-  KtensorT<ExecSpace>
-  driver(const DistTensorContext<ExecSpace>& dtc,
-         SptensorT<ExecSpace>& x,
-         KtensorT<ExecSpace>& u_init,
+  template <typename ttb_real, typename ExecSpace>
+  KtensorT<ttb_real,ExecSpace>
+  driver(const DistTensorContext<ttb_real,ExecSpace>& dtc,
+         SptensorT<ttb_real,ExecSpace>& x,
+         KtensorT<ttb_real,ExecSpace>& u_init,
          AlgParams& algParams,
          PerfHistory& history,
          std::ostream& out);
 
-  template<typename ExecSpace>
-  KtensorT<ExecSpace>
-  driver(const DistTensorContext<ExecSpace>& dtc,
-         TensorT<ExecSpace>& x,
-         KtensorT<ExecSpace>& u_init,
+  template <typename ttb_real, typename ExecSpace>
+  KtensorT<ttb_real,ExecSpace>
+  driver(const DistTensorContext<ttb_real,ExecSpace>& dtc,
+         TensorT<ttb_real,ExecSpace>& x,
+         KtensorT<ttb_real,ExecSpace>& u_init,
          AlgParams& algParams,
          PerfHistory& history,
          std::ostream& out);

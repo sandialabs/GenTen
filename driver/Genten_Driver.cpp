@@ -50,6 +50,10 @@
 #include <pybind11/embed.h>
 #endif
 
+// Scalar type used by this (non-templated) file
+typedef Genten::DefaultScalarType ttb_real;
+
+
 void print_banner(std::ostream& out)
 {
   std::string banner = R"(
@@ -128,15 +132,15 @@ int main_driver(Genten::AlgParams& algParams,
   int ret = 0;
   Genten::SystemTimer timer(2);
 
-  typedef Genten::SptensorT<Space> Sptensor_type;
-  typedef Genten::SptensorT<Genten::DefaultHostExecutionSpace> Sptensor_host_type;
-  typedef Genten::TensorT<Space> Tensor_type;
-  typedef Genten::TensorT<Genten::DefaultHostExecutionSpace> Tensor_host_type;
-  typedef Genten::KtensorT<Space> Ktensor_type;
-  typedef Genten::KtensorT<Genten::DefaultHostExecutionSpace> Ktensor_host_type;
+  typedef Genten::SptensorT<ttb_real,Space> Sptensor_type;
+  typedef Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> Sptensor_host_type;
+  typedef Genten::TensorT<ttb_real,Space> Tensor_type;
+  typedef Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace> Tensor_host_type;
+  typedef Genten::KtensorT<ttb_real,Space> Ktensor_type;
+  typedef Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace> Ktensor_host_type;
   typedef Genten::DistContext DC;
 
-  Genten::DistTensorContext<Space> dtc;
+  Genten::DistTensorContext<ttb_real,Space> dtc;
 
   Ktensor_type u;
   Ktensor_type u_init;
@@ -524,7 +528,7 @@ int main(int argc, char* argv[])
           Genten::parse_ptree_value(tensor_input, "output-file", tensor_outputfilename);
           Genten::parse_ptree_value(tensor_input, "rand-nnz", nnz, 1, INT_MAX);
           if (tensor_input.get_child_optional("rand-dims")) {
-            std::vector<ttb_real> dims;
+            std::vector<double> dims;
             Genten::parse_ptree_value(tensor_input, "rand-dims", dims, 1, INT_MAX);
             facDims_h = Genten::IndxArray(dims.size(), dims.data());
           }

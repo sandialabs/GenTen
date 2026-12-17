@@ -103,7 +103,7 @@ public:
      This is needed for MATLAB MEX compatibility because it passes some integer
      arrays as doubles. If subtract_one == true, subtract 1 from each value
      to convert from MATLAB to C indexing*/
-  IndxArrayT(ttb_indx n, const ttb_real * v, const bool subtract_one = false);
+  IndxArrayT(ttb_indx n, const double * v, const bool subtract_one = false);
 
   //! @brief Create array from supplied view
   IndxArrayT(const view_type& v) : data(v) {}
@@ -198,7 +198,7 @@ public:
   // Returns product of all the entries up to given dimension (not inclusive).
   /* Returns dflt for an emtpy array. */
   KOKKOS_INLINE_FUNCTION
-  ttb_indx prod_less(ttb_indx n, ttb_real dflt = 0) const
+  ttb_indx prod_less(ttb_indx n, double dflt = 0) const
   {
     const ttb_indx sz = data.extent(0);
 
@@ -218,7 +218,7 @@ public:
   // Returns product of all the entries starting from the given dimension (not inclusive).
   /* Returns dflt for an emtpy array. */
   KOKKOS_INLINE_FUNCTION
-  ttb_indx prod_greater(ttb_indx n, ttb_real dflt = 0) const
+  ttb_indx prod_greater(ttb_indx n, double dflt = 0) const
   {
     const ttb_indx sz = data.extent(0);
 
@@ -238,7 +238,7 @@ public:
   // Returns product of all the entries (total size).
   /* Returns dflt for an emtpy array. */
   KOKKOS_INLINE_FUNCTION
-  ttb_real prod_float(ttb_real dflt = 0) const
+  double prod_float(double dflt = 0) const
   {
     const ttb_indx sz = data.extent(0);
     if (sz == 0)
@@ -246,7 +246,7 @@ public:
       return dflt;
     }
 
-    ttb_real p = 1;
+    double p = 1;
     for (ttb_indx i = 0; i < sz; i ++)
     {
       p = p * data[i];

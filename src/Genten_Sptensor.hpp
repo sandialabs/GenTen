@@ -52,26 +52,27 @@
 namespace Genten
 {
 
-template <typename ExecSpace> class TensorT;
+template <typename ttb_real, typename ExecSpace> class TensorT;
 
   /* The Genten::Sptensor class stores sparse tensors.
    * This is a refactored version to make better use of Kokkos, in particular
    * it uses view semantics instead of value semantics.
    */
 
-template <typename ExecSpace> class SptensorT;
-typedef SptensorT<DefaultHostExecutionSpace> Sptensor;
+template <typename ttb_real, typename ExecSpace> class SptensorT;
+typedef SptensorT<DefaultScalarType,DefaultHostExecutionSpace> Sptensor;
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 class SptensorImpl
 {
 public:
 
   typedef ExecSpace exec_space;
+  typedef ttb_real value_type;
   typedef Kokkos::View<ttb_indx**,Kokkos::LayoutRight,ExecSpace> subs_view_type;
   typedef Kokkos::View<ttb_real*,Kokkos::LayoutRight,ExecSpace> vals_view_type;
-  typedef typename ArrayT<ExecSpace>::host_mirror_space host_mirror_space;
-  typedef SptensorImpl<host_mirror_space> HostMirror;
+  typedef typename ArrayT<ttb_real,ExecSpace>::host_mirror_space host_mirror_space;
+  typedef SptensorImpl<ttb_real,host_mirror_space> HostMirror;
 
   // Empty construtor.
   /* Creates an empty tensor with an empty size. */
@@ -104,7 +105,7 @@ public:
      b) There are no checks for duplicate entries. Call sort() to dedup.
      c) It is assumed that sbs starts numbering at one,
      and so one is subtracted to make it start at zero. */
-  SptensorImpl(ttb_indx nd, ttb_real * sz, ttb_indx nz, ttb_real * vls, ttb_real * sbs);
+  SptensorImpl(ttb_indx nd, double * sz, ttb_indx nz, ttb_real * vls, double * sbs);
 
   /* Constructor from complete raw data indexed C-wise using STL types.
      All input are deep copied.
@@ -172,11 +173,11 @@ public:
   // Create tensor from dense tensor
   // tol is a tolerance for deciding whether values are "zero" or not.  Only values
   // with a magnitude larger than tol are included as non-zeros.
-  SptensorImpl(const TensorT<ExecSpace>& x, const ttb_real tol = 0.0);
+  SptensorImpl(const TensorT<ttb_real,ExecSpace>& x, const ttb_real tol = 0.0);
 
   // Create a sparse tensor from a ktensor using an existing sparsity pattern
   // This uses the sparsity pattern in x, regardless of what values are nonzero in the reconstruction
-  SptensorImpl(const SptensorImpl& x, const KtensorImpl<ExecSpace>& u);
+  SptensorImpl(const SptensorImpl& x, const KtensorImpl<ttb_real,ExecSpace>& u);
 
   // Copy constructor.
   KOKKOS_DEFAULTED_FUNCTION
@@ -274,7 +275,7 @@ public:
         ---------------------------------   < TOL .
         max(1, fabs(a(i,j)), fabs(b(i,j))
   */
-  bool isEqual(const SptensorT<ExecSpace> & b, ttb_real tol) const;
+  bool isEqual(const SptensorT<ttb_real,ExecSpace> & b, ttb_real tol) const;
 
   // Return reference to i-th nonzero
   KOKKOS_INLINE_FUNCTION
@@ -289,7 +290,7 @@ public:
   vals_view_type getValues() const { return values.values(); }
 
   KOKKOS_INLINE_FUNCTION
-  ArrayT<ExecSpace> const& getValArray() const { return values; }
+  ArrayT<ttb_real,ExecSpace> const& getValArray() const { return values; }
 
   // Return reference to n-th subscript of i-th nonzero
   template <typename IType, typename NType>
@@ -387,11 +388,11 @@ public:
   }
 
   /* Result stored in this tensor */
-  void times(const KtensorT<ExecSpace> & K, const SptensorT<ExecSpace> & X);
+  void times(const KtensorT<ttb_real,ExecSpace> & K, const SptensorT<ttb_real,ExecSpace> & X);
 
   // Elementwise division of input tensor X and Ktensor K.
   /* Result stored in this tensor. The argument epsilon is the minimum value allowed for the division. */
-  void divide(const KtensorT<ExecSpace> & K, const SptensorT<ExecSpace> & X, ttb_real epsilon);
+  void divide(const KtensorT<ttb_real,ExecSpace> & K, const SptensorT<ttb_real,ExecSpace> & X, ttb_real epsilon);
 
   KOKKOS_INLINE_FUNCTION
   ttb_indx getPerm(ttb_indx i, ttb_indx n) const
@@ -474,7 +475,7 @@ protected:
   ttb_indx nNumDims;
 
   // Data array (an array of nonzero values)
-  ArrayT<ExecSpace> values;
+  ArrayT<ttb_real,ExecSpace> values;
 
   // Subscript array of nonzero elements.  This vector is treated as a 2D array
   // of size nnz by nNumDims.  In MPI-parallel contexts, subs stores the
@@ -496,18 +497,19 @@ protected:
   IndxArrayT<ExecSpace> upper_bound;
 };
 
-template <typename ExecSpace>
-class SptensorT : public SptensorImpl<ExecSpace>, public DistTensor<ExecSpace>
+template <typename ttb_real, typename ExecSpace>
+class SptensorT : public SptensorImpl<ttb_real,ExecSpace>, public DistTensor<ttb_real,ExecSpace>
 {
 public:
 
-  using impl_type = SptensorImpl<ExecSpace>;
-  using dist_type = DistTensor<ExecSpace>;
+  using impl_type = SptensorImpl<ttb_real,ExecSpace>;
+  using dist_type = DistTensor<ttb_real,ExecSpace>;
   using exec_space = typename impl_type::exec_space;
+  using value_type = ttb_real;
   using subs_view_type = typename impl_type::subs_view_type;
   using vals_view_type = typename impl_type::vals_view_type;
   using host_mirror_space = typename impl_type::host_mirror_space;
-  using HostMirror = SptensorT<host_mirror_space>;
+  using HostMirror = SptensorT<ttb_real,host_mirror_space>;
 
   SptensorT() {}
   SptensorT(const IndxArrayT<ExecSpace>& sz, ttb_indx nz) :
@@ -515,8 +517,8 @@ public:
   SptensorT(ttb_indx nd, ttb_indx *dims, ttb_indx nz, ttb_real *vals,
             ttb_indx *subscripts) :
     impl_type(nd,dims,nz,vals,subscripts), dist_type(nd) {}
-  SptensorT(ttb_indx nd, ttb_real *sz, ttb_indx nz, ttb_real *vls,
-            ttb_real *sbs) :
+  SptensorT(ttb_indx nd, double *sz, ttb_indx nz, ttb_real *vls,
+            double *sbs) :
     impl_type(nd,sz,nz,vls,sbs), dist_type(nd) {}
   SptensorT(const std::vector<ttb_indx>& dims,
             const std::vector<ttb_real>& vals,
@@ -546,9 +548,9 @@ public:
     impl_type(d,vals,s,p,sorted,s_g,l,u), dist_type(d.size()) {}
   SptensorT(const IndxArrayT<ExecSpace>& d, const subs_view_type& s) :
     impl_type(d,s), dist_type(d.size()) {}
-  SptensorT(const TensorT<ExecSpace>& x, const ttb_real tol = 0.0) :
+  SptensorT(const TensorT<ttb_real,ExecSpace>& x, const ttb_real tol = 0.0) :
     impl_type(x, tol), dist_type(x.ndims()) {}
-  SptensorT(const SptensorT& x, const KtensorT<ExecSpace>& u) :
+  SptensorT(const SptensorT& x, const KtensorT<ttb_real,ExecSpace>& u) :
     impl_type(x.impl(), u.impl()) {}
 
   SptensorT(SptensorT&&) = default;
@@ -610,7 +612,7 @@ public:
     return std::any_cast<T>(extra_data);
   }
   template <typename E>
-  void copy_extra_data(const SptensorT<E>& x) {
+  void copy_extra_data(const SptensorT<ttb_real,E>& x) {
     // only copy extra data if this and x point to the same data
     if (this->getValues().data() == x.getValues().data())
       extra_data = x.extra_data;
@@ -619,22 +621,22 @@ public:
   // DistTensor methods
   virtual bool isSparse() const override { return true; }
   virtual bool isDense() const override { return false; }
-  virtual SptensorT<ExecSpace> getSptensor() const override { return *this; }
-  virtual TensorT<ExecSpace> getTensor() const override {
-    return TensorT<ExecSpace>();
+  virtual SptensorT<ttb_real,ExecSpace> getSptensor() const override { return *this; }
+  virtual TensorT<ttb_real,ExecSpace> getTensor() const override {
+    return TensorT<ttb_real,ExecSpace>();
   }
 
 protected:
 
   std::any extra_data;
-  template <typename E> friend class SptensorT;
+  template <typename T, typename E> friend class SptensorT;
 };
 
-template <typename ExecSpace>
-typename SptensorT<ExecSpace>::HostMirror
-create_mirror_view(const SptensorT<ExecSpace>& a)
+template <typename ttb_real, typename ExecSpace>
+typename SptensorT<ttb_real,ExecSpace>::HostMirror
+create_mirror_view(const SptensorT<ttb_real,ExecSpace>& a)
 {
-  typedef typename SptensorT<ExecSpace>::HostMirror HostMirror;
+  typedef typename SptensorT<ttb_real,ExecSpace>::HostMirror HostMirror;
   HostMirror hm;
   if (a.getGlobalSubscripts().data() == a.getSubscripts().data()) {
     // When subs_gids aliases gids, don't create a new view for subs_gids
@@ -662,15 +664,15 @@ create_mirror_view(const SptensorT<ExecSpace>& a)
   return hm;
 }
 
-template <typename Space, typename ExecSpace>
-SptensorT<Space>
-create_mirror_view(const Space& s, const SptensorT<ExecSpace>& a)
+template <typename ttb_real, typename Space, typename ExecSpace>
+SptensorT<ttb_real,Space>
+create_mirror_view(const Space& s, const SptensorT<ttb_real,ExecSpace>& a)
 {
-  SptensorT<Space> v;
+  SptensorT<ttb_real,Space> v;
   if (a.getGlobalSubscripts().data() == a.getSubscripts().data()) {
     // When subs_gids aliases gids, don't create a new view for subs_gids
     auto sv = create_mirror_view(s, a.getSubscripts());
-    v = SptensorT<Space>( create_mirror_view(s, a.size()),
+    v = SptensorT<ttb_real,Space>( create_mirror_view(s, a.size()),
                           create_mirror_view(s, a.getValues()),
                           sv,
                           create_mirror_view(s, a.getPerm()),
@@ -680,7 +682,7 @@ create_mirror_view(const Space& s, const SptensorT<ExecSpace>& a)
                           create_mirror_view(s, a.getUpperBounds()) );
   }
   else
-    v = SptensorT<Space>( create_mirror_view(s, a.size()),
+    v = SptensorT<ttb_real,Space>( create_mirror_view(s, a.size()),
                           create_mirror_view(s, a.getValues()),
                           create_mirror_view(s, a.getSubscripts()),
                           create_mirror_view(s, a.getPerm()),
@@ -692,8 +694,8 @@ create_mirror_view(const Space& s, const SptensorT<ExecSpace>& a)
   return v;
 }
 
-template <typename E1, typename E2>
-void deep_copy(SptensorImpl<E1>& dst, const SptensorImpl<E2>& src)
+template <typename ttb_real, typename E1, typename E2>
+void deep_copy(SptensorImpl<ttb_real,E1>& dst, const SptensorImpl<ttb_real,E2>& src)
 {
   deep_copy( dst.size(), src.size() );
   deep_copy( dst.size_host(), src.size_host() );
@@ -710,18 +712,18 @@ void deep_copy(SptensorImpl<E1>& dst, const SptensorImpl<E2>& src)
   deep_copy( dst.getUpperBounds(), src.getUpperBounds() );
 }
 
-template <typename E1, typename E2>
-void deep_copy(SptensorT<E1>& dst, const SptensorT<E2>& src)
+template <typename ttb_real, typename E1, typename E2>
+void deep_copy(SptensorT<ttb_real,E1>& dst, const SptensorT<ttb_real,E2>& src)
 {
   deep_copy( dst.impl(), src.impl() );
 
   // Should we do anything about copying dist_type?
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 template <typename ind_type>
 KOKKOS_INLINE_FUNCTION
-ttb_indx SptensorImpl<ExecSpace>::index(const ind_type& ind) const
+ttb_indx SptensorImpl<ttb_real,ExecSpace>::index(const ind_type& ind) const
 {
   const ttb_indx nz = subs.extent(0);
   const ttb_indx nd = subs.extent(1);
@@ -750,10 +752,10 @@ ttb_indx SptensorImpl<ExecSpace>::index(const ind_type& ind) const
   return nz;
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 template <typename ind_type>
 KOKKOS_INLINE_FUNCTION
-ttb_indx SptensorImpl<ExecSpace>::sorted_lower_bound(const ind_type& ind,
+ttb_indx SptensorImpl<ttb_real,ExecSpace>::sorted_lower_bound(const ind_type& ind,
                                                      const ttb_indx start) const
 {
   const ttb_indx nz = subs.extent(0);
@@ -794,10 +796,10 @@ ttb_indx SptensorImpl<ExecSpace>::sorted_lower_bound(const ind_type& ind,
   return first;
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 template <typename sub_type>
 KOKKOS_INLINE_FUNCTION
-bool SptensorImpl<ExecSpace>::isSubscriptEqual(const ttb_indx i,
+bool SptensorImpl<ttb_real,ExecSpace>::isSubscriptEqual(const ttb_indx i,
                                                const sub_type& sub) const
 {
   if (i >= subs.extent(0))

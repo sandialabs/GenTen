@@ -80,12 +80,12 @@ Kokkos::View<ttb_real**, Kokkos::LayoutLeft, ExecSpace> generateTestInput(
 }
 
 template <class ViewT>
-Genten::TensorT<Kokkos::DefaultHostExecutionSpace> naiveAlgo(ViewT x) {
+Genten::TensorT<ttb_real,Kokkos::DefaultHostExecutionSpace> naiveAlgo(ViewT x) {
   const auto x_h = Kokkos::create_mirror_view_and_copy(
     Kokkos::DefaultHostExecutionSpace(), x
   );
   const auto c = x_h.extent(1);
-  Genten::TensorT<Kokkos::DefaultHostExecutionSpace> moment(
+  Genten::TensorT<ttb_real,Kokkos::DefaultHostExecutionSpace> moment(
     Genten::IndxArrayT<Kokkos::DefaultHostExecutionSpace>{c, c, c, c}
   );
 

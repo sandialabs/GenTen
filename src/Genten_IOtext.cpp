@@ -227,8 +227,9 @@ createCompressedOutputFileStream(const std::string& filename)
 //  METHODS FOR Tensor (type "tensor")
 //----------------------------------------------------------------------
 
+template <typename ttb_real>
 void Genten::import_tensor (std::istream& fIn,
-                            Genten::Tensor& X)
+                            Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace>& X)
 {
   std::string  sType;
   bool    bStartAtZero;
@@ -244,7 +245,7 @@ void Genten::import_tensor (std::istream& fIn,
   Genten::IndxArray  naSizes(naModes[0]);
   read_positive_ints (fIn, naSizes, "Genten::import_tensor, line 3");
 
-  X = Tensor(naSizes);
+  X = Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace>(naSizes);
 
   // Read the element values.
   std::string s;
@@ -276,8 +277,9 @@ void Genten::import_tensor (std::istream& fIn,
   return;
 }
 
+template <typename ttb_real>
 void Genten::import_tensor (const std::string& fName,
-                            Genten::Tensor& X,
+                            Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace>& X,
                             const bool bCompressed)
 {
   if (bCompressed)
@@ -298,8 +300,9 @@ void Genten::import_tensor (const std::string& fName,
   return;
 }
 
+template <typename ttb_real>
 void Genten::export_tensor (const std::string& fName,
-                            const Genten::Tensor& X,
+                            const Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace>& X,
                             const bool bUseScientific,
                             const int nDecimalDigits,
                             const bool bCompressed)
@@ -327,12 +330,13 @@ void Genten::export_tensor (const std::string& fName,
   return;
 }
 
+template <typename ttb_real>
 void Genten::export_tensor (std::ostream & fOut,
-                            const Genten::Tensor& XX,
+                            const Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace>& XX,
                             const bool bUseScientific,
                             const int nDecimalDigits)
 {
-  Genten::Tensor X;
+  Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace> X;
   if (X.has_left_impl())
     X = XX;
   else
@@ -367,8 +371,8 @@ void Genten::export_tensor (std::ostream & fOut,
   return;
 }
 
-template <typename ExecSpace>
-void Genten::print_tensor (const Genten::TensorT<ExecSpace>& X,
+template <typename ttb_real, typename ExecSpace>
+void Genten::print_tensor (const Genten::TensorT<ttb_real,ExecSpace>& X,
                            std::ostream& fOut,
                            const std::string& name)
 {
@@ -418,8 +422,9 @@ void Genten::print_tensor (const Genten::TensorT<ExecSpace>& X,
 //  METHODS FOR Sptensor (type "sptensor")
 //----------------------------------------------------------------------
 
+template <typename ttb_real>
 void Genten::import_sptensor (std::istream& fIn,
-                              Genten::Sptensor& X,
+                              Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>& X,
                               const ttb_indx index_base,
                               const bool verbose)
 {
@@ -533,7 +538,7 @@ void Genten::import_sptensor (std::istream& fIn,
 
   verifyEOF(fIn, "Genten::import_sptensor");
 
-  X = Sptensor(dims, vals, subs);
+  X = Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>(dims, vals, subs);
 
   if (verbose) {
     std::cout << "Read tensor with " << nnz << " nonzeros, dimensions [ ";
@@ -543,8 +548,9 @@ void Genten::import_sptensor (std::istream& fIn,
   }
 }
 
+template <typename ttb_real>
 void Genten::import_sptensor (const std::string& fName,
-                              Genten::Sptensor& X,
+                              Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>& X,
                               const ttb_indx index_base,
                               const bool bCompressed,
                               const bool verbose)
@@ -566,8 +572,9 @@ void Genten::import_sptensor (const std::string& fName,
   }
 }
 
+template <typename ttb_real>
 void Genten::export_sptensor (const std::string& fName,
-                              const Genten::Sptensor& X,
+                              const Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>& X,
                               const bool bUseScientific,
                               const int nDecimalDigits,
                               const bool bStartAtZero,
@@ -597,8 +604,9 @@ void Genten::export_sptensor (const std::string& fName,
   return;
 }
 
+template <typename ttb_real>
 void Genten::export_sptensor (std::ostream& fOut,
-                              const Genten::Sptensor& X,
+                              const Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>& X,
                               const bool bUseScientific,
                               const int nDecimalDigits,
                               const bool bStartAtZero)
@@ -643,8 +651,8 @@ void Genten::export_sptensor (std::ostream& fOut,
   return;
 }
 
-template <typename ExecSpace>
-void Genten::print_sptensor (const Genten::SptensorT<ExecSpace>& X,
+template <typename ttb_real, typename ExecSpace>
+void Genten::print_sptensor (const Genten::SptensorT<ttb_real,ExecSpace>& X,
                              std::ostream& fOut,
                              const std::string& name)
 {
@@ -695,8 +703,9 @@ void Genten::print_sptensor (const Genten::SptensorT<ExecSpace>& X,
 //  METHODS FOR FacMatrix (type "matrix")
 //----------------------------------------------------------------------
 
+template <typename ttb_real>
 void Genten::import_matrix (const std::string         & fName,
-                            Genten::FacMatrix & X)
+                            Genten::FacMatrixT<ttb_real,Genten::DefaultHostExecutionSpace> & X)
 {
   std::ifstream fIn(fName.c_str());
   import_matrix(fIn, X);
@@ -706,8 +715,9 @@ void Genten::import_matrix (const std::string         & fName,
   return;
 }
 
+template <typename ttb_real>
 void Genten::import_matrix (std::ifstream       & fIn,
-                            Genten::FacMatrix & X)
+                            Genten::FacMatrixT<ttb_real,Genten::DefaultHostExecutionSpace> & X)
 {
   if (fIn.is_open() == false)
   {
@@ -735,7 +745,7 @@ void Genten::import_matrix (std::ifstream       & fIn,
   ttb_indx nRows = naTmp[0];
   ttb_indx nCols = naTmp[1];
 
-  X = Genten::FacMatrix(nRows, nCols);
+  X = Genten::FacMatrixT<ttb_real,Genten::DefaultHostExecutionSpace>(nRows, nCols);
 
   // Read the remaining lines, expecting one row of values per line.
   // Extra lines are ignored (allowing for multiple matrices in one file).
@@ -772,15 +782,17 @@ void Genten::import_matrix (std::ifstream       & fIn,
   return;
 }
 
+template <typename ttb_real>
 void Genten::export_matrix (const std::string    & fName,
-                            const Genten::FacMatrix & X)
+                            const Genten::FacMatrixT<ttb_real,Genten::DefaultHostExecutionSpace> & X)
 {
   export_matrix (fName, X, true, 15);
   return;
 }
 
+template <typename ttb_real>
 void Genten::export_matrix (const std::string    & fName,
-                            const Genten::FacMatrix & X,
+                            const Genten::FacMatrixT<ttb_real,Genten::DefaultHostExecutionSpace> & X,
                             const bool           & bUseScientific,
                             const int            & nDecimalDigits)
 {
@@ -795,8 +807,9 @@ void Genten::export_matrix (const std::string    & fName,
   return;
 }
 
+template <typename ttb_real>
 void Genten::export_matrix (      std::ofstream  & fOut,
-                                  const Genten::FacMatrix & X,
+                                  const Genten::FacMatrixT<ttb_real,Genten::DefaultHostExecutionSpace> & X,
                                   const bool           & bUseScientific,
                                   const int            & nDecimalDigits)
 {
@@ -835,8 +848,8 @@ void Genten::export_matrix (      std::ofstream  & fOut,
   return;
 }
 
-template <typename ExecSpace>
-void Genten::print_matrix (const Genten::FacMatrixT<ExecSpace> & X,
+template <typename ttb_real, typename ExecSpace>
+void Genten::print_matrix (const Genten::FacMatrixT<ttb_real,ExecSpace> & X,
                            std::ostream& fOut,
                            const std::string& name)
 {
@@ -866,8 +879,9 @@ void Genten::print_matrix (const Genten::FacMatrixT<ExecSpace> & X,
 //  METHODS FOR Ktensor (type "ktensor")
 //----------------------------------------------------------------------
 
+template <typename ttb_real>
 void Genten::import_ktensor (const std::string  & fName,
-                             Genten::Ktensor & X)
+                             Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace> & X)
 {
   std::ifstream fIn(fName.c_str());
   import_ktensor (fIn, X);
@@ -877,8 +891,9 @@ void Genten::import_ktensor (const std::string  & fName,
   return;
 }
 
+template <typename ttb_real>
 void Genten::import_ktensor (std::ifstream & fIn,
-                             Genten::Ktensor  & X)
+                             Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace>  & X)
 {
   if (fIn.is_open() == false)
   {
@@ -901,7 +916,7 @@ void Genten::import_ktensor (std::ifstream & fIn,
   Genten::IndxArray  naComps(1);
   read_positive_ints (fIn, naComps, "Genten::import_ktensor, line 4");
 
-  X = Genten::Ktensor(naComps[0], naModes[0]);
+  X = Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace>(naComps[0], naModes[0]);
 
   // Read the factor weights.
   std::string  s;
@@ -909,7 +924,7 @@ void Genten::import_ktensor (std::ifstream & fIn,
   {
     Genten::error("Genten::import_ktensor - cannot read line with weights");
   }
-  Genten::Array  daWeights(naComps[0]);
+  Genten::ArrayT<ttb_real,Genten::DefaultHostExecutionSpace>  daWeights(naComps[0]);
   std::istringstream ss(s);
   for (ttb_indx  i = 0; i < naComps[0]; i++)
   {
@@ -936,7 +951,7 @@ void Genten::import_ktensor (std::ifstream & fIn,
   // Read the factor matrices.
   for (ttb_indx  i = 0; i < naModes[0]; i++)
   {
-    Genten::FacMatrix  nextFactor;
+    Genten::FacMatrixT<ttb_real,Genten::DefaultHostExecutionSpace> nextFactor;
     import_matrix (fIn, nextFactor);
     if (   (nextFactor.nRows() != naSizes[i])
            || (nextFactor.nCols() != naComps[0]) )
@@ -953,15 +968,17 @@ void Genten::import_ktensor (std::ifstream & fIn,
   return;
 }
 
+template <typename ttb_real>
 void Genten::export_ktensor (const std::string  & fName,
-                             const Genten::Ktensor & X)
+                             const Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace> & X)
 {
   export_ktensor (fName, X, true, 15);
   return;
 }
 
+template <typename ttb_real>
 void Genten::export_ktensor (const std::string  & fName,
-                             const Genten::Ktensor & X,
+                             const Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace> & X,
                              const bool         & bUseScientific,
                              const int          & nDecimalDigits)
 {
@@ -976,8 +993,9 @@ void Genten::export_ktensor (const std::string  & fName,
   return;
 }
 
+template <typename ttb_real>
 void Genten::export_ktensor (      std::ofstream & fOut,
-                                   const Genten::Ktensor  & X,
+                                   const Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace>  & X,
                                    const bool          & bUseScientific,
                                    const int           & nDecimalDigits)
 {
@@ -1025,8 +1043,8 @@ void Genten::export_ktensor (      std::ofstream & fOut,
   return;
 }
 
-template <typename ExecSpace>
-void Genten::print_ktensor (const Genten::KtensorT<ExecSpace>& X,
+template <typename ttb_real, typename ExecSpace>
+void Genten::print_ktensor (const Genten::KtensorT<ttb_real,ExecSpace>& X,
                             std::ostream& fOut,
                             const std::string& name)
 {
@@ -1178,17 +1196,83 @@ Genten::createCompressedInputFileStream(const std::string& filename)
 #endif
 }
 
-#define INST_MACRO(SPACE)                                               \
-  template void print_tensor (const Genten::TensorT<SPACE>& X,          \
+#define INST_SCALAR_MACRO(SCALAR) \
+  template void import_tensor<SCALAR>(std::istream& fIn, \
+                      Genten::TensorT<SCALAR,Genten::DefaultHostExecutionSpace>& X); \
+  template void import_tensor<SCALAR>(const std::string& fName, \
+                      Genten::TensorT<SCALAR,Genten::DefaultHostExecutionSpace>& X, \
+                      const bool bCompressed); \
+  template void export_tensor<SCALAR>(const std::string& fName, \
+                      const Genten::TensorT<SCALAR,Genten::DefaultHostExecutionSpace>& X, \
+                      const bool bUseScientific, \
+                      const int nDecimalDigits, \
+                      const bool bCompressed); \
+  template void export_tensor<SCALAR>(std::ostream& fOut, \
+                      const Genten::TensorT<SCALAR,Genten::DefaultHostExecutionSpace>& X, \
+                      const bool bUseScientific, \
+                      const int nDecimalDigits); \
+  template void import_sptensor<SCALAR>(std::istream& fIn, \
+                        Genten::SptensorT<SCALAR,Genten::DefaultHostExecutionSpace>& X, \
+                        const ttb_indx index_base, \
+                        const bool verbose); \
+  template void import_sptensor<SCALAR>(const std::string& fName, \
+                        Genten::SptensorT<SCALAR,Genten::DefaultHostExecutionSpace>& X, \
+                        const ttb_indx index_base, \
+                        const bool bCompressed, \
+                        const bool verbose); \
+  template void export_sptensor<SCALAR>(const std::string& fName, \
+                        const Genten::SptensorT<SCALAR,Genten::DefaultHostExecutionSpace>& X, \
+                        const bool bUseScientific, \
+                        const int nDecimalDigits, \
+                        const bool bStartAtZero, \
+                        const bool bCompressed); \
+  template void export_sptensor<SCALAR>(std::ostream& fOut, \
+                        const Genten::SptensorT<SCALAR,Genten::DefaultHostExecutionSpace>& X, \
+                        const bool bUseScientific, \
+                        const int nDecimalDigits, \
+                        const bool bStartAtZero); \
+  template void import_matrix<SCALAR>(const std::string    & fName, \
+                     Genten::FacMatrixT<SCALAR,Genten::DefaultHostExecutionSpace> & X); \
+  template void import_matrix<SCALAR>(std::ifstream  & fIn, \
+                      Genten::FacMatrixT<SCALAR,Genten::DefaultHostExecutionSpace> & X); \
+  template void export_matrix<SCALAR>(const std::string    & fName, \
+                      const Genten::FacMatrixT<SCALAR,Genten::DefaultHostExecutionSpace> & X); \
+  template void export_matrix<SCALAR>(const std::string    & fName, \
+                      const Genten::FacMatrixT<SCALAR,Genten::DefaultHostExecutionSpace> & X, \
+                      const bool           & bUseScientific, \
+                      const int            & nDecimalDigits); \
+  template void export_matrix<SCALAR>(      std::ofstream  & fOut, \
+                            const Genten::FacMatrixT<SCALAR,Genten::DefaultHostExecutionSpace> & X, \
+                            const bool           & bUseScientific, \
+                            const int            & nDecimalDigits); \
+  template void import_ktensor<SCALAR>(const std::string  & fName, \
+                       Genten::KtensorT<SCALAR,Genten::DefaultHostExecutionSpace> & X); \
+  template void import_ktensor<SCALAR>(std::ifstream & fIn, \
+                       Genten::KtensorT<SCALAR,Genten::DefaultHostExecutionSpace>  & X); \
+  template void export_ktensor<SCALAR>(const std::string  & fName, \
+                       const Genten::KtensorT<SCALAR,Genten::DefaultHostExecutionSpace> & X); \
+  template void export_ktensor<SCALAR>(const std::string  & fName, \
+                       const Genten::KtensorT<SCALAR,Genten::DefaultHostExecutionSpace> & X, \
+                       const bool         & bUseScientific, \
+                       const int          & nDecimalDigits); \
+  template void export_ktensor<SCALAR>(      std::ofstream & fOut, \
+                             const Genten::KtensorT<SCALAR,Genten::DefaultHostExecutionSpace>  & X, \
+                             const bool          & bUseScientific, \
+                             const int           & nDecimalDigits); \
+
+GENTEN_INST_SCALAR(INST_SCALAR_MACRO)
+
+#define INST_MACRO(SCALAR,SPACE)                                               \
+  template void print_tensor (const Genten::TensorT<SCALAR,SPACE>& X,          \
                               std::ostream& fOut,                       \
                               const std::string& name);                 \
-  template void print_sptensor (const Genten::SptensorT<SPACE>& X,      \
+  template void print_sptensor (const Genten::SptensorT<SCALAR,SPACE>& X,      \
                                 std::ostream& fOut,                     \
                                 const std::string& name);               \
-  template void print_ktensor (const Genten::KtensorT<SPACE>& X,        \
+  template void print_ktensor (const Genten::KtensorT<SCALAR,SPACE>& X,        \
                                std::ostream& fOut,                      \
                                const std::string& name);                \
-  template void print_matrix (const Genten::FacMatrixT<SPACE>& X,       \
+  template void print_matrix (const Genten::FacMatrixT<SCALAR,SPACE>& X,       \
                               std::ostream& fOut,                       \
                               const std::string& name);
 

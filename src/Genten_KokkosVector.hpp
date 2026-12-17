@@ -51,18 +51,19 @@
 namespace Genten {
 
   // Treats a Ktensor as a vector
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   class KokkosVector {
   public:
 
     typedef ExecSpace exec_space;
+    typedef ttb_real value_type;
     typedef Kokkos::View<ttb_real*,exec_space> view_type;
-    typedef KtensorT<exec_space> Ktensor_type;
+    typedef KtensorT<ttb_real,exec_space> Ktensor_type;
 
     KokkosVector() : nc(0), nd(0), sz(0), pmap(nullptr), dku(nullptr) {}
 
     KokkosVector(const Ktensor_type& V_,
-                 const DistKtensorUpdate<ExecSpace> *dku_ = nullptr) :
+                 const DistKtensorUpdate<ttb_real,ExecSpace> *dku_ = nullptr) :
       nc(V_.ncomponents()), nd(V_.ndims()), sz(nd), pmap(V_.getProcessorMap()),
       dku(dku_)
     {
@@ -75,7 +76,7 @@ namespace Genten {
     KokkosVector(const unsigned nc_, const unsigned nd_,
                  const IndxArrayT<Space> & sz_,
                  const ProcessorMap* pmap_ = nullptr,
-                 const DistKtensorUpdate<ExecSpace> *dku_ = nullptr) :
+                 const DistKtensorUpdate<ttb_real,ExecSpace> *dku_ = nullptr) :
       nc(nc_), nd(nd_), sz(sz_.size()), pmap(pmap_), dku(dku_)
     {
       deep_copy(sz, sz_);
@@ -112,7 +113,7 @@ namespace Genten {
     Ktensor_type getKtensor() const
     {
       // Create Ktensor from subviews of 1-D data
-      typedef FacMatrixT<exec_space> fac_matrix_type;
+      typedef FacMatrixT<ttb_real,exec_space> fac_matrix_type;
       Ktensor_type V(nc, nd, pmap);
       ttb_real *d = v.data();
       ttb_indx offset = 0;
@@ -131,7 +132,7 @@ namespace Genten {
 
     KokkosVector clone() const
     {
-      return KokkosVector<exec_space>(nc,nd,sz,pmap,dku);
+      return KokkosVector<ttb_real,exec_space>(nc,nd,sz,pmap,dku);
     }
 
     KokkosVector clone(const ttb_indx mode_beg, const ttb_indx mode_end) const
@@ -402,7 +403,7 @@ namespace Genten {
     IndxArray sz;  // this is on the host
     view_type v;
     const ProcessorMap* pmap;
-    const DistKtensorUpdate<exec_space> *dku;
+    const DistKtensorUpdate<ttb_real,exec_space> *dku;
 
   };
 

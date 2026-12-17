@@ -67,7 +67,7 @@ namespace Genten {
 
   template <typename TensorType, typename LossFunction>
   GCPSGD<TensorType,LossFunction>::
-  GCPSGD(const KtensorT<exec_space>& u,
+  GCPSGD(const KtensorT<ttb_real,exec_space>& u,
          const LossFunction& loss_func_,
          const ttb_indx mode_beg_,
          const ttb_indx mode_end_,
@@ -91,8 +91,8 @@ namespace Genten {
     // Note:  uv is not a view of u, so this involves an allocation.
     // The steppers just need u for dimensions, so there should be a more
     // efficient way to do this
-    KokkosVector<exec_space> uv(u);
-    KokkosVector<exec_space> us = uv.subview(mode_beg, mode_end);
+    KokkosVector<ttb_real,exec_space> uv(u);
+    KokkosVector<ttb_real,exec_space> us = uv.subview(mode_beg, mode_end);
     if (algParams.step_type == GCP_Step::ADAM)
       stepper = new Impl::AdamStep<exec_space,LossFunction>(algParams, us);
     else if (algParams.step_type == GCP_Step::AdaGrad)
@@ -105,7 +105,7 @@ namespace Genten {
 
   template <typename TensorType, typename LossFunction>
   GCPSGD<TensorType,LossFunction>::
-  GCPSGD(const KtensorT<exec_space>& u,
+  GCPSGD(const KtensorT<ttb_real,exec_space>& u,
          const LossFunction& loss_func_,
          const AlgParams& algParams_) :
     GCPSGD(u,loss_func_,0,u.ndims(),algParams_) {}
@@ -129,7 +129,7 @@ namespace Genten {
   void
   GCPSGD<TensorType,LossFunction>::
   solve(TensorType& X,
-        KtensorT<exec_space>& u0,
+        KtensorT<ttb_real,exec_space>& u0,
         const ttb_real penalty,
         ttb_indx& numEpochs,
         ttb_real& fest,
@@ -140,7 +140,7 @@ namespace Genten {
         const bool print_itn) const
   {
     ttb_real ften = 0.0;
-    solve(X, u0, StreamingHistory<exec_space>(),
+    solve(X, u0, StreamingHistory<ttb_real,exec_space>(),
           penalty, numEpochs, fest, ften, perfInfo, out,
           print_hdr, print_ftr, print_itn);
   }
@@ -149,8 +149,8 @@ namespace Genten {
   void
   GCPSGD<TensorType,LossFunction>::
   solve(TensorType& X,
-        KtensorT<exec_space>& u0,
-        const StreamingHistory<exec_space>& hist,
+        KtensorT<ttb_real,exec_space>& u0,
+        const StreamingHistory<ttb_real,exec_space>& hist,
         const ttb_real penalty,
         ttb_indx& numEpochs,
         ttb_real& fest,
@@ -161,7 +161,7 @@ namespace Genten {
         const bool print_ftr,
         const bool print_itn) const
   {
-    typedef KokkosVector<exec_space> VectorType;
+    typedef KokkosVector<ttb_real,exec_space> VectorType;
     using std::sqrt;
     using std::pow;
 
@@ -184,7 +184,7 @@ namespace Genten {
 
     // Get vector/Ktensor for current solution (this is a view of the data)
     VectorType u = it.getSolution();
-    KtensorT<exec_space> ut = u.getKtensor();
+    KtensorT<ttb_real,exec_space> ut = u.getKtensor();
     ut.setProcessorMap(pmap);
 
     // Copy Ktensor for restoring previous solution
@@ -252,8 +252,8 @@ namespace Genten {
     // Objective estimates
     ttb_real fit = 0.0;
     const ttb_real x_norm = X.global_norm();
-    DistKtensorUpdate<exec_space> *dku_fit = nullptr;
-    KtensorT<exec_space> ut_overlap_fit;
+    DistKtensorUpdate<ttb_real,exec_space> *dku_fit = nullptr;
+    KtensorT<ttb_real,exec_space> ut_overlap_fit;
     if (compute_fit) {
       dku_fit = createKtensorUpdate(X, ut, algParams);
       ut_overlap_fit = dku_fit->createOverlapKtensor(ut);
@@ -418,9 +418,9 @@ namespace Genten {
       delete dku_fit;
   }
 
-  template<typename TensorType>
+  template <typename TensorType, typename ttb_real>
   void gcp_sgd(TensorType& x,
-               KtensorT<typename TensorType::exec_space>& u,
+               KtensorT<ttb_real,typename TensorType::exec_space>& u,
                const AlgParams& algParams,
                ttb_indx& numIters,
                ttb_real& resNorm,
@@ -443,7 +443,7 @@ namespace Genten {
     u.distribute();
 
     // Dispatch implementation based on loss function type
-    dispatch_loss(algParams, [&](const auto& loss)
+    dispatch_loss<ttb_real>(algParams, [&](const auto& loss)
     {
       using LossType =
         std::remove_cv_t< std::remove_reference_t<decltype(loss)> >;
@@ -459,28 +459,28 @@ namespace Genten {
 
 }
 
-#define LOSS_INST_MACRO(SPACE,LOSS)                                     \
-  template class Genten::GCPSGD<SptensorT<SPACE>,LOSS>;                 \
-  template class Genten::GCPSGD<TensorT<SPACE>,LOSS>;
+#define LOSS_INST_MACRO(SCALAR,SPACE,LOSS)                                     \
+  template class Genten::GCPSGD<SptensorT<SCALAR,SPACE>,LOSS>;                 \
+  template class Genten::GCPSGD<TensorT<SCALAR,SPACE>,LOSS>;
 
-#define INST_MACRO(SPACE)                                               \
-  GENTEN_INST_LOSS(SPACE,LOSS_INST_MACRO)                               \
+#define INST_MACRO(SCALAR,SPACE)                                               \
+  GENTEN_INST_LOSS(SCALAR,SPACE,LOSS_INST_MACRO)                               \
                                                                         \
-  template void gcp_sgd<SptensorT<SPACE> >(                             \
-    SptensorT<SPACE>& x,                                                \
-    KtensorT<SPACE>& u,                                                 \
+  template void gcp_sgd<SptensorT<SCALAR,SPACE> >(                             \
+    SptensorT<SCALAR,SPACE>& x,                                                \
+    KtensorT<SCALAR,SPACE>& u,                                                 \
     const AlgParams& algParams,                                         \
     ttb_indx& numIters,                                                 \
-    ttb_real& resNorm,                                                  \
+    SCALAR& resNorm,                                                  \
     PerfHistory& perfInfo,                                              \
     std::ostream& out);                                                 \
                                                                         \
-  template void gcp_sgd<TensorT<SPACE> >(                               \
-    TensorT<SPACE>& x,                                                  \
-    KtensorT<SPACE>& u,                                                 \
+  template void gcp_sgd<TensorT<SCALAR,SPACE> >(                               \
+    TensorT<SCALAR,SPACE>& x,                                                  \
+    KtensorT<SCALAR,SPACE>& u,                                                 \
     const AlgParams& algParams,                                         \
     ttb_indx& numIters,                                                 \
-    ttb_real& resNorm,                                                  \
+    SCALAR& resNorm,                                                  \
     PerfHistory& perfInfo,                                              \
     std::ostream& out);
 

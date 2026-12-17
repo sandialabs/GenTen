@@ -52,11 +52,11 @@ namespace Genten {
 
 namespace Impl {
 
-template <typename ExecSpace, typename LocalOrdinal, typename BufferDevice>
+template <typename ExecSpace, typename LocalOrdinal, typename BufferDevice, typename ttb_real>
 void
 copyAndPermute(
-  const FacMatrixT<ExecSpace>& src,
-  const FacMatrixT<ExecSpace>& dst,
+  const FacMatrixT<ttb_real,ExecSpace>& src,
+  const FacMatrixT<ttb_real,ExecSpace>& dst,
   const size_t numSameIDs,
   const Kokkos::DualView<const LocalOrdinal*, BufferDevice>& permuteToLIDs,
   const Kokkos::DualView<const LocalOrdinal*, BufferDevice>& permuteFromLIDs,
@@ -110,11 +110,11 @@ copyAndPermute(
   }
 }
 
-template <typename ExecSpace, typename LocalOrdinal, typename BufferDevice>
+template <typename ExecSpace, typename LocalOrdinal, typename BufferDevice, typename ttb_real>
 void
 packAndPrepare(
-  const FacMatrixT<ExecSpace>& src,
-  const FacMatrixT<ExecSpace>& dst,
+  const FacMatrixT<ttb_real,ExecSpace>& src,
+  const FacMatrixT<ttb_real,ExecSpace>& dst,
   const Kokkos::DualView<const LocalOrdinal*, BufferDevice>& exportLIDs,
   Kokkos::DualView<ttb_real*, BufferDevice>& exports,
   Kokkos::DualView<size_t*, BufferDevice> numPacketsPerLID,
@@ -142,10 +142,10 @@ packAndPrepare(
   }
 }
 
-template <typename ExecSpace, typename LocalOrdinal, typename BufferDevice>
+template <typename ExecSpace, typename LocalOrdinal, typename BufferDevice, typename ttb_real>
 void
 unpackAndCombine(
-  const FacMatrixT<ExecSpace>& dst,
+  const FacMatrixT<ttb_real,ExecSpace>& dst,
   const Kokkos::DualView<const LocalOrdinal*, BufferDevice>& importLIDs,
   Kokkos::DualView<ttb_real*, BufferDevice>& imports,
   Kokkos::DualView<size_t*, BufferDevice> numPacketsPerLID,
@@ -199,7 +199,7 @@ unpackAndCombine(
 
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 class DistFacMatrix : public tpetra_dist_object_type<ExecSpace> {
 public:
   using dist_object_type = tpetra_dist_object_type<ExecSpace>;
@@ -210,7 +210,7 @@ public:
   using execution_space = typename dist_object_type::execution_space;
   using map_type = typename dist_object_type::map_type;
 
-  DistFacMatrix(const FacMatrixT<ExecSpace>& mat_,
+  DistFacMatrix(const FacMatrixT<ttb_real,ExecSpace>& mat_,
                 const Teuchos::RCP< const tpetra_map_type<ExecSpace> >& map) :
     dist_object_type(map), mat(mat_) {}
 
@@ -218,7 +218,7 @@ public:
 
 protected:
   using buffer_device_type = typename dist_object_type::buffer_device_type;
-  FacMatrixT<ExecSpace> mat;
+  FacMatrixT<ttb_real,ExecSpace> mat;
 
   virtual bool
   checkSizes(const Tpetra::SrcDistObject& src) override

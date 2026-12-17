@@ -50,7 +50,7 @@ class AnnealerBase {
 public:
   AnnealerBase(const AlgParams&) {}
   virtual ~AnnealerBase() = default;
-  virtual ttb_real operator()(int epoch) = 0;
+  virtual double operator()(int epoch) = 0;
   virtual void failed(){};
   virtual void success(){};
   virtual void print(std::ostream& os) {};
@@ -59,8 +59,8 @@ private:
 };
 
 class TraditionalAnnealer : public AnnealerBase {
-  ttb_real step_size_;
-  ttb_real decay_;
+  double step_size_;
+  double decay_;
 
 public:
   TraditionalAnnealer(const AlgParams& algParams)
@@ -68,7 +68,7 @@ public:
       step_size_(algParams.rate),
       decay_(algParams.decay) {}
 
-  ttb_real operator()(int epoch) override { return step_size_; }
+  double operator()(int epoch) override { return step_size_; }
   void failed() override { step_size_ *= decay_; }
   void print(std::ostream& os) override {
     os << "Traditional annealer, learning rate: "
@@ -80,8 +80,8 @@ public:
 // Slightly annoyingly I want the first run through to be a warm up then resets
 // So we will maintain a different count than Tcur to decide when to reset Tcur
 class CosineAnnealer : public AnnealerBase {
-  ttb_real min_lr;
-  ttb_real max_lr;
+  double min_lr;
+  double max_lr;
   int Ti;
   int Tcur;
   int iter = 0;
@@ -94,10 +94,10 @@ public:
       Ti(algParams.anneal_Ti),
       Tcur(Ti) {}
 
-  ttb_real operator()(int) override {
-    const ttb_real pi = 4.0 * std::atan(1.0);
+  double operator()(int) override {
+    const double pi = 4.0 * std::atan(1.0);
     return min_lr +
-           0.5 * (max_lr - min_lr) * (1 + std::cos(ttb_real(Tcur) / Ti * pi));
+           0.5 * (max_lr - min_lr) * (1 + std::cos(double(Tcur) / Ti * pi));
   }
 
   void failed() override {

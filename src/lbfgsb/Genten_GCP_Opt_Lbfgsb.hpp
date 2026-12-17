@@ -67,8 +67,8 @@ namespace Genten {
    *  @param[in] algParams  Genten algorithm/solver parameters
    *  @param[out] history   Performance history for each step of the algorithm
    */
-  template<typename ExecSpace>
-  void gcp_opt_lbfgsb(const TensorT<ExecSpace>& x, KtensorT<ExecSpace>& u,
+  template <typename ttb_real, typename ExecSpace>
+  void gcp_opt_lbfgsb(const TensorT<ttb_real,ExecSpace>& x, KtensorT<ttb_real,ExecSpace>& u,
                      const AlgParams& algParams,
                      PerfHistory& history);
 

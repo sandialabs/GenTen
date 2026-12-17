@@ -68,7 +68,7 @@ namespace Genten {
   // Return true if the number is valid (finite).
   /* Invalid numbers (infinity or NaN) are the result of invalid
    * arithmetic operations. */
-  bool  isRealValid (const ttb_real  d);
+  bool  isRealValid (const double  d);
 }
 
 

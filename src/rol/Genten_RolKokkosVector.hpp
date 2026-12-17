@@ -53,18 +53,18 @@ namespace Genten {
   // Ktensor from the underlying view.  This appears to be more efficient
   // for the vector operations, with the tradeoff of not creating a Ktensor
   // with padded data.
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   class RolKokkosVector : public ROL::Vector<ttb_real> {
   public:
 
-    typedef KokkosVector<ExecSpace> kokkos_vector;
+    typedef KokkosVector<ttb_real,ExecSpace> kokkos_vector;
     typedef ExecSpace exec_space;
     typedef typename kokkos_vector::view_type view_type;
     typedef typename kokkos_vector::Ktensor_type Ktensor_type;
 
     // This just copies the shape of V, not the values
     RolKokkosVector(const Ktensor_type& V, const bool make_view = false,
-                    const DistKtensorUpdate<ExecSpace> *dku = nullptr) :
+                    const DistKtensorUpdate<ttb_real,ExecSpace> *dku = nullptr) :
       kv(V, dku)
     {
       gt_assert(make_view == false);
@@ -72,7 +72,7 @@ namespace Genten {
 
     RolKokkosVector(const unsigned nc, const unsigned nd, const IndxArray& sz,
                     const ProcessorMap* pmap,
-                    const DistKtensorUpdate<ExecSpace> *dku = nullptr) :
+                    const DistKtensorUpdate<ttb_real,ExecSpace> *dku = nullptr) :
       kv(nc,nd,sz,pmap,dku)
     {
     }
@@ -94,7 +94,7 @@ namespace Genten {
 
     ROL::Ptr<RolKokkosVector> clone_vector() const
     {
-      return ROL::makePtr< RolKokkosVector<exec_space> >(kv.clone());
+      return ROL::makePtr< RolKokkosVector<ttb_real,exec_space> >(kv.clone());
     }
 
     void copyToKtensor(const Ktensor_type& Kt) const {

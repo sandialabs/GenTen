@@ -46,14 +46,19 @@
 
 #include "perform_eigen_decomp.hpp"
 
+// Scalar type used by this file.  Its C interface and the eigen decomposition
+// are double precision only.
+typedef double ttb_real;
+
+
 //namespace Genten {
 
 //namespace Impl{
 
-template <typename ExecSpace>
+template <typename ExecSpace, typename ttb_real>
 void form_cokurtosis_tensor_naive(const Kokkos::View<ttb_real**, Kokkos::LayoutLeft, ExecSpace>& data_view,
                                   const ttb_indx nsamples, const ttb_indx nvars,
-                                  Genten::TensorT<ExecSpace>& moment_tensor) 
+                                  Genten::TensorT<ttb_real,ExecSpace>& moment_tensor) 
 {
 
 }
@@ -63,9 +68,9 @@ void form_cokurtosis_tensor_naive(const Kokkos::View<ttb_real**, Kokkos::LayoutL
 double * FormRawMomentTensor(double *raw_data_ptr, int nsamples, int nvars, const int order=4) {
 
   typedef Genten::DefaultExecutionSpace Space;
-  typedef Genten::TensorT<Space> Tensor_type;
+  typedef Genten::TensorT<ttb_real,Space> Tensor_type;
   typedef Genten::DefaultHostExecutionSpace HostSpace;
-  typedef Genten::TensorT<HostSpace> Tensor_host_type;
+  typedef Genten::TensorT<ttb_real,HostSpace> Tensor_host_type;
 
   //Create the size of moment tensor
   //On host first, then mirror copy to device
@@ -108,9 +113,9 @@ void ComputePrincipalKurtosisVectors(double *raw_data_ptr, int nsamples, int nva
 {
 
   typedef Genten::DefaultExecutionSpace Space;
-  //typedef Genten::TensorT<Space> Tensor_type;
+  //typedef Genten::TensorT<ttb_real,Space> Tensor_type;
   typedef Genten::DefaultHostExecutionSpace HostSpace;
-  //typedef Genten::TensorT<HostSpace> Tensor_host_type;
+  //typedef Genten::TensorT<ttb_real,HostSpace> Tensor_host_type;
 
   //Declare Kokkos Views for principal kurtosis vectors and values
   //These Views are internal, and their content will be memcpied to the pointers

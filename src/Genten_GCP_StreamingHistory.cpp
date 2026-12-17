@@ -46,13 +46,13 @@
 
 namespace Genten {
 
-  template <typename ExecSpace>
-  StreamingHistory<ExecSpace>::
+  template <typename ttb_real, typename ExecSpace>
+  StreamingHistory<ttb_real,ExecSpace>::
   StreamingHistory() : up(), window_val(), window_penalty(0.0) {}
 
-  template <typename ExecSpace>
-  StreamingHistory<ExecSpace>::
-  StreamingHistory(const KtensorT<ExecSpace>& u,
+  template <typename ttb_real, typename ExecSpace>
+  StreamingHistory<ttb_real,ExecSpace>::
+  StreamingHistory(const KtensorT<ttb_real,ExecSpace>& u,
                    const AlgParams& algParams_) :
     up(), window_val(), window_penalty(algParams_.window_penalty),
     algParams(algParams_),
@@ -71,26 +71,26 @@ namespace Genten {
     // Always allocate the temporaries needed for ktensor-fro even if not
     // selected in algParams, because other objects (e.g., DenseSampler)
     // may evaluate it regardless of the chosen formulation
-    c1   = FacMatrixT<ExecSpace>(nc,nc);
-    c2   = FacMatrixT<ExecSpace>(nc,nc);
-    c3   = FacMatrixT<ExecSpace>(nc,nc);
-    tmp  = FacMatrixT<ExecSpace>(nc,nc);
-    tmp2 = FacMatrixT<ExecSpace>(ws,nc);
-    Z1   = std::vector< FacMatrixT<ExecSpace> >(nd);
-    Z2   = std::vector< FacMatrixT<ExecSpace> >(nd);
+    c1   = FacMatrixT<ttb_real,ExecSpace>(nc,nc);
+    c2   = FacMatrixT<ttb_real,ExecSpace>(nc,nc);
+    c3   = FacMatrixT<ttb_real,ExecSpace>(nc,nc);
+    tmp  = FacMatrixT<ttb_real,ExecSpace>(nc,nc);
+    tmp2 = FacMatrixT<ttb_real,ExecSpace>(ws,nc);
+    Z1   = std::vector< FacMatrixT<ttb_real,ExecSpace> >(nd);
+    Z2   = std::vector< FacMatrixT<ttb_real,ExecSpace> >(nd);
     for (ttb_indx k=0; k<nd; ++k) {
-      Z1[k] = FacMatrixT<ExecSpace>(nc,nc);
-      Z2[k] = FacMatrixT<ExecSpace>(nc,nc);
+      Z1[k] = FacMatrixT<ttb_real,ExecSpace>(nc,nc);
+      Z2[k] = FacMatrixT<ttb_real,ExecSpace>(nc,nc);
     }
 
     // Construct window data -- u contains initial history
-    up = KtensorT<ExecSpace>(nc, nd);
+    up = KtensorT<ttb_real,ExecSpace>(nc, nd);
     for (ttb_indx i=0; i<nd-1; ++i)
-      up.set_factor(i, FacMatrixT<ExecSpace>(u[i].nRows(), nc));
-    up.set_factor(nd-1, FacMatrixT<ExecSpace>(ws, nc));
+      up.set_factor(i, FacMatrixT<ttb_real,ExecSpace>(u[i].nRows(), nc));
+    up.set_factor(nd-1, FacMatrixT<ttb_real,ExecSpace>(ws, nc));
     deep_copy(up.weights(), u.weights());
     window_idx = IndxArray(ws);
-    window_val = ArrayT<ExecSpace>(ws);
+    window_val = ArrayT<ttb_real,ExecSpace>(ws);
     window_val_host = create_mirror_view(window_val);
     slice_idx = 0;
 
@@ -102,10 +102,10 @@ namespace Genten {
     updateHistory(u);
   }
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   void
-  StreamingHistory<ExecSpace>::
-  updateHistory(const KtensorT<ExecSpace>& u)
+  StreamingHistory<ttb_real,ExecSpace>::
+  updateHistory(const KtensorT<ttb_real,ExecSpace>& u)
   {
     if (window_val.size() == 0 || window_penalty == ttb_real(0.0))
       return;
@@ -182,9 +182,9 @@ namespace Genten {
     deep_copy(window_val, window_val_host);
   }
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   bool
-  StreamingHistory<ExecSpace>::
+  StreamingHistory<ttb_real,ExecSpace>::
   do_gcp_loss() const {
     return
       algParams.history_method == GCP_Streaming_History_Method::GCP_Loss &&
@@ -192,10 +192,10 @@ namespace Genten {
       window_val.size() != 0 && window_penalty != ttb_real(0.0);
   }
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   ttb_real
-  StreamingHistory<ExecSpace>::
-  objective(const KtensorT<ExecSpace>& u) const
+  StreamingHistory<ttb_real,ExecSpace>::
+  objective(const KtensorT<ttb_real,ExecSpace>& u) const
   {
     if (window_val.size() == 0 || window_penalty == ttb_real(0.0))
       return 0.0;
@@ -210,10 +210,10 @@ namespace Genten {
     return loss;
   }
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   ttb_real
-  StreamingHistory<ExecSpace>::
-  ktensor_fro_objective(const KtensorT<ExecSpace>& u) const
+  StreamingHistory<ttb_real,ExecSpace>::
+  ktensor_fro_objective(const KtensorT<ttb_real,ExecSpace>& u) const
   {
     if (window_val.size() == 0 || window_penalty == ttb_real(0.0))
       return 0.0;
@@ -257,10 +257,10 @@ namespace Genten {
     return loss;
   }
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   ttb_real
-  StreamingHistory<ExecSpace>::
-  factor_fro_objective(const KtensorT<ExecSpace>& u) const
+  StreamingHistory<ttb_real,ExecSpace>::
+  factor_fro_objective(const KtensorT<ttb_real,ExecSpace>& u) const
   {
     if (window_val.size() == 0 || window_penalty == ttb_real(0.0))
       return 0.0;
@@ -280,12 +280,12 @@ namespace Genten {
     return loss;
   }
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   void
-  StreamingHistory<ExecSpace>::
-  gradient(const KtensorT<ExecSpace>& u,
+  StreamingHistory<ttb_real,ExecSpace>::
+  gradient(const KtensorT<ttb_real,ExecSpace>& u,
            const ttb_indx mode_beg, const ttb_indx mode_end,
-           const KtensorT<ExecSpace>& g) const
+           const KtensorT<ttb_real,ExecSpace>& g) const
   {
     if (window_val.size() == 0 || window_penalty == ttb_real(0.0))
       return;
@@ -302,12 +302,12 @@ namespace Genten {
       factor_fro_gradient(u, mode_beg, mode_end, g);
   }
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   void
-  StreamingHistory<ExecSpace>::
-  ktensor_fro_gradient(const KtensorT<ExecSpace>& u,
+  StreamingHistory<ttb_real,ExecSpace>::
+  ktensor_fro_gradient(const KtensorT<ttb_real,ExecSpace>& u,
                        const ttb_indx mode_beg, const ttb_indx mode_end,
-                       const KtensorT<ExecSpace>& g) const
+                       const KtensorT<ttb_real,ExecSpace>& g) const
   {
     if (window_val.size() == 0 || window_penalty == ttb_real(0.0))
       return;
@@ -332,12 +332,12 @@ namespace Genten {
     }
   }
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   void
-  StreamingHistory<ExecSpace>::
-  factor_fro_gradient(const KtensorT<ExecSpace>& u,
+  StreamingHistory<ttb_real,ExecSpace>::
+  factor_fro_gradient(const KtensorT<ttb_real,ExecSpace>& u,
                       const ttb_indx mode_beg, const ttb_indx mode_end,
-                      const KtensorT<ExecSpace>& g) const
+                      const KtensorT<ttb_real,ExecSpace>& g) const
   {
     if (window_val.size() == 0 || window_penalty == ttb_real(0.0))
       return;
@@ -354,10 +354,10 @@ namespace Genten {
     }
   }
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   void
-  StreamingHistory<ExecSpace>::
-  prepare_least_squares_contributions(const KtensorT<ExecSpace>& u,
+  StreamingHistory<ttb_real,ExecSpace>::
+  prepare_least_squares_contributions(const KtensorT<ttb_real,ExecSpace>& u,
                                       const ttb_indx mode) const
   {
     if (window_val.size() == 0 || window_penalty == ttb_real(0.0))
@@ -379,14 +379,14 @@ namespace Genten {
     deep_copy(Z2[nd-1], Z1[nd-1]);
   }
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   void
-  StreamingHistory<ExecSpace>::
+  StreamingHistory<ttb_real,ExecSpace>::
   least_squares_contributions(
-    const KtensorT<ExecSpace>& u,
+    const KtensorT<ttb_real,ExecSpace>& u,
     const ttb_indx mode,
-    const FacMatrixT<ExecSpace>& lhs,
-    const FacMatrixT<ExecSpace>& rhs) const
+    const FacMatrixT<ttb_real,ExecSpace>& lhs,
+    const FacMatrixT<ttb_real,ExecSpace>& rhs) const
   {
     // Compute c1, c2
     compute_hadamard_products(u, mode);
@@ -395,10 +395,10 @@ namespace Genten {
              ttb_real(1.0));
   }
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   void
-  StreamingHistory<ExecSpace>::
-  compute_hadamard_products(const KtensorT<ExecSpace>& u,
+  StreamingHistory<ttb_real,ExecSpace>::
+  compute_hadamard_products(const KtensorT<ttb_real,ExecSpace>& u,
                             const ttb_indx mode) const
   {
     const ttb_indx nd = u.ndims();
@@ -414,7 +414,7 @@ namespace Genten {
 
 }
 
-#define INST_MACRO(SPACE)                                               \
-    template class Genten::StreamingHistory<SPACE>;
+#define INST_MACRO(SCALAR,SPACE)                                               \
+    template class Genten::StreamingHistory<SCALAR,SPACE>;
 
 GENTEN_INST(INST_MACRO)

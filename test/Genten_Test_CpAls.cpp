@@ -205,7 +205,7 @@ void RunCpAlsTestSparse(MTTKRP_Method::type mttkrp_method,
   dims[1] = 3;
   dims[2] = 4;
 
-  SptensorT<host_exec_space> X(dims, 11);
+  SptensorT<ttb_real,host_exec_space> X(dims, 11);
 
   X.subscript(0, 0) = 0;
   X.subscript(0, 1) = 0;
@@ -254,8 +254,8 @@ void RunCpAlsTestSparse(MTTKRP_Method::type mttkrp_method,
 
   GENTEN_EQ(X.nnz(), 11, "Data tensor has 11 nonzeroes");
 
-  Genten::DistTensorContext<exec_space> dtc;
-  SptensorT<exec_space> X_dev = dtc.distributeTensor(X);
+  Genten::DistTensorContext<ttb_real,exec_space> dtc;
+  SptensorT<ttb_real,exec_space> X_dev = dtc.distributeTensor(X);
   const ProcessorMap *pmap = dtc.pmap_ptr().get();
   X_dev.setProcessorMap(pmap);
   if (mttkrp_method == MTTKRP_Method::Perm) {
@@ -287,7 +287,7 @@ void RunCpAlsTestSparse(MTTKRP_Method::type mttkrp_method,
   initialBasis[2].entry(3, 1) = 0.7;
   initialBasis.weights(0) = 2.0; // Test with weights different from one.
 
-  KtensorT<exec_space> initialBasis_dev = dtc.exportFromRoot(initialBasis);
+  KtensorT<ttb_real,exec_space> initialBasis_dev = dtc.exportFromRoot(initialBasis);
 
   // Factorize.
   AlgParams algParams;
@@ -303,7 +303,7 @@ void RunCpAlsTestSparse(MTTKRP_Method::type mttkrp_method,
   std::ostream& out = pmap->gridRank() == 0 ? std::cout : Genten::bhcout;
 
   {
-    KtensorT<exec_space> result_dev =
+    KtensorT<ttb_real,exec_space> result_dev =
         create_mirror_view(exec_space(), initialBasis_dev);
 
     EXPECT_NO_THROW({
@@ -343,9 +343,9 @@ void RunCpAlsTestSparse(MTTKRP_Method::type mttkrp_method,
     initialZero.setWeights(0.0);
     initialZero.setMatrices(0.0);
 
-    KtensorT<exec_space> initialZero_dev =
+    KtensorT<ttb_real,exec_space> initialZero_dev =
       dtc.exportFromRoot(initialZero);
-    KtensorT<exec_space> result_dev =
+    KtensorT<ttb_real,exec_space> result_dev =
         create_mirror_view(exec_space(), initialZero_dev);
     deep_copy(result_dev, initialZero_dev);
     result_dev.setProcessorMap(pmap);
@@ -361,7 +361,7 @@ void RunCpAlsTestSparse(MTTKRP_Method::type mttkrp_method,
 
       INFO_MSG("Creating a dense tensor with data to model");
 
-      TensorT<exec_space> Xd_dev(X_dev);
+      TensorT<ttb_real,exec_space> Xd_dev(X_dev);
 
       // Factorize.
       EXPECT_NO_THROW({
@@ -410,7 +410,7 @@ void RunCpAlsTestDense(const TensorLayout& layout, const std::string &label) {
   using host_exec_space = DefaultHostExecutionSpace;
 
   IndxArray dims = {2, 3, 4};
-  TensorT<host_exec_space> X(dims);
+  TensorT<ttb_real,host_exec_space> X(dims);
   X(0, 0, 0) = 2.0;
   X(1, 0, 0) = 1.0;
   X(0, 1, 0) = 1.0;
@@ -423,8 +423,8 @@ void RunCpAlsTestDense(const TensorLayout& layout, const std::string &label) {
   X(0, 1, 3) = 1.0;
   X(1, 1, 3) = 1.0;
 
-  Genten::DistTensorContext<exec_space> dtc;
-  SptensorT<exec_space> X_dev = dtc.distributeTensor(X);
+  Genten::DistTensorContext<ttb_real,exec_space> dtc;
+  SptensorT<ttb_real,exec_space> X_dev = dtc.distributeTensor(X);
   const ProcessorMap *pmap = dtc.pmap_ptr().get();
   X_dev.setProcessorMap(pmap);
 
@@ -453,7 +453,7 @@ void RunCpAlsTestDense(const TensorLayout& layout, const std::string &label) {
   initialBasis[2].entry(3, 1) = 0.7;
   initialBasis.weights(0) = 2.0; // Test with weights different from one.
 
-  KtensorT<exec_space> initialBasis_dev = dtc.exportFromRoot(initialBasis);
+  KtensorT<ttb_real,exec_space> initialBasis_dev = dtc.exportFromRoot(initialBasis);
 
   // Factorize.
   AlgParams algParams;
@@ -469,7 +469,7 @@ void RunCpAlsTestDense(const TensorLayout& layout, const std::string &label) {
   std::ostream& out = pmap->gridRank() == 0 ? std::cout : Genten::bhcout;
 
   {
-    KtensorT<exec_space> result_dev =
+    KtensorT<ttb_real,exec_space> result_dev =
         create_mirror_view(exec_space(), initialBasis_dev);
 
     EXPECT_NO_THROW({
@@ -509,9 +509,9 @@ void RunCpAlsTestDense(const TensorLayout& layout, const std::string &label) {
     initialZero.setWeights(0.0);
     initialZero.setMatrices(0.0);
 
-    KtensorT<exec_space> initialZero_dev =
+    KtensorT<ttb_real,exec_space> initialZero_dev =
       dtc.exportFromRoot(initialZero);
-    KtensorT<exec_space> result_dev =
+    KtensorT<ttb_real,exec_space> result_dev =
         create_mirror_view(exec_space(), initialZero_dev);
     deep_copy(result_dev, initialZero_dev);
     result_dev.setProcessorMap(pmap);

@@ -65,8 +65,8 @@
 
 namespace Genten {
 
-template<typename ExecSpace>
-void gcp_opt_rol(const TensorT<ExecSpace>& x, KtensorT<ExecSpace>& u,
+template <typename ttb_real, typename ExecSpace>
+void gcp_opt_rol(const TensorT<ttb_real,ExecSpace>& x, KtensorT<ttb_real,ExecSpace>& u,
                  const AlgParams& algParams,
                  PerfHistory& history,
                  Teuchos::ParameterList& params,
@@ -92,7 +92,7 @@ void gcp_opt_rol(const TensorT<ExecSpace>& x, KtensorT<ExecSpace>& u,
   u.distribute(0);
 
   // Create ROL interface
-  typedef Genten::GCP_RolObjectiveBase<ExecSpace> objective_type;
+  typedef Genten::GCP_RolObjectiveBase<ttb_real,ExecSpace> objective_type;
   typedef typename objective_type::vector_type vector_type;
   ROL::Ptr<objective_type> objective = GCP_createRolObjective(
     x, u, algParams, history);
@@ -183,10 +183,10 @@ void gcp_opt_rol(const TensorT<ExecSpace>& x, KtensorT<ExecSpace>& u,
 
 }
 
-#define INST_MACRO(SPACE)                                               \
+#define INST_MACRO(SCALAR,SPACE)                                               \
   template void gcp_opt_rol<SPACE>(                                     \
-    const TensorT<SPACE>& x,                                            \
-    KtensorT<SPACE>& u,                                                 \
+    const TensorT<SCALAR,SPACE>& x,                                            \
+    KtensorT<SCALAR,SPACE>& u,                                                 \
     const AlgParams& algParms,                                          \
     PerfHistory& history,                                               \
     Teuchos::ParameterList& params,                                     \

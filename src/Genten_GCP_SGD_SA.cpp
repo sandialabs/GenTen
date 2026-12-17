@@ -65,9 +65,9 @@ namespace Genten {
     // Version of gcp_sgd that uses a sparse-array approach for computing
     // the gradient without atomics
 
-    template <typename TensorT, typename ExecSpace, typename LossFunction>
+    template <typename TensorT, typename ExecSpace, typename LossFunction, typename ttb_real>
     void gcp_sgd_sa_impl(TensorT& X,
-                         KtensorT<ExecSpace>& u0,
+                         KtensorT<ttb_real,ExecSpace>& u0,
                          const LossFunction& loss_func,
                          const AlgParams& algParams,
                          ttb_indx& numEpochs,
@@ -75,7 +75,7 @@ namespace Genten {
                          PerfHistory& perfInfo,
                          std::ostream& out)
     {
-      typedef KokkosVector<ExecSpace> VectorType;
+      typedef KokkosVector<ttb_real,ExecSpace> VectorType;
       using std::sqrt;
       using std::pow;
 
@@ -158,13 +158,13 @@ namespace Genten {
       // Ktensor-vector for solution
       VectorType u(u0);
       u.copyFromKtensor(u0);
-      KtensorT<ExecSpace> ut = u.getKtensor();
+      KtensorT<ttb_real,ExecSpace> ut = u.getKtensor();
       ut.setProcessorMap(pmap);
 
       // Gradient Ktensor
       IndxArrayT<ExecSpace> gsz(nd, tot_num_grad_samples);
       VectorType g(nc, nd, gsz);
-      KtensorT<ExecSpace> gt = g.getKtensor();
+      KtensorT<ttb_real,ExecSpace> gt = g.getKtensor();
       gt.setProcessorMap(pmap);
       Kokkos::View<ttb_indx**,Kokkos::LayoutLeft,ExecSpace> gind("Gradient index", tot_num_grad_samples, nd);
       Kokkos::View<ttb_indx*,ExecSpace> perm("perm", tot_num_grad_samples);
@@ -187,7 +187,7 @@ namespace Genten {
       }
 
       // History (empty for now)
-      StreamingHistory<ExecSpace> hist;
+      StreamingHistory<ttb_real,ExecSpace> hist;
       ttb_real factor_penalty = 0.0;
 
       // Initialize sampler (sorting, hashing, ...)
@@ -204,8 +204,8 @@ namespace Genten {
       // Objective estimates
       ttb_real fit = 0.0;
       ttb_real x_norm = 0.0;
-      DistKtensorUpdate<ExecSpace> *dku_fit = nullptr;
-      KtensorT<ExecSpace> ut_overlap_fit;
+      DistKtensorUpdate<ttb_real,ExecSpace> *dku_fit = nullptr;
+      KtensorT<ttb_real,ExecSpace> ut_overlap_fit;
       if (compute_fit) {
         x_norm = X.global_norm();
         dku_fit = createKtensorUpdate(X, ut, algParams);
@@ -409,8 +409,8 @@ namespace Genten {
   }
 
 
-  template<typename TensorT, typename ExecSpace>
-  void gcp_sgd_sa(TensorT& x, KtensorT<ExecSpace>& u,
+  template <typename TensorT, typename ExecSpace, typename ttb_real>
+  void gcp_sgd_sa(TensorT& x, KtensorT<ttb_real,ExecSpace>& u,
                   const AlgParams& algParams,
                   ttb_indx& numIters,
                   ttb_real& resNorm,
@@ -433,7 +433,7 @@ namespace Genten {
     }
 
     // Dispatch implementation based on loss function type
-    dispatch_loss(algParams, [&](const auto& loss)
+    dispatch_loss<ttb_real>(algParams, [&](const auto& loss)
     {
       Impl::gcp_sgd_sa_impl(x, u, loss, algParams, numIters, resNorm, perfInfo,
                             out);
@@ -442,13 +442,13 @@ namespace Genten {
 
 }
 
-#define INST_MACRO(SPACE)                                               \
-  template void gcp_sgd_sa<SptensorT<SPACE>,SPACE>(                     \
-    SptensorT<SPACE>& x,                                                \
-    KtensorT<SPACE>& u,                                                 \
+#define INST_MACRO(SCALAR,SPACE)                                               \
+  template void gcp_sgd_sa<SptensorT<SCALAR,SPACE>,SPACE>(                     \
+    SptensorT<SCALAR,SPACE>& x,                                                \
+    KtensorT<SCALAR,SPACE>& u,                                                 \
     const AlgParams& algParams,                                         \
     ttb_indx& numIters,                                                 \
-    ttb_real& resNorm,                                                  \
+    SCALAR& resNorm,                                                  \
     PerfHistory& perfInfo,                                              \
     std::ostream& out);
 

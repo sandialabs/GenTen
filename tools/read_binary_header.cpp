@@ -40,13 +40,17 @@
 
 #include "Genten_TensorIO.hpp"
 
+// Scalar type used by this (non-templated) file
+typedef Genten::DefaultScalarType ttb_real;
+
+
 
 
 void read_tensor_file(const std::string& filename,
                       std::string& format, std::string& type, bool gz,
                       Genten::Sptensor& x_sparse, Genten::Tensor& x_dense)
 {
-  Genten::TensorReader<Genten::DefaultHostExecutionSpace> reader(filename,0,gz);
+  Genten::TensorReader<ttb_real,Genten::DefaultHostExecutionSpace> reader(filename,0,gz);
   reader.read();
 
   if (reader.isSparse()) {
@@ -83,7 +87,7 @@ int main(int argc, char* argv[])
     const std::string filename =
       Genten::parse_string(args, "--input-file", "");
 
-    Genten::TensorReader<Genten::DefaultHostExecutionSpace> reader(filename);
+    Genten::TensorReader<ttb_real,Genten::DefaultHostExecutionSpace> reader(filename);
     if (!reader.isBinary())
       Genten::error("Can only read headers of binary files!");
 

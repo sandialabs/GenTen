@@ -100,8 +100,18 @@
 #include <cstddef>
 #include <cstdint>
 
-// Floating-point type
-typedef @GENTEN_FLOAT_TYPE@ ttb_real;
+// Default floating-point (scalar) type.  The library is templated on the
+// scalar type (the template parameter is always named ttb_real) and is
+// explicitly instantiated on each of the types in GENTEN_INST_SCALAR_TYPES.
+// The default scalar type is used for convenience typedefs (e.g.,
+// Genten::Ktensor) and by non-templated code such as the drivers.
+#define GENTEN_DEFAULT_SCALAR_TYPE @GENTEN_FLOAT_TYPE@
+namespace Genten {
+  typedef GENTEN_DEFAULT_SCALAR_TYPE DefaultScalarType;
+}
+
+// Call MACRO(ARG,SCALAR) for each scalar type the library is instantiated on
+#define GENTEN_FOR_EACH_SCALAR_TYPE(MACRO,ARG) @GENTEN_FOR_EACH_SCALAR_TYPE_BODY@
 
 // Tensor index type
 typedef @GENTEN_INDEX_TYPE@ ttb_indx;

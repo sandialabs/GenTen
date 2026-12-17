@@ -52,8 +52,8 @@
 
 namespace Genten {
 
-  template <typename ExecSpace> class ArrayT;
-  typedef ArrayT<DefaultHostExecutionSpace> Array;
+  template <typename ttb_real, typename ExecSpace> class ArrayT;
+  typedef ArrayT<DefaultScalarType,DefaultHostExecutionSpace> Array;
 
   /*! @class Genten::Array
    *  @brief  Data class for "flat" versions of vectors, matrices and tensors.
@@ -68,14 +68,15 @@ namespace Genten {
    *  "vdmul");
    *  this would ensure use of SIMD capabilities of Intel processors
    */
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   class ArrayT
   {
   public:
     typedef ExecSpace exec_space;
+    typedef ttb_real value_type;
     typedef Kokkos::View<ttb_real*,Kokkos::LayoutRight,exec_space> view_type;
     typedef typename view_type::host_mirror_space::execution_space host_mirror_space;
-    typedef ArrayT<host_mirror_space> HostMirror;
+    typedef ArrayT<ttb_real,host_mirror_space> HostMirror;
 
     // ----- CREATE & DESTROY -----
 
@@ -91,7 +92,16 @@ namespace Genten {
     //! @brief Size constructor.
     //!
     //! Creates an un-initialized array of length n.
-    ArrayT(ttb_indx n, bool parallel=false);
+    ArrayT(ttb_indx n) : ArrayT(n, false) {}
+
+    //! @brief Size constructor.
+    //!
+    //! Creates an un-initialized array of length n.  Only accepts a bool
+    //! (not types convertible to bool) for the second argument to avoid
+    //! ambiguities with the size and initial value constructor below.
+    template <typename BoolType,
+              typename std::enable_if<std::is_same<BoolType,bool>::value,int>::type = 0>
+    ArrayT(ttb_indx n, BoolType parallel);
 
     //! @brief Size and initial value constructor.
     ArrayT(ttb_indx n, ttb_real val);
@@ -312,23 +322,23 @@ namespace Genten {
     view_type data;
   };
 
-  template <typename ExecSpace>
-  typename ArrayT<ExecSpace>::HostMirror
-  create_mirror_view(const ArrayT<ExecSpace>& a)
+  template <typename ttb_real, typename ExecSpace>
+  typename ArrayT<ttb_real,ExecSpace>::HostMirror
+  create_mirror_view(const ArrayT<ttb_real,ExecSpace>& a)
   {
-    typedef typename ArrayT<ExecSpace>::HostMirror HostMirror;
+    typedef typename ArrayT<ttb_real,ExecSpace>::HostMirror HostMirror;
     return HostMirror( create_mirror_view(a.values()) );
   }
 
-  template <typename Space, typename ExecSpace>
-  ArrayT<Space>
-  create_mirror_view(const Space& s, const ArrayT<ExecSpace>& a)
+  template <typename ttb_real, typename Space, typename ExecSpace>
+  ArrayT<ttb_real,Space>
+  create_mirror_view(const Space& s, const ArrayT<ttb_real,ExecSpace>& a)
   {
-    return ArrayT<Space>( create_mirror_view(s, a.values()) );
+    return ArrayT<ttb_real,Space>( create_mirror_view(s, a.values()) );
   }
 
-  template <typename E1, typename E2>
-  void deep_copy(const ArrayT<E1>& dst, const ArrayT<E2>& src)
+  template <typename ttb_real, typename E1, typename E2>
+  void deep_copy(const ArrayT<ttb_real,E1>& dst, const ArrayT<ttb_real,E2>& src)
   {
     deep_copy( dst.values(), src.values() );
   }

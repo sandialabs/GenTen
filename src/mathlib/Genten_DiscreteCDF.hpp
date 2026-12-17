@@ -60,8 +60,13 @@ namespace Genten
  *  and provide methods for efficient random sampling.
  */
 //----------------------------------------------------------------------
+template <typename ttb_real>
 class DiscreteCDF
 {
+  public:
+    typedef ArrayT<ttb_real,DefaultHostExecutionSpace> Array;
+    typedef FacMatrixT<ttb_real,DefaultHostExecutionSpace> FacMatrix;
+
   public:
 
     //! Constructor.

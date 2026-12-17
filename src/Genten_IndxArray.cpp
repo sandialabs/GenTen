@@ -68,10 +68,10 @@ IndxArrayT(ttb_indx n, ttb_indx * v) :
 
 template <typename ExecSpace>
 Genten::IndxArrayT<ExecSpace>::
-IndxArrayT(ttb_indx n, const ttb_real * v, const bool subtract_one) :
+IndxArrayT(ttb_indx n, const double * v, const bool subtract_one) :
   IndxArrayT(n)
 {
-  const ttb_real offset = subtract_one ? 1.0 : 0.0;
+  const double offset = subtract_one ? 1.0 : 0.0;
   for (ttb_indx i = 0; i < n; i ++)
   {
     data[i] = (ttb_indx) (v[i]-offset);
@@ -236,4 +236,4 @@ increment(const Genten::IndxArrayT<ExecSpace> & dims)
 }
 
 #define INST_MACRO(SPACE) template class Genten::IndxArrayT<SPACE>;
-GENTEN_INST(INST_MACRO)
+GENTEN_INST_SPACE(INST_MACRO)

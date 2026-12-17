@@ -70,6 +70,7 @@ namespace Genten {
   //------------------------------------------------------
   // FORWARD REFERENCES
   //------------------------------------------------------
+  template <typename ttb_real>
   static ttb_real computeResNorm(const ttb_real  xNorm,
                                  const ttb_real  mNorm,
                                  const ttb_real  xDotm);
@@ -104,9 +105,9 @@ namespace Genten {
    *  @throws string        if internal linear solve detects singularity,
    *                        or tensor arguments are incompatible.
    */
-  template<typename TensorT, typename ExecSpace>
+  template <typename TensorT, typename ExecSpace, typename ttb_real>
   void cpals_core (const TensorT& x,
-                   KtensorT<ExecSpace>& u,
+                   KtensorT<ttb_real,ExecSpace>& u,
                    const AlgParams& algParams,
                    ttb_indx& numIters,
                    ttb_real& resNorm,
@@ -174,10 +175,10 @@ namespace Genten {
 
     // Distribute the initial guess to have weights of one.
     u.distribute(0);
-    Genten::ArrayT<ExecSpace> lambda(nc, (ttb_real) 1.0);
+    Genten::ArrayT<ttb_real,ExecSpace> lambda(nc, (ttb_real) 1.0);
 
-    DistKtensorUpdate<ExecSpace> *dku = createKtensorUpdate(x, u, algParams);
-    KtensorT<ExecSpace> u_overlap = dku->createOverlapKtensor(u);
+    DistKtensorUpdate<ttb_real,ExecSpace> *dku = createKtensorUpdate(x, u, algParams);
+    KtensorT<ttb_real,ExecSpace> u_overlap = dku->createOverlapKtensor(u);
     dku->doImport(u_overlap, u, timer, timer_comm);
 
     for (ttb_indx  i = 0; i < x.ndims(); i++)
@@ -190,10 +191,10 @@ namespace Genten {
     // factor matrices in u.
     // Note that we can skip the first entry of gamma since
     // it's not used in the first inner iteration.
-    Genten::FacMatArrayT<ExecSpace> gamma(nd);
+    Genten::FacMatArrayT<ttb_real,ExecSpace> gamma(nd);
     for (ttb_indx n = 0; n < nd; n ++)
     {
-      gamma.set_factor( n, FacMatrixT<ExecSpace>(u[n].nCols(), u[n].nCols()) );
+      gamma.set_factor( n, FacMatrixT<ttb_real,ExecSpace>(u[n].nCols(), u[n].nCols()) );
     }
     for (ttb_indx n = 1; n < nd; n ++)
     {
@@ -202,14 +203,14 @@ namespace Genten {
 
     // Define upsilon to store Hadamard products of the gamma matrices.
     // The matrix is called Z in the Matlab Computations paper.
-    Genten::FacMatrixT<ExecSpace> upsilon(nc,nc);
+    Genten::FacMatrixT<ttb_real,ExecSpace> upsilon(nc,nc);
 
     // Define a temporary matrix used in the loop.
-    Genten::FacMatrixT<ExecSpace> tmpMat(nc,nc);
+    Genten::FacMatrixT<ttb_real,ExecSpace> tmpMat(nc,nc);
 
     // Matrix to store the result of MTTKRP for the last mode
     // (Used to compute <x,u> using the trick described by Smith & Karypis)
-    Genten::FacMatrixT<ExecSpace> un(u[nd-1].nRows(), nc);
+    Genten::FacMatrixT<ttb_real,ExecSpace> un(u[nd-1].nRows(), nc);
     if (pmap != nullptr)
       un.setProcessorMap(pmap->facMap(nd-1));
 
@@ -461,6 +462,7 @@ namespace Genten {
    * if the model is a nearly exact fit to the data.  The threshold
    * for fatal error was determined from experimental observations.
    */
+  template <typename ttb_real>
   static ttb_real computeResNorm(const ttb_real  xNorm,
                                  const ttb_real  mNorm,
                                  const ttb_real  xDotm)
@@ -470,7 +472,7 @@ namespace Genten {
     ttb_real  d = (xNorm * xNorm) + (mNorm * mNorm) - (2 * xDotm);
 
     ttb_real  result;
-    ttb_real dSmallNegThresh = -(xDotm * sqrt(MACHINE_EPSILON) * 1e3);
+    ttb_real dSmallNegThresh = -(xDotm * sqrt(std::numeric_limits<ttb_real>::epsilon()) * 1e3);
     if (d > DBL_MIN)
       result = sqrt(d);
     else if (d > dSmallNegThresh)
@@ -502,23 +504,23 @@ namespace Genten {
 
 }
 
-#define INST_MACRO(SPACE)                                               \
-  template void cpals_core<SptensorT<SPACE>,SPACE>(                     \
-    const SptensorT<SPACE>& x,                                          \
-    KtensorT<SPACE>& u,                                                 \
+#define INST_MACRO(SCALAR,SPACE)                                               \
+  template void cpals_core<SptensorT<SCALAR,SPACE>,SPACE>(                     \
+    const SptensorT<SCALAR,SPACE>& x,                                          \
+    KtensorT<SCALAR,SPACE>& u,                                                 \
     const AlgParams& algParams,                                         \
     ttb_indx& numIters,                                                 \
-    ttb_real& resNorm,                                                  \
+    SCALAR& resNorm,                                                  \
     const ttb_indx perfIter,                                            \
     PerfHistory& perfInfo,                                              \
     std::ostream& out);                                                 \
                                                                         \
-  template void cpals_core<TensorT<SPACE>,SPACE>(                       \
-    const TensorT<SPACE>& x,                                            \
-    KtensorT<SPACE>& u,                                                 \
+  template void cpals_core<TensorT<SCALAR,SPACE>,SPACE>(                       \
+    const TensorT<SCALAR,SPACE>& x,                                            \
+    KtensorT<SCALAR,SPACE>& u,                                                 \
     const AlgParams& algParams,                                         \
     ttb_indx& numIters,                                                 \
-    ttb_real& resNorm,                                                  \
+    SCALAR& resNorm,                                                  \
     const ttb_indx perfIter,                                            \
     PerfHistory& perfInfo,                                              \
     std::ostream& out);

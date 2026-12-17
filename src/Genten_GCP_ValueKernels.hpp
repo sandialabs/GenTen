@@ -50,27 +50,27 @@ namespace Genten {
   namespace Impl {
 
     // Compute objective value for given Sptensor, Ktensor, and loss function
-    template <typename ExecSpace, typename loss_type>
-    ttb_real gcp_value(const SptensorT<ExecSpace>& X,
-                       const KtensorT<ExecSpace>& M,
-                       const ArrayT<ExecSpace>& w,
+    template <typename ExecSpace, typename loss_type, typename ttb_real>
+    ttb_real gcp_value(const SptensorT<ttb_real,ExecSpace>& X,
+                       const KtensorT<ttb_real,ExecSpace>& M,
+                       const ArrayT<ttb_real,ExecSpace>& w,
                        const loss_type& f);
 
-    template <typename ExecSpace, typename loss_type>
-    void gcp_value(const SptensorT<ExecSpace>& X,
-                   const KtensorT<ExecSpace>& M,
-                   const KtensorT<ExecSpace>& Mprev,
-                   const ArrayT<ExecSpace>& window,
+    template <typename ExecSpace, typename loss_type, typename ttb_real>
+    void gcp_value(const SptensorT<ttb_real,ExecSpace>& X,
+                   const KtensorT<ttb_real,ExecSpace>& M,
+                   const KtensorT<ttb_real,ExecSpace>& Mprev,
+                   const ArrayT<ttb_real,ExecSpace>& window,
                    const ttb_real window_penalty,
-                   const ArrayT<ExecSpace>& w,
+                   const ArrayT<ttb_real,ExecSpace>& w,
                    const loss_type& f,
                    ttb_real& val_ten,
                    ttb_real& val_his);
 
     // Compute objective value for given Tensor, Ktensor, and loss function
-    template <typename ExecSpace, typename loss_type>
-    ttb_real gcp_value(const TensorT<ExecSpace>& X,
-                       const KtensorT<ExecSpace>& M,
+    template <typename ExecSpace, typename loss_type, typename ttb_real>
+    ttb_real gcp_value(const TensorT<ttb_real,ExecSpace>& X,
+                       const KtensorT<ttb_real,ExecSpace>& M,
                        const ttb_real w,
                        const loss_type& f);
 

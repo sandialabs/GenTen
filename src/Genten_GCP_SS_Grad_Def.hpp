@@ -60,16 +60,16 @@ namespace Genten {
     // up significantly.  Uses scatter view.  Because of problems with scatter
     // view, doesn't work on GPU.
     template <int Dupl, int Cont, unsigned FBS, unsigned VS,
-              typename ExecSpace, typename loss_type>
+              typename ExecSpace, typename loss_type, typename ttb_real>
     void gcp_sgd_ss_grad_sv_kernel(
-      const SptensorImpl<ExecSpace>& X,
-      const KtensorImpl<ExecSpace>& M,
+      const SptensorImpl<ttb_real,ExecSpace>& X,
+      const KtensorImpl<ttb_real,ExecSpace>& M,
       const loss_type& f,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const KtensorImpl<ExecSpace>& G,
+      const KtensorImpl<ttb_real,ExecSpace>& G,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams,
       SystemTimer& timer,
@@ -257,16 +257,16 @@ namespace Genten {
     // nonzero, rather than doing a full MTTKRP for each mode.  This speeds it
     // up significantly.  Obviously it only works with atomic writes.
     template <unsigned FBS, unsigned VS,
-              typename ExecSpace, typename loss_type>
+              typename ExecSpace, typename loss_type, typename ttb_real>
     void gcp_sgd_ss_grad_atomic_kernel(
-      const SptensorImpl<ExecSpace>& X,
-      const KtensorImpl<ExecSpace>& M,
+      const SptensorImpl<ttb_real,ExecSpace>& X,
+      const KtensorImpl<ttb_real,ExecSpace>& M,
       const loss_type& f,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const KtensorImpl<ExecSpace>& G,
+      const KtensorImpl<ttb_real,ExecSpace>& G,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams,
       SystemTimer& timer,
@@ -430,9 +430,10 @@ namespace Genten {
 
     template <typename ExecSpace, typename loss_type>
     struct GCP_SS_Grad {
+      typedef typename loss_type::value_type ttb_real;
       typedef ExecSpace exec_space;
-      typedef SptensorImpl<exec_space> tensor_type;
-      typedef KtensorImpl<exec_space> Ktensor_type;
+      typedef SptensorImpl<ttb_real,exec_space> tensor_type;
+      typedef KtensorImpl<ttb_real,exec_space> Ktensor_type;
 
       const tensor_type X;
       const Ktensor_type M;
@@ -502,9 +503,10 @@ namespace Genten {
     // gcp_sgd_ss_grad_sv_kernel, which won't run on the GPU
     template <typename loss_type>
     struct GCP_SS_Grad<Kokkos_GPU_Space,loss_type> {
+      typedef typename loss_type::value_type ttb_real;
       typedef Kokkos_GPU_Space exec_space;
-      typedef SptensorImpl<exec_space> tensor_type;
-      typedef KtensorImpl<exec_space> Ktensor_type;
+      typedef SptensorImpl<ttb_real,exec_space> tensor_type;
+      typedef KtensorImpl<ttb_real,exec_space> Ktensor_type;
 
       const tensor_type X;
       const Ktensor_type M;
@@ -553,16 +555,16 @@ namespace Genten {
     };
 #endif
 
-    template <typename ExecSpace, typename loss_type>
+    template <typename ExecSpace, typename loss_type, typename ttb_real>
     void gcp_sgd_ss_grad(
-      const SptensorT<ExecSpace>& X,
-      const KtensorT<ExecSpace>& M,
+      const SptensorT<ttb_real,ExecSpace>& X,
+      const KtensorT<ttb_real,ExecSpace>& M,
       const loss_type& f,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const KtensorT<ExecSpace>& G,
+      const KtensorT<ttb_real,ExecSpace>& G,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams,
       SystemTimer& timer,
@@ -576,10 +578,10 @@ namespace Genten {
       run_row_simd_kernel(kernel, M.ncomponents());
     }
 
-    template <typename ExecSpace, typename Searcher, typename Gradient>
+    template <typename ExecSpace, typename Searcher, typename Gradient, typename ttb_real>
     void gcp_sgd_ss_grad_onesided(
-      const SptensorT<ExecSpace>& X,
-      const KtensorT<ExecSpace>& u,
+      const SptensorT<ttb_real,ExecSpace>& X,
+      const KtensorT<ttb_real,ExecSpace>& u,
       const Searcher& searcher,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
@@ -587,12 +589,12 @@ namespace Genten {
       const ttb_real weight_zeros,
       const Gradient& gradient,
       const AlgParams& algParams,
-      DistKtensorUpdate<ExecSpace> *dku_ptr,
-      SptensorT<ExecSpace>& Y,
-      ArrayT<ExecSpace>& w,
-      KtensorT<ExecSpace>& u_overlapped,
-      const KtensorT<ExecSpace>& G,
-      const KtensorT<ExecSpace>& G_overlap,
+      DistKtensorUpdate<ttb_real,ExecSpace> *dku_ptr,
+      SptensorT<ttb_real,ExecSpace>& Y,
+      ArrayT<ttb_real,ExecSpace>& w,
+      KtensorT<ttb_real,ExecSpace>& u_overlapped,
+      const KtensorT<ttb_real,ExecSpace>& G,
+      const KtensorT<ttb_real,ExecSpace>& G_overlap,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool)
     {
       typedef Kokkos::Random_XorShift64_Pool<ExecSpace> RandomPool;
@@ -600,15 +602,15 @@ namespace Genten {
       typedef Kokkos::rand<generator_type, ttb_indx> Rand;
 
       // Cast to one-sided k-tensor update
-      KtensorOneSidedUpdate<ExecSpace> *dku =
-        dynamic_cast<KtensorOneSidedUpdate<ExecSpace>*>(dku_ptr);
+      KtensorOneSidedUpdate<ttb_real,ExecSpace> *dku =
+        dynamic_cast<KtensorOneSidedUpdate<ttb_real,ExecSpace>*>(dku_ptr);
       if (dku == nullptr)
         Genten::error("Cast to KtensorOneSidedUpdate failed!");
 
       // Resize Y if necessary
       const ttb_indx total_samples = num_samples_nonzeros + num_samples_zeros;
       if (Y.ndims() == 0 || Y.nnz() < total_samples) {
-        Y = SptensorT<ExecSpace>(X.size(), total_samples);
+        Y = SptensorT<ttb_real,ExecSpace>(X.size(), total_samples);
       }
 
       // auto X = create_mirror_view(Xd);
@@ -668,7 +670,7 @@ namespace Genten {
       dku->zeroOutWindows();
       dku->lockWindows();
 
-      Genten::ArrayT<ExecSpace> grad_tmp(nc, 0.0);
+      Genten::ArrayT<ttb_real,ExecSpace> grad_tmp(nc, 0.0);
       const ttb_indx nnz = Y.nnz();
       for (ttb_indx idx=0; idx<nnz; ++idx) {
 
@@ -705,8 +707,8 @@ namespace Genten {
 
     // template <typename ExecSpace, typename Searcher, typename Gradient>
   //   void gcp_sgd_ss_grad_onesided(
-  //     const SptensorT<ExecSpace>& X,
-  //     const KtensorT<ExecSpace>& u,
+  //     const SptensorT<ttb_real,ExecSpace>& X,
+  //     const KtensorT<ttb_real,ExecSpace>& u,
   //     const Searcher& searcher,
   //     const ttb_indx num_samples_nonzeros,
   //     const ttb_indx num_samples_zeros,
@@ -714,12 +716,12 @@ namespace Genten {
   //     const ttb_real weight_zeros,
   //     const Gradient& gradient,
   //     const AlgParams& algParams,
-  //     DistKtensorUpdate<ExecSpace> *dku_ptr,
-  //     SptensorT<ExecSpace>& Y,
-  //     ArrayT<ExecSpace>& w,
-  //     KtensorT<ExecSpace>& u_overlap,
-  //     const KtensorT<ExecSpace>& G,
-  //     const KtensorT<ExecSpace>& G_overlap,
+  //     DistKtensorUpdate<ttb_real,ExecSpace> *dku_ptr,
+  //     SptensorT<ttb_real,ExecSpace>& Y,
+  //     ArrayT<ttb_real,ExecSpace>& w,
+  //     KtensorT<ttb_real,ExecSpace>& u_overlap,
+  //     const KtensorT<ttb_real,ExecSpace>& G,
+  //     const KtensorT<ttb_real,ExecSpace>& G_overlap,
   //     Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool)
   //   {
   //     typedef Kokkos::Random_XorShift64_Pool<ExecSpace> RandomPool;
@@ -727,7 +729,7 @@ namespace Genten {
   //     typedef Kokkos::rand<generator_type, ttb_indx> Rand;
 
   //     // Cast to one-sided k-tensor update
-  //     typedef KtensorOneSidedUpdate<ExecSpace> dku_type;
+  //     typedef KtensorOneSidedUpdate<ttb_real,ExecSpace> dku_type;
   //     dku_type *dku = dynamic_cast<dku_type*>(dku_ptr);
   //     if (dku == nullptr)
   //       Genten::error("Cast to KtensorOneSidedUpdate failed!");
@@ -735,7 +737,7 @@ namespace Genten {
   //     // Resize Y if necessary
   //     const ttb_indx total_samples = num_samples_nonzeros + num_samples_zeros;
   //     if (Y.ndims() == 0 || Y.nnz() < total_samples) {
-  //       Y = SptensorT<ExecSpace>(X.size(), total_samples);
+  //       Y = SptensorT<ttb_real,ExecSpace>(X.size(), total_samples);
   //       Y.allocGlobalSubscripts();
   //       deep_copy(Y.getLowerBounds(), X.getLowerBounds());
   //       deep_copy(Y.getUpperBounds(), X.getUpperBounds());
@@ -841,16 +843,16 @@ namespace Genten {
 
 #include "Genten_GCP_SS_Grad_Streaming_Def.hpp"
 
-#define LOSS_INST_MACRO(SPACE,LOSS)                                     \
+#define LOSS_INST_MACRO(SCALAR,SPACE,LOSS)                                     \
   template void Impl::gcp_sgd_ss_grad(                                  \
-    const SptensorT<SPACE>& X,                                          \
-    const KtensorT<SPACE>& M,                                           \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
+    const KtensorT<SCALAR,SPACE>& M,                                           \
     const LOSS& f,                                                      \
     const ttb_indx num_samples_nonzeros,                                \
     const ttb_indx num_samples_zeros,                                   \
-    const ttb_real weight_nonzeros,                                     \
-    const ttb_real weight_zeros,                                        \
-    const KtensorT<SPACE>& G,                                           \
+    const SCALAR weight_nonzeros,                                     \
+    const SCALAR weight_zeros,                                        \
+    const KtensorT<SCALAR,SPACE>& G,                                           \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams,                                         \
     SystemTimer& timer,                                                 \
@@ -858,38 +860,38 @@ namespace Genten {
     const int timer_zs);                                                \
                                                                         \
   template void Impl::gcp_sgd_ss_grad(                                  \
-    const SptensorT<SPACE>& X,                                          \
-    const KtensorT<SPACE>& M,                                           \
-    const KtensorT<SPACE>& Mt,                                          \
-    const KtensorT<SPACE>& Mprev,                                       \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
+    const KtensorT<SCALAR,SPACE>& M,                                           \
+    const KtensorT<SCALAR,SPACE>& Mt,                                          \
+    const KtensorT<SCALAR,SPACE>& Mprev,                                       \
     const LOSS& f,                                                      \
     const ttb_indx num_samples_nonzeros,                                \
     const ttb_indx num_samples_zeros,                                   \
-    const ttb_real weight_nonzeros,                                     \
-    const ttb_real weight_zeros,                                        \
-    const ArrayT<SPACE>& window,                                        \
-    const ttb_real window_penalty,                                      \
+    const SCALAR weight_nonzeros,                                     \
+    const SCALAR weight_zeros,                                        \
+    const ArrayT<SCALAR,SPACE>& window,                                        \
+    const SCALAR window_penalty,                                      \
     const IndxArrayT<SPACE>& modes,                                     \
-    const KtensorT<SPACE>& G,                                           \
+    const KtensorT<SCALAR,SPACE>& G,                                           \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams,                                         \
     SystemTimer& timer,                                                 \
     const int timer_nzs,                                                \
     const int timer_zs);                                                \
   template void Impl::gcp_sgd_ss_grad_onesided(                         \
-    const SptensorT<SPACE>& Xd,                                         \
-    const KtensorT<SPACE>& ud,                                          \
-    const Impl::SemiStratifiedSearcher<SPACE>& searcher,                \
+    const SptensorT<SCALAR,SPACE>& Xd,                                         \
+    const KtensorT<SCALAR,SPACE>& ud,                                          \
+    const Impl::SemiStratifiedSearcher<SCALAR,SPACE>& searcher,                \
     const ttb_indx num_samples_nonzeros,                                \
     const ttb_indx num_samples_zeros,                                   \
-    const ttb_real weight_nonzeros,                                     \
-    const ttb_real weight_zeros,                                        \
+    const SCALAR weight_nonzeros,                                     \
+    const SCALAR weight_zeros,                                        \
     const Impl::SemiStratifiedGradient<LOSS>& gradient,                 \
     const AlgParams& algParams,                                         \
-    DistKtensorUpdate<SPACE> *dku_ptr,                                  \
-    SptensorT<SPACE>& Yd,                                               \
-    ArrayT<SPACE>& w,                                                   \
-    KtensorT<SPACE>& ud_overlap,                                        \
-    const KtensorT<SPACE>& Gd,                                          \
-    const KtensorT<SPACE>& Gd_overlap,                                  \
+    DistKtensorUpdate<SCALAR,SPACE> *dku_ptr,                                  \
+    SptensorT<SCALAR,SPACE>& Yd,                                               \
+    ArrayT<SCALAR,SPACE>& w,                                                   \
+    KtensorT<SCALAR,SPACE>& ud_overlap,                                        \
+    const KtensorT<SCALAR,SPACE>& Gd,                                          \
+    const KtensorT<SCALAR,SPACE>& Gd_overlap,                                  \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool);

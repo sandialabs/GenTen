@@ -52,8 +52,8 @@
 namespace Genten
 {
 
-template <typename ExecSpace> class FacMatArrayT;
-typedef FacMatArrayT<DefaultHostExecutionSpace> FacMatArray;
+template <typename ttb_real, typename ExecSpace> class FacMatArrayT;
+typedef FacMatArrayT<DefaultScalarType,DefaultHostExecutionSpace> FacMatArray;
 
 namespace Impl {
 
@@ -73,16 +73,17 @@ void assign_factor_matrix_view(const ttb_indx i, const ViewType& v,
 
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 class FacMatArrayT
 {
 public:
 
   typedef ExecSpace exec_space;
-  typedef Kokkos::View<FacMatrixT<ExecSpace>*,Kokkos::LayoutRight,ExecSpace> view_type;
-  typedef Kokkos::View<FacMatrixT<ExecSpace>*,typename view_type::array_layout,DefaultHostExecutionSpace> host_view_type;
+  typedef ttb_real value_type;
+  typedef Kokkos::View<FacMatrixT<ttb_real,ExecSpace>*,Kokkos::LayoutRight,ExecSpace> view_type;
+  typedef Kokkos::View<FacMatrixT<ttb_real,ExecSpace>*,typename view_type::array_layout,DefaultHostExecutionSpace> host_view_type;
   typedef typename view_type::host_mirror_space::execution_space host_mirror_space;
-  typedef FacMatArrayT<host_mirror_space> HostMirror;
+  typedef FacMatArrayT<ttb_real,host_mirror_space> HostMirror;
 
   // ----- CREATER & DESTROY -----
 
@@ -109,9 +110,9 @@ public:
     deep_copy(nrow_host, nrow);
     for (ttb_indx i=0; i<n; ++i) {
       if (pmap != nullptr)
-        set_factor( i, FacMatrixT<ExecSpace>(nrow_host[i],ncol,pmap->facMap(i)) );
+        set_factor( i, FacMatrixT<ttb_real,ExecSpace>(nrow_host[i],ncol,pmap->facMap(i)) );
       else
-        set_factor( i, FacMatrixT<ExecSpace>(nrow_host[i],ncol) );
+        set_factor( i, FacMatrixT<ttb_real,ExecSpace>(nrow_host[i],ncol) );
     }
   }
 
@@ -146,7 +147,7 @@ public:
   }
 
   // Set a factor matrix
-  void set_factor(const ttb_indx i, const FacMatrixT<ExecSpace>& src) const
+  void set_factor(const ttb_indx i, const FacMatrixT<ttb_real,ExecSpace>& src) const
   {
     gt_assert(i < size());
     host_data[i] = src;
@@ -170,7 +171,7 @@ public:
 
   // Return n-th factor matrix
   KOKKOS_INLINE_FUNCTION
-  const FacMatrixT<ExecSpace>& operator[](ttb_indx n) const
+  const FacMatrixT<ttb_real,ExecSpace>& operator[](ttb_indx n) const
   {
     KOKKOS_IF_ON_DEVICE(return data[n];)
     KOKKOS_IF_ON_HOST(return host_data[n];)
@@ -178,7 +179,7 @@ public:
 
   // Return n-th factor matrix
   KOKKOS_INLINE_FUNCTION
-  FacMatrixT<ExecSpace>& operator[](ttb_indx n)
+  FacMatrixT<ttb_real,ExecSpace>& operator[](ttb_indx n)
   {
     KOKKOS_IF_ON_DEVICE(return data[n];)
     KOKKOS_IF_ON_HOST(return host_data[n];)
@@ -186,13 +187,13 @@ public:
 
   // Return whether FacMatArrays point to same data
   template <typename E>
-  bool is_same(const FacMatArrayT<E>& x) {
+  bool is_same(const FacMatArrayT<ttb_real,E>& x) {
     return static_cast<void*>(data.data()) == static_cast<void*>(x.data.data());
   }
 
 private:
 
-  template <typename E> friend class FacMatArrayT;
+  template <typename T, typename E> friend class FacMatArrayT;
 
   // Array of factor matrices, each factor matrix on device
   view_type data;
@@ -227,7 +228,7 @@ private:
       if (*ref_count <= 0) {
         ttb_indx sz = size();
         for (ttb_indx i=0; i<sz; ++i)
-          host_data[i] = FacMatrixT<ExecSpace>();
+          host_data[i] = FacMatrixT<ttb_real,ExecSpace>();
         delete ref_count;
       }
     }
@@ -235,19 +236,19 @@ private:
 };
 
 // Overload of create_mirror_view when spaces are the same
-template <typename ExecSpace>
-FacMatArrayT<ExecSpace>
-create_mirror_view(const ExecSpace& s, const FacMatArrayT<ExecSpace>& a)
+template <typename ttb_real, typename ExecSpace>
+FacMatArrayT<ttb_real,ExecSpace>
+create_mirror_view(const ExecSpace& s, const FacMatArrayT<ttb_real,ExecSpace>& a)
 {
   return a;
 }
 
-template <typename Space, typename ExecSpace>
-FacMatArrayT<Space>
-create_mirror_view(const Space& s, const FacMatArrayT<ExecSpace>& src)
+template <typename ttb_real, typename Space, typename ExecSpace>
+FacMatArrayT<ttb_real,Space>
+create_mirror_view(const Space& s, const FacMatArrayT<ttb_real,ExecSpace>& src)
 {
   const ttb_indx n = src.size();
-  FacMatArrayT<Space> dst(n);
+  FacMatArrayT<ttb_real,Space> dst(n);
 
   for (ttb_indx i=0; i<n; ++i)
     dst.set_factor( i, create_mirror_view(s, src[i]) );
@@ -255,15 +256,15 @@ create_mirror_view(const Space& s, const FacMatArrayT<ExecSpace>& src)
   return dst;
 }
 
-template <typename ExecSpace>
-typename FacMatArrayT<ExecSpace>::HostMirror
-create_mirror_view(const FacMatArrayT<ExecSpace>& a)
+template <typename ttb_real, typename ExecSpace>
+typename FacMatArrayT<ttb_real,ExecSpace>::HostMirror
+create_mirror_view(const FacMatArrayT<ttb_real,ExecSpace>& a)
 {
-  return create_mirror_view(typename FacMatArrayT<ExecSpace>::HostMirror::exec_space(), a);
+  return create_mirror_view(typename FacMatArrayT<ttb_real,ExecSpace>::HostMirror::exec_space(), a);
 }
 
-template <typename E1, typename E2>
-void deep_copy(const FacMatArrayT<E1>& dst, const FacMatArrayT<E2>& src)
+template <typename ttb_real, typename E1, typename E2>
+void deep_copy(const FacMatArrayT<ttb_real,E1>& dst, const FacMatArrayT<ttb_real,E2>& src)
 {
   gt_assert( dst.size() == src.size() );
   const ttb_indx n = dst.size();

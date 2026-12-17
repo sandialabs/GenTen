@@ -56,6 +56,7 @@ namespace Genten {
   template <typename TensorType, typename LossFunction>
   class Sampler {
   public:
+    typedef typename TensorType::value_type ttb_real;
 
     typedef typename TensorType::exec_space exec_space;
     typedef Kokkos::Random_XorShift64_Pool<exec_space> pool_type;
@@ -72,27 +73,27 @@ namespace Genten {
 
     virtual void print(std::ostream& out) = 0;
 
-    virtual void sampleTensorF(const KtensorT<exec_space>& u,
+    virtual void sampleTensorF(const KtensorT<ttb_real,exec_space>& u,
                                const LossFunction& loss_func) = 0;
 
-    virtual void sampleTensorG(const KtensorT<exec_space>& u,
-                               const StreamingHistory<exec_space>& hist,
+    virtual void sampleTensorG(const KtensorT<ttb_real,exec_space>& u,
+                               const StreamingHistory<ttb_real,exec_space>& hist,
                                const LossFunction& loss_func) = 0;
 
-    virtual void prepareGradient(const KtensorT<exec_space>& gt) = 0;
+    virtual void prepareGradient(const KtensorT<ttb_real,exec_space>& gt) = 0;
 
-    virtual void value(const KtensorT<exec_space>& u,
-                       const StreamingHistory<exec_space>& hist,
+    virtual void value(const KtensorT<ttb_real,exec_space>& u,
+                       const StreamingHistory<ttb_real,exec_space>& hist,
                        const ttb_real penalty,
                        const LossFunction& loss_func,
                        ttb_real& fest, ttb_real& ften) = 0;
 
-    virtual void gradient(const KtensorT<exec_space>& ut,
-                          const StreamingHistory<exec_space>& hist,
+    virtual void gradient(const KtensorT<ttb_real,exec_space>& ut,
+                          const StreamingHistory<ttb_real,exec_space>& hist,
                           const ttb_real penalty,
                           const LossFunction& loss_func,
-                          KokkosVector<exec_space>& g,
-                          const KtensorT<exec_space>& gt,
+                          KokkosVector<ttb_real,exec_space>& g,
+                          const KtensorT<ttb_real,exec_space>& gt,
                           const ttb_indx mode_beg,
                           const ttb_indx mode_end,
                           SystemTimer& timer,
@@ -104,13 +105,13 @@ namespace Genten {
                           const int timer_grad_update) = 0;
   };
 
-  template <typename ExecSpace, typename LossFunction>
-  class Sampler<SptensorT<ExecSpace>,LossFunction> {
+  template <typename ttb_real, typename ExecSpace, typename LossFunction>
+  class Sampler<SptensorT<ttb_real,ExecSpace>,LossFunction> {
   public:
 
     typedef ExecSpace exec_space;
     typedef Kokkos::Random_XorShift64_Pool<exec_space> pool_type;
-    typedef TensorHashMap<exec_space> map_type;
+    typedef TensorHashMap<ttb_real,exec_space> map_type;
 
     Sampler() {}
 
@@ -124,27 +125,27 @@ namespace Genten {
 
     virtual void print(std::ostream& out) = 0;
 
-    virtual void sampleTensorF(const KtensorT<exec_space>& u,
+    virtual void sampleTensorF(const KtensorT<ttb_real,exec_space>& u,
                                const LossFunction& loss_func) = 0;
 
-    virtual void sampleTensorG(const KtensorT<exec_space>& u,
-                               const StreamingHistory<exec_space>& hist,
+    virtual void sampleTensorG(const KtensorT<ttb_real,exec_space>& u,
+                               const StreamingHistory<ttb_real,exec_space>& hist,
                                const LossFunction& loss_func) = 0;
 
-    virtual void prepareGradient(const KtensorT<exec_space>& gt) = 0;
+    virtual void prepareGradient(const KtensorT<ttb_real,exec_space>& gt) = 0;
 
-    virtual void value(const KtensorT<exec_space>& u,
-                       const StreamingHistory<exec_space>& hist,
+    virtual void value(const KtensorT<ttb_real,exec_space>& u,
+                       const StreamingHistory<ttb_real,exec_space>& hist,
                        const ttb_real penalty,
                        const LossFunction& loss_func,
                        ttb_real& fest, ttb_real& ften) = 0;
 
-    virtual void gradient(const KtensorT<exec_space>& ut,
-                          const StreamingHistory<exec_space>& hist,
+    virtual void gradient(const KtensorT<ttb_real,exec_space>& ut,
+                          const StreamingHistory<ttb_real,exec_space>& hist,
                           const ttb_real penalty,
                           const LossFunction& loss_func,
-                          KokkosVector<exec_space>& g,
-                          const KtensorT<exec_space>& gt,
+                          KokkosVector<ttb_real,exec_space>& g,
+                          const KtensorT<ttb_real,exec_space>& gt,
                           const ttb_indx mode_beg,
                           const ttb_indx mode_end,
                           SystemTimer& timer,
@@ -155,7 +156,7 @@ namespace Genten {
                           const int timer_grad_comm,
                           const int timer_grad_update) = 0;
 
-    static map_type buildHashMap(const SptensorT<exec_space>& Xd,
+    static map_type buildHashMap(const SptensorT<ttb_real,exec_space>& Xd,
                                  std::ostream& out)
     {
       const auto X = Xd.impl();

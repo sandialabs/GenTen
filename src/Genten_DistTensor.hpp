@@ -46,13 +46,14 @@
 
 namespace Genten {
 
-template <typename ExecSpace> class SptensorT;
-template <typename ExecSpace> class TensorT;
+template <typename ttb_real, typename ExecSpace> class SptensorT;
+template <typename ttb_real, typename ExecSpace> class TensorT;
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 class DistTensor {
 public:
   using exec_space = ExecSpace;
+  using value_type = ttb_real;
 
   DistTensor(const ttb_indx nd) : pmap(nullptr)
   {
@@ -75,8 +76,8 @@ public:
 
   virtual bool isSparse() const { return false; }
   virtual bool isDense() const { return false; }
-  virtual SptensorT<ExecSpace> getSptensor() const;
-  virtual TensorT<ExecSpace> getTensor() const;
+  virtual SptensorT<ttb_real,ExecSpace> getSptensor() const;
+  virtual TensorT<ttb_real,ExecSpace> getTensor() const;
 
 #ifdef HAVE_TPETRA
   Teuchos::RCP<const tpetra_map_type<ExecSpace> >
@@ -143,12 +144,12 @@ protected:
 
 namespace Genten {
 
-template <typename ExecSpace>
-SptensorT<ExecSpace>
-DistTensor<ExecSpace>::getSptensor() const { return SptensorT<ExecSpace>(); }
+template <typename ttb_real, typename ExecSpace>
+SptensorT<ttb_real,ExecSpace>
+DistTensor<ttb_real,ExecSpace>::getSptensor() const { return SptensorT<ttb_real,ExecSpace>(); }
 
-template <typename ExecSpace>
-TensorT<ExecSpace>
-DistTensor<ExecSpace>::getTensor() const { return TensorT<ExecSpace>(); }
+template <typename ttb_real, typename ExecSpace>
+TensorT<ttb_real,ExecSpace>
+DistTensor<ttb_real,ExecSpace>::getTensor() const { return TensorT<ttb_real,ExecSpace>(); }
 
 }
