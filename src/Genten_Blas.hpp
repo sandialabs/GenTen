@@ -236,7 +236,8 @@ namespace Genten {
       return c ? BlasOp::ConjTrans : BlasOp::Trans;
     }
 
-    // Returns A if conj is false, otherwise a conjugated copy of A
+    // Returns A if conj is false, otherwise a conjugated copy of A (see the
+    // performance note on gemm() below for when a copy is made)
     template <typename View>
     auto maybe_conj(const View& A, const bool conj) {
       using Scalar = typename View::non_const_value_type;
@@ -271,6 +272,25 @@ namespace Genten {
 
   // C = alpha*op(A)*op(B) + beta*C for rank-2 views A, B, C that may be
   // LayoutLeft or LayoutRight
+  //
+  // Performance note:  A LayoutRight matrix is passed to BLAS as its
+  // (column-major) transpose, and when C is LayoutRight the product is
+  // computed as C^T = op(B)^T*op(A)^T.  Each of these flips the transpose
+  // flag of an operand's BLAS operation.  For complex types, if op_a (op_b)
+  // is BlasOp::ConjTrans and the layout of A (B) differs from that of C, the
+  // flips cancel and BLAS would have to conjugate the operand without
+  // transposing it, which it can't do.  In that case only, Impl::maybe_conj()
+  // allocates a conjugated copy of the operand and runs an elementwise kernel
+  // to fill it (O(m*k) extra work and memory, compared to the O(m*n*k) GEMM),
+  // on every call.  In all other cases (real types, NoTrans/Trans, or
+  // matching layouts) the operands are passed to BLAS directly with no copy.
+  //
+  // With the current algorithms this situation does not arise in practice:
+  // all library callers use the bool overload below (NoTrans/Trans only),
+  // and the complex conjugate-transpose products (e.g., gramians) call the
+  // pointer-based Blas<Scalar,ExecSpace> functions directly.  The copy path
+  // is kept so that ConjTrans works for any combination of layouts for
+  // future capabilities.
   template <typename ViewA, typename ViewB, typename ViewC>
   void
   gemm(const BlasOp op_a, const BlasOp op_b,
