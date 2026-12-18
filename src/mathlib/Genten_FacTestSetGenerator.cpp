@@ -438,4 +438,4 @@ bool  Genten::FacTestSetGenerator::genSpFromBoostedRndKtensor
     TensorT<SCALAR,DefaultHostExecutionSpace>  &  cDataTensor,          \
     KtensorT<SCALAR,DefaultHostExecutionSpace> &  cExpectedFactors) const;
 
-GENTEN_INST_SCALAR(INST_MACRO)
+GENTEN_INST_REAL_SCALAR(INST_MACRO)

@@ -332,8 +332,8 @@ namespace Genten {
     Kokkos::fence();
   }
 
-  // Same as above where trans_a/trans_b mean transpose (conjugate transpose
-  // for complex types)
+  // Same as above where trans_a/trans_b mean transpose (without conjugation
+  // for complex types, use BlasOp::ConjTrans above for that)
   template <typename ViewA, typename ViewB, typename ViewC>
   void
   gemm(const bool trans_a, const bool trans_b,
@@ -341,8 +341,8 @@ namespace Genten {
        const ViewA& A, const ViewB& B,
        const typename ViewC::non_const_value_type beta, const ViewC& C)
   {
-    gemm(trans_a ? BlasOp::ConjTrans : BlasOp::NoTrans,
-         trans_b ? BlasOp::ConjTrans : BlasOp::NoTrans,
+    gemm(trans_a ? BlasOp::Trans : BlasOp::NoTrans,
+         trans_b ? BlasOp::Trans : BlasOp::NoTrans,
          alpha, A, B, beta, C);
   }
 

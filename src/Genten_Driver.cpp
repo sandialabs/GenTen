@@ -600,4 +600,4 @@ driver(const DistTensorContext<ttb_real,ExecSpace>& dtc,
     PerfHistory& history,                                               \
     std::ostream& os);
 
-GENTEN_INST(INST_MACRO)
+GENTEN_INST_REAL(INST_MACRO)

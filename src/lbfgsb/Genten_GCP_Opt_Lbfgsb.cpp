@@ -299,4 +299,4 @@ void gcp_opt_lbfgsb(const TensorT<ttb_real,ExecSpace>& x, KtensorT<ttb_real,Exec
     const AlgParams& algParms,                                          \
     PerfHistory& history);
 
-GENTEN_INST(INST_MACRO)
+GENTEN_INST_REAL(INST_MACRO)

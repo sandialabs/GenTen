@@ -151,6 +151,15 @@ struct DistContext {
       return MPI_CHAR;
     }
 
+    // Kokkos::complex<T> has the same layout as T _Complex
+    if (std::is_same<T, Kokkos::complex<double>>::value) {
+      return MPI_C_DOUBLE_COMPLEX;
+    }
+
+    if (std::is_same<T, Kokkos::complex<float>>::value) {
+      return MPI_C_FLOAT_COMPLEX;
+    }
+
     std::stringstream ss;
     ss << "Not able to convert type "
 #ifdef HAVE_BOOST

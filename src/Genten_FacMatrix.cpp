@@ -207,7 +207,7 @@ convertToCol(ttb_indx nr, ttb_indx nc, ttb_real * cvec) const
 
 template <typename ttb_real, typename ExecSpace>
 bool Genten::FacMatrixT<ttb_real,ExecSpace>::
-isEqual(const Genten::FacMatrixT<ttb_real,ExecSpace> & b, ttb_real tol) const
+isEqual(const Genten::FacMatrixT<ttb_real,ExecSpace> & b, magnitude_type tol) const
 {
   // Check for equal sizes first
   if ((data.extent(0) != b.data.extent(0)) ||
@@ -570,6 +570,8 @@ firstGreaterSortedIncreasing(ttb_real r, ttb_indx c) const
   const ttb_indx nrows = data.extent(0);
   const ttb_indx ncols = data.extent(1);
 
+  // Values are compared by their real parts (they should be real)
+  using Genten::real;
   ttb_indx least = 0;
   const ttb_real *base = ptr();
   base += c;
@@ -579,7 +581,7 @@ firstGreaterSortedIncreasing(ttb_real r, ttb_indx c) const
     do {
       trips++;
       midi = (mini+maxi) /2;
-      if (r > base[ncols*(midi)]) {
+      if (real(r) > real(base[ncols*(midi)])) {
         mini = midi +1; // overflow never a problem if ttb_indx is unsigned
       } else {
         maxi = midi -1; // must be guarded against underflow elsewhere
@@ -592,7 +594,7 @@ firstGreaterSortedIncreasing(ttb_real r, ttb_indx c) const
     // cleanup from all cases:
     least = (maxi>= mini) ? mini : maxi;
   }
-  while (least < nrows-1 && base[ncols*least] < r) {
+  while (least < nrows-1 && real(base[ncols*least]) < real(r)) {
     least++;
   }
   return least;
@@ -654,9 +656,10 @@ template <typename ExecSpace, typename View, typename Norms,
           unsigned TeamSize, unsigned VectorSize>
 struct ColNormsKernel {
   typedef typename View::non_const_value_type ttb_real;
+  typedef magnitude_t<ttb_real> mag_type;
   typedef Kokkos::TeamPolicy <ExecSpace> Policy;
   typedef typename Policy::member_type TeamMember;
-  typedef Kokkos::View< ttb_real**, Kokkos::LayoutRight, typename ExecSpace::scratch_memory_space , Kokkos::MemoryUnmanaged > TmpScratchSpace;
+  typedef Kokkos::View< mag_type**, Kokkos::LayoutRight, typename ExecSpace::scratch_memory_space , Kokkos::MemoryUnmanaged > TmpScratchSpace;
 
   const View& data;
   const Norms& norms;
@@ -699,6 +702,7 @@ struct ColNormsKernel_Inf
                           TeamSize,VectorSize>
 {
   typedef typename View::non_const_value_type ttb_real;
+  typedef magnitude_t<ttb_real> mag_type;
   typedef ColNormsKernel<ExecSpace,View,Norms,RowBlockSize,ColBlockSize,
                          TeamSize,VectorSize> Base;
 
@@ -710,8 +714,8 @@ struct ColNormsKernel_Inf
   {
     // nj.value == Nj_ if Nj_ > 0 and nj_ otherwise
     Kokkos::Impl::integral_nonzero_constant<unsigned, Nj> nj(nj_);
-    ttb_real *norms_j = &(this->norms[j_block]);
-    ttb_real *tmp_i = &(this->tmp(this->team_index,0));
+    mag_type *norms_j = &(this->norms[j_block]);
+    mag_type *tmp_i = &(this->tmp(this->team_index,0));
 
     this->team.team_barrier();
 
@@ -728,7 +732,7 @@ struct ColNormsKernel_Inf
         Kokkos::parallel_for(Kokkos::ThreadVectorRange(this->team,unsigned(nj.value)),
                              [&] (const unsigned& jj)
         {
-          auto d = std::fabs(data_ij[jj]);
+          auto d = ScalarTraits<ttb_real>::abs(data_ij[jj]);
           if (d > tmp_i[jj]) tmp_i[jj] = d;
         });
       }
@@ -738,7 +742,7 @@ struct ColNormsKernel_Inf
 
     if (this->team_index == 0) {
       for (unsigned ii=1; ii<TeamSize; ++ii) {
-        ttb_real *tmp_ii = &(this->tmp(ii,0));
+        mag_type *tmp_ii = &(this->tmp(ii,0));
         Kokkos::parallel_for(Kokkos::ThreadVectorRange(this->team,unsigned(nj.value)),
                              [&] (const unsigned& jj)
         {
@@ -751,13 +755,13 @@ struct ColNormsKernel_Inf
       {
         // Unfortunately there is no "atomic_max()", so we have to
         // implement it using compare_and_exchange
-        ttb_real prev_val = norms_j[jj];
-        ttb_real val = tmp_i[jj];
+        mag_type prev_val = norms_j[jj];
+        mag_type val = tmp_i[jj];
         bool keep_going = true;
         while (prev_val < val && keep_going) {
 
           // Replace norms[j] with val when norms[j] == prev_val
-          ttb_real next_val =
+          mag_type next_val =
             Kokkos::atomic_compare_exchange(&norms_j[jj], prev_val, val);
 
           // When prev_val == next_val, the exchange happened and we
@@ -780,6 +784,7 @@ struct ColNormsKernel_1
                           TeamSize,VectorSize>
 {
   typedef typename View::non_const_value_type ttb_real;
+  typedef magnitude_t<ttb_real> mag_type;
   typedef ColNormsKernel<ExecSpace,View,Norms,RowBlockSize,ColBlockSize,
                          TeamSize,VectorSize> Base;
 
@@ -791,8 +796,8 @@ struct ColNormsKernel_1
   {
     // nj.value == Nj_ if Nj_ > 0 and nj_ otherwise
     Kokkos::Impl::integral_nonzero_constant<unsigned, Nj> nj(nj_);
-    ttb_real *norms_j = &(this->norms[j_block]);
-    ttb_real *tmp_i = &(this->tmp(this->team_index,0));
+    mag_type *norms_j = &(this->norms[j_block]);
+    mag_type *tmp_i = &(this->tmp(this->team_index,0));
 
     this->team.team_barrier();
 
@@ -809,7 +814,7 @@ struct ColNormsKernel_1
         Kokkos::parallel_for(Kokkos::ThreadVectorRange(this->team,unsigned(nj.value)),
                              [&] (const unsigned& jj)
         {
-          tmp_i[jj] += std::fabs(data_ij[jj]);
+          tmp_i[jj] += ScalarTraits<ttb_real>::abs(data_ij[jj]);
         });
       }
     }
@@ -818,7 +823,7 @@ struct ColNormsKernel_1
 
     if (this->team_index == 0) {
       for (unsigned ii=1; ii<TeamSize; ++ii) {
-        ttb_real *tmp_ii = &(this->tmp(ii,0));
+        mag_type *tmp_ii = &(this->tmp(ii,0));
         Kokkos::parallel_for(Kokkos::ThreadVectorRange(this->team,unsigned(nj.value)),
                              [&] (const unsigned& jj)
         {
@@ -845,6 +850,7 @@ struct ColNormsKernel_2
                           TeamSize,VectorSize>
 {
   typedef typename View::non_const_value_type ttb_real;
+  typedef magnitude_t<ttb_real> mag_type;
   typedef ColNormsKernel<ExecSpace,View,Norms,RowBlockSize,ColBlockSize,
                          TeamSize,VectorSize> Base;
 
@@ -856,8 +862,8 @@ struct ColNormsKernel_2
   {
     // nj.value == Nj_ if Nj_ > 0 and nj_ otherwise
     Kokkos::Impl::integral_nonzero_constant<unsigned, Nj> nj(nj_);
-    ttb_real *norms_j = &(this->norms[j_block]);
-    ttb_real *tmp_i = &(this->tmp(this->team_index,0));
+    mag_type *norms_j = &(this->norms[j_block]);
+    mag_type *tmp_i = &(this->tmp(this->team_index,0));
 
     this->team.team_barrier();
 
@@ -874,8 +880,7 @@ struct ColNormsKernel_2
         Kokkos::parallel_for(Kokkos::ThreadVectorRange(this->team,unsigned(nj.value)),
                              [&] (const unsigned& jj)
         {
-          auto d = data_ij[jj];
-          tmp_i[jj] += d*d;
+          tmp_i[jj] += ScalarTraits<ttb_real>::abs2(data_ij[jj]);
         });
       }
     }
@@ -884,7 +889,7 @@ struct ColNormsKernel_2
 
     if (this->team_index == 0) {
       for (unsigned ii=1; ii<TeamSize; ++ii) {
-        ttb_real *tmp_ii = &(this->tmp(ii,0));
+        mag_type *tmp_ii = &(this->tmp(ii,0));
         Kokkos::parallel_for(Kokkos::ThreadVectorRange(this->team,unsigned(nj.value)),
                              [&] (const unsigned& jj)
         {
@@ -904,12 +909,31 @@ struct ColNormsKernel_2
 };
 
 template <typename ExecSpace, unsigned ColBlockSize,
-          typename ViewType, typename NormT, typename ttb_real>
+          typename ViewType, typename NormT, typename mag_type>
 void colNorms_kernel(
   const ViewType& data, Genten::NormType normtype,
-  const NormT& norms, ttb_real minval,
+  const NormT& norms, mag_type minval,
   const ProcessorMap::FacMap* pmap = nullptr)
 {
+  // The norms are computed in the magnitude (real) type, which for complex
+  // scalars requires a temporary
+  using ttb_real = typename ViewType::non_const_value_type;
+  static_assert(std::is_same_v<mag_type, magnitude_t<ttb_real>>);
+  if constexpr (!std::is_same_v<typename NormT::non_const_value_type,
+                                mag_type>) {
+    Kokkos::View<mag_type*,ExecSpace> mag_norms("mag_norms", norms.extent(0));
+    colNorms_kernel<ExecSpace,ColBlockSize>(data, normtype, mag_norms, minval,
+                                            pmap);
+    Kokkos::parallel_for("Genten::FacMatrix::colNorms_copy",
+                         Kokkos::RangePolicy<ExecSpace>(0,norms.extent(0)),
+                         KOKKOS_LAMBDA(const ttb_indx j)
+    {
+      norms(j) = mag_norms(j);
+    });
+    return;
+  }
+  else {
+
   // Compute team and vector sizes, depending on the architecture
   const bool is_gpu = Genten::is_gpu_space<ExecSpace>::value;
   const unsigned VectorSize =
@@ -1017,6 +1041,7 @@ void colNorms_kernel(
     }
   }
   deep_copy(norms, norms_host);
+  }
 }
 
 }
@@ -1024,7 +1049,7 @@ void colNorms_kernel(
 
 template <typename ttb_real, typename ExecSpace>
 void Genten::FacMatrixT<ttb_real,ExecSpace>::
-colNorms(Genten::NormType normtype, Genten::ArrayT<ttb_real,ExecSpace> & norms, ttb_real minval) const
+colNorms(Genten::NormType normtype, Genten::ArrayT<ttb_real,ExecSpace> & norms, magnitude_type minval) const
 {
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::FacMatrix::colNorms");
@@ -1384,7 +1409,7 @@ rowScale(const Genten::ArrayT<ttb_real,ExecSpace> & v, bool inverse) const
 // random number generator in a special way.
 template <typename ttb_real, typename ExecSpace>
 void Genten::FacMatrixT<ttb_real,ExecSpace>::
-scaleRandomElements(ttb_real fraction, ttb_real scale, bool columnwise) const
+scaleRandomElements(magnitude_type fraction, ttb_real scale, bool columnwise) const
 {
 #if defined(_WIN32)
   Genten::error("Genten::FacMatrix::scaleRandomElements - not implemented on Windows");
@@ -1401,7 +1426,7 @@ scaleRandomElements(ttb_real fraction, ttb_real scale, bool columnwise) const
     Genten::error("Genten::FacMatrix::scaleRandomElements - columnwise not yet coded");
   } else {
     ttb_indx tot = nrows * ncols;
-    ttb_indx n = (ttb_indx) fraction * tot;
+    ttb_indx n = (ttb_indx) (fraction * tot);
     ttb_indx i=0,k=0;
     if (n < 1) { n =1; }
     // flags array so we don't count repeats twice toward fraction target
@@ -1466,7 +1491,8 @@ sum() const
 }
 
 template <typename ttb_real, typename ExecSpace>
-ttb_real Genten::FacMatrixT<ttb_real,ExecSpace>::
+typename Genten::FacMatrixT<ttb_real,ExecSpace>::magnitude_type
+Genten::FacMatrixT<ttb_real,ExecSpace>::
 norm() const
 {
 #ifdef HAVE_CALIPER
@@ -1476,17 +1502,17 @@ norm() const
   const ttb_indx nrows = data.extent(0);
   const ttb_indx ncols = data.extent(1);
 
-  ttb_real sum = 0;
+  magnitude_type sum = 0;
   // for (ttb_indx i=0; i<nrows; ++i)
   //   for (ttb_indx j=0; j<ncols; ++j)
   //     sum += data(i,j);
   view_type d = data;
   Kokkos::parallel_reduce("Genten::FacMatrix::sum_kernel",
                           Kokkos::RangePolicy<ExecSpace>(0,nrows),
-                          KOKKOS_LAMBDA(const ttb_indx i, ttb_real& s)
+                          KOKKOS_LAMBDA(const ttb_indx i, magnitude_type& s)
   {
     for (ttb_indx j=0; j<ncols; ++j)
-      s += d(i,j) * d(i,j);
+      s += Genten::abs2(d(i,j));
   }, sum);
   Kokkos::fence();
   if (pmap != nullptr) {
@@ -1517,7 +1543,7 @@ sum(const UploType uplo) const
     {
       s += d(i,i);
       for (ttb_indx j=i+1; j<ncols; ++j)
-        s += ttb_real(2.0)*d(i,j);
+        s += ttb_real(2.0*Genten::real(d(i,j)));
     }, sum);
   }
   else {
@@ -1527,7 +1553,7 @@ sum(const UploType uplo) const
     {
       s += d(i,i);
       for (ttb_indx j=0; j<i; ++j)
-        s += ttb_real(2.0)*d(i,j);
+        s += ttb_real(2.0*Genten::real(d(i,j)));
     }, sum);
   }
   Kokkos::fence();
@@ -1539,7 +1565,8 @@ sum(const UploType uplo) const
 }
 
 template <typename ttb_real, typename ExecSpace>
-ttb_real Genten::FacMatrixT<ttb_real,ExecSpace>::
+typename Genten::FacMatrixT<ttb_real,ExecSpace>::magnitude_type
+Genten::FacMatrixT<ttb_real,ExecSpace>::
 normFsq() const
 {
 #ifdef HAVE_CALIPER
@@ -1549,17 +1576,17 @@ normFsq() const
   const ttb_indx nrows = data.extent(0);
   const ttb_indx ncols = data.extent(1);
 
-  ttb_real nrm = 0;
+  magnitude_type nrm = 0;
   // for (ttb_indx i=0; i<nrows; ++i)
   //   for (ttb_indx j=0; j<ncols; ++j)
   //     nrm += data(i,j)*data(i,j);
   view_type d = data;
   Kokkos::parallel_reduce("Genten::FacMatrix::normFsq_kernel",
                           Kokkos::RangePolicy<ExecSpace>(0,nrows),
-                          KOKKOS_LAMBDA(const ttb_indx i, ttb_real& s)
+                          KOKKOS_LAMBDA(const ttb_indx i, magnitude_type& s)
   {
     for (ttb_indx j=0; j<ncols; ++j)
-      s += d(i,j)*d(i,j);
+      s += Genten::abs2(d(i,j));
   }, nrm);
   Kokkos::fence();
 
@@ -2004,6 +2031,21 @@ innerprod(const Genten::FacMatrixT<ttb_real,ExecSpace>& A,
   }
 
   return ret;
+}
+
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
+conj() const
+{
+  if constexpr (is_complex_v<ttb_real>) {
+    auto data_1d = make_data_1d().values();
+    Kokkos::parallel_for("Genten::FacMatrix::conj",
+                         Kokkos::RangePolicy<ExecSpace>(0,data_1d.extent(0)),
+                         KOKKOS_LAMBDA(const ttb_indx i)
+    {
+      data_1d(i) = Genten::conj(data_1d(i));
+    });
+  }
 }
 
 template <typename ttb_real, typename ExecSpace>

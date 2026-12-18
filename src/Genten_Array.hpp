@@ -74,6 +74,7 @@ namespace Genten {
   public:
     typedef ExecSpace exec_space;
     typedef ttb_real value_type;
+    typedef magnitude_t<ttb_real> magnitude_type;
     typedef Kokkos::View<ttb_real*,Kokkos::LayoutRight,exec_space> view_type;
     typedef typename view_type::host_mirror_space::execution_space host_mirror_space;
     typedef ArrayT<ttb_real,host_mirror_space> HostMirror;
@@ -221,10 +222,10 @@ namespace Genten {
     //! @name Mathematical Operations
     //@{
 
-    //! @brief Return 2-norm
-    ttb_real norm(Genten::NormType ntype) const;
+    //! @brief Return the 1-, 2- or infinity-norm
+    magnitude_type norm(Genten::NormType ntype) const;
 
-    //! @brief Return dot product x'*y
+    //! @brief Return dot product x^H*y
     ttb_real dot(const ArrayT & y) const;
 
     //! @brief Return true if the two arrays are exactly equal.
@@ -239,7 +240,7 @@ namespace Genten {
     //!   max(1, fabs(x(i)), fabs(y(i))
     //!
     //!   for all i.
-    bool isEqual(const ArrayT & y, ttb_real tol) const;
+    bool isEqual(const ArrayT & y, magnitude_type tol) const;
 
     //! @brief x = a * x
     void times(ttb_real a) const;

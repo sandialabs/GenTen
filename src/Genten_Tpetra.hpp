@@ -43,6 +43,7 @@
 #include "CMakeInclude.h"
 #ifdef HAVE_TPETRA
 
+#include "TpetraCore_config.h"
 #include "Tpetra_Map.hpp"
 #include "Tpetra_MultiVector.hpp"
 #include "Tpetra_Import.hpp"
@@ -50,6 +51,30 @@
 #include "Tpetra_Details_makeOptimizedColMap.hpp"
 
 namespace Genten {
+
+// Whether Tpetra was (explicitly) instantiated on the scalar type T, which is
+// required for the Tpetra-based distributed algorithms.  Tpetra is often not
+// instantiated on complex types.
+template <typename T>
+inline constexpr bool tpetra_has_scalar_v =
+#ifdef HAVE_TPETRA_EXPLICIT_INSTANTIATION
+  false
+#ifdef HAVE_TPETRA_INST_DOUBLE
+  || std::is_same_v<T,double>
+#endif
+#ifdef HAVE_TPETRA_INST_FLOAT
+  || std::is_same_v<T,float>
+#endif
+#ifdef HAVE_TPETRA_INST_COMPLEX_DOUBLE
+  || std::is_same_v<T,Kokkos::complex<double>>
+#endif
+#ifdef HAVE_TPETRA_INST_COMPLEX_FLOAT
+  || std::is_same_v<T,Kokkos::complex<float>>
+#endif
+#else
+  true
+#endif
+  ;
 
 template <typename ExecSpace>
 using tpetra_node_type = Tpetra::KokkosCompat::KokkosDeviceWrapperNode<ExecSpace>;

@@ -934,7 +934,7 @@ void Genten::import_ktensor (std::ifstream & fIn,
       sErrMsg << "Genten::import_ktensor - error reading weight " << i;
       Genten::error(sErrMsg.str());
     }
-    if (daWeights[i] < 0.0)
+    if (Genten::real(daWeights[i]) < 0.0)
     {
       Genten::error("Genten::import_ktensor - factor weight cannot be negative");
     }

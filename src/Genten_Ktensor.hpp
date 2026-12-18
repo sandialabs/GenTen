@@ -64,6 +64,7 @@ public:
 
   typedef ExecSpace exec_space;
   typedef ttb_real value_type;
+  typedef magnitude_t<ttb_real> magnitude_type;
   typedef typename ArrayT<ttb_real,ExecSpace>::host_mirror_space host_mirror_space;
   typedef KtensorImpl<ttb_real,host_mirror_space> HostMirror;
 
@@ -173,7 +174,7 @@ public:
   // yield some columns with no raisins.
   // For large column sizes and good RNGs, there may be no difference.
   // For small column sizes, inappropriate fractions may generate a warning.
-  void scaleRandomElements(ttb_real fraction, ttb_real scale, bool columnwise) const;
+  void scaleRandomElements(magnitude_type fraction, ttb_real scale, bool columnwise) const;
 
   void setProcessorMap(const ProcessorMap* pmap_);
   const ProcessorMap* getProcessorMap() const { return pmap; }
@@ -280,7 +281,7 @@ public:
            ---------------------------------   < TOL .
            max(1, fabs(a(i,j)), fabs(b(i,j))
   */
-  bool isEqual(const KtensorImpl & b, ttb_real tol) const;
+  bool isEqual(const KtensorImpl & b, magnitude_type tol) const;
 
   // Return entry of constructed Ktensor.
   ttb_real entry(const IndxArrayT<ExecSpace> & subs) const;
@@ -304,11 +305,11 @@ public:
   void arrange(const IndxArray& permutation_indices) const;
 
   // Return the Frobenius norm squared (sum of squares of each tensor element).
-  ttb_real normFsq() const;
+  magnitude_type normFsq() const;
 
   // Return the Frobenius norm squared (sum of squares of each tensor element)
   // using specified weights array w
-  ttb_real normFsq(const ArrayT<ttb_real,ExecSpace> & w) const;
+  magnitude_type normFsq(const ArrayT<ttb_real,ExecSpace> & w) const;
 
   // Compute the Khatri-Rao product of the factors given by modes
   FacMatrixT<ttb_real,ExecSpace> khatrirao(const std::vector<ttb_indx>& modes) const;
@@ -522,6 +523,36 @@ KtensorT<ttb_real,ExecSpace> clone(const KtensorT<ttb_real,ExecSpace>& u)
     v.set_factor(i,mat);
   }
   return v;
+}
+
+// Ktensor with the complex conjugate of the weights and factor matrices of
+// u (a shallow copy of u for real scalar types)
+template <typename ttb_real, typename ExecSpace>
+KtensorT<ttb_real,ExecSpace> conj(const KtensorT<ttb_real,ExecSpace>& u)
+{
+  if constexpr (!is_complex_v<ttb_real>)
+    return u;
+  else {
+    const ttb_indx nd = u.ndims();
+    const ttb_indx nc = u.ncomponents();
+    KtensorT<ttb_real,ExecSpace> v(nc,nd,u.getProcessorMap());
+    auto conj_view = [](const auto& src, const auto& dst) {
+      Kokkos::parallel_for("Genten::Ktensor::conj",
+                           Kokkos::RangePolicy<ExecSpace>(0,src.span()),
+                           KOKKOS_LAMBDA(const ttb_indx i)
+      {
+        dst.data()[i] = Genten::conj(src.data()[i]);
+      });
+    };
+    for (ttb_indx i=0; i<nd; ++i) {
+      FacMatrixT<ttb_real,ExecSpace> mat(u[i].nRows(), nc);
+      conj_view(u[i].view(), mat.view());
+      v.set_factor(i,mat);
+    }
+    conj_view(u.weights().values(), v.weights().values());
+    v.setProcessorMap(u.getProcessorMap());
+    return v;
+  }
 }
 
 }

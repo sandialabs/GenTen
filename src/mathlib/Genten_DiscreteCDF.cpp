@@ -189,4 +189,4 @@ ttb_indx  Genten::DiscreteCDF<ttb_real>::getRandomSample (ttb_real  dRandomNumbe
 }
 
 #define INST_MACRO(SCALAR) template class Genten::DiscreteCDF<SCALAR>;
-GENTEN_INST_SCALAR(INST_MACRO)
+GENTEN_INST_REAL_SCALAR(INST_MACRO)
