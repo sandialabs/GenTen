@@ -292,4 +292,4 @@ namespace Genten {
 }
 
 #define INST_MACRO(SCALAR,SPACE) template class Genten::PCP_Model< Genten::SptensorT<SCALAR,SPACE> >;
-GENTEN_INST(INST_MACRO)
+GENTEN_INST_REAL(INST_MACRO)

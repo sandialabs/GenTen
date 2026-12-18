@@ -69,23 +69,75 @@
 //  INTERNAL METHODS WITH FILE SCOPE
 //----------------------------------------------------------------------
 
-//! Get type of file to be imported and the index base.
+//! Parse the tokens of a data type line.
 /*!
- *  Read and verify the data type line, a single keyword plus an optional
- *  designator of the index base.  The designator is either
- *  'indices-start-at-zero' or 'indices-start-at-one' (if missing then
- *  the default is to start at zero).
+ *  The data type line is a single keyword (e.g., 'tensor', 'sptensor',
+ *  'ktensor', 'matrix') followed by optional modifiers in any order:
+ *    - 'indices-start-at-zero' or 'indices-start-at-one' designates the
+ *      index base (if missing the default is to start at zero);
+ *    - 'complex' designates that each value is written as two numbers,
+ *      the real and imaginary parts.  This is a GenTen extension of the
+ *      Tensor Toolbox text format, which only supports real data.
+ *
+ *  @param[in] tokens  Tokens of the data type line.
+ *  @param[in] sMsgPrefix  Prefix for error messages.
+ *  @param[out] bStartAtZero  True if indices start with zero,
+ *                            false if indices start with one.
+ *  @param[out] bHasIndexBase  True if the index base was given.
+ *  @param[out] bComplex  True if the values are complex.
+ *  @throws string  If an unknown modifier is found.
+ */
+static void parse_type_modifiers (const std::vector<std::string> & tokens,
+                                  const char * const sMsgPrefix,
+                                  bool & bStartAtZero,
+                                  bool & bHasIndexBase,
+                                  bool & bComplex)
+{
+  bStartAtZero = true;
+  bHasIndexBase = false;
+  bComplex = false;
+  for (std::size_t i = 1; i < tokens.size(); ++i)
+  {
+    if (tokens[i] == "complex" && !bComplex)
+      bComplex = true;
+    else if (tokens[i] == "indices-start-at-zero" && !bHasIndexBase)
+    {
+      bStartAtZero = true;
+      bHasIndexBase = true;
+    }
+    else if (tokens[i] == "indices-start-at-one" && !bHasIndexBase)
+    {
+      bStartAtZero = false;
+      bHasIndexBase = true;
+    }
+    else
+    {
+      std::ostringstream  sErrMsg;
+      sErrMsg << sMsgPrefix << " - bad format for first line: word '"
+              << tokens[i] << "' must be 'indices-start-at-zero',"
+              << " 'indices-start-at-one' or 'complex', each given at"
+              << " most once";
+      Genten::error(sErrMsg.str());
+    }
+  }
+}
+
+//! Get type of file to be imported, the index base and whether it is complex.
+/*!
+ *  Read and verify the data type line (see parse_type_modifiers()).
  *
  *  @param[in] fIn  File stream pointing at start of data type header.
  *                  The file is not closed by this method.
  *  @param[out] sType  Data file type, which must be checked by the caller.
  *  @param[out] bStartAtZero  True if indices start with zero,
  *                            false if indices start with one.
+ *  @param[out] bComplex  True if the values are complex.
  *  @throws string  If file read error or unknown format.
  */
 static void  get_import_type (std::istream  & fIn,
                               std::string   & sType,
-                              bool     & bStartAtZero)
+                              bool     & bStartAtZero,
+                              bool     & bComplex)
 {
   std::string  s;
   if (Genten::getLineContent(fIn,s) == 0)
@@ -94,29 +146,109 @@ static void  get_import_type (std::istream  & fIn,
   }
   std::vector<std::string>  tokens;
   Genten::splitStr(s, tokens);
-  if (tokens.size() > 2)
+  if (tokens.size() == 0)
   {
     Genten::error("Genten::get_import_type - bad format for first line.");
   }
 
-  bStartAtZero = true;
-  if (tokens.size() == 2)
-  {
-    if (tokens[1].compare("indices-start-at-zero") == 0)
-      bStartAtZero = true;
-    else if (tokens[1].compare("indices-start-at-one") == 0)
-      bStartAtZero = false;
-    else
-    {
-      std::ostringstream  sErrMsg;
-      sErrMsg << "Genten::get_import_type - 2nd word on first line"
-              << " must be 'indices-start-at-zero' or 'indices-start-at-one'";
-      Genten::error(sErrMsg.str());
-    }
-  }
-
+  bool bHasIndexBase;
+  parse_type_modifiers(tokens, "Genten::get_import_type", bStartAtZero,
+                       bHasIndexBase, bComplex);
   sType = tokens[0];
   return;
+}
+
+//! Verify complex data in a file can be stored in the scalar type.
+/*!
+ *  Real data can be read into a complex scalar type (the imaginary parts
+ *  are zero), but complex data cannot be read into a real scalar type.
+ */
+template <typename ttb_real>
+static void check_import_complex (const bool bComplex,
+                                  const char * const sMsgPrefix)
+{
+  if (bComplex && !Genten::is_complex_v<ttb_real>)
+  {
+    std::ostringstream  sErrMsg;
+    sErrMsg << sMsgPrefix << " - file contains complex data, which cannot"
+            << " be read into the real scalar type "
+            << Genten::ScalarTypeTraits<ttb_real>::name
+            << " (choose a complex scalar type)";
+    Genten::error(sErrMsg.str());
+  }
+}
+
+//! Modifier written on the data type line for the scalar type.
+template <typename ttb_real>
+static const char* complex_modifier ()
+{
+  return Genten::is_complex_v<ttb_real> ? " complex" : "";
+}
+
+//! Read one value from a stream.
+/*!
+ *  If bComplex is true, two numbers are read, the real and imaginary
+ *  parts, otherwise one number is read.  check_import_complex() must have
+ *  verified bComplex is consistent with the scalar type.
+ *
+ *  @return  True if the value was read successfully.
+ */
+template <typename ttb_real>
+static bool read_value (std::istream & ss,
+                        ttb_real     & val,
+                        const bool     bComplex)
+{
+  if constexpr (Genten::is_complex_v<ttb_real>)
+  {
+    Genten::magnitude_t<ttb_real> re = 0, im = 0;
+    if (!(ss >> re))
+      return false;
+    if (bComplex && !(ss >> im))
+      return false;
+    val = ttb_real(re, im);
+    return true;
+  }
+  else
+  {
+    (void) bComplex;
+    return static_cast<bool>(ss >> val);
+  }
+}
+
+//! Parse one value from a character string, advancing the pointer.
+/*!
+ *  Like read_value(), but uses strtod for performance when reading large
+ *  sparse tensors.
+ */
+template <typename ttb_real>
+static ttb_real parse_value (char * & ss, const bool bComplex)
+{
+  if constexpr (Genten::is_complex_v<ttb_real>)
+  {
+    using mag_t = Genten::magnitude_t<ttb_real>;
+    const mag_t re = mag_t(std::strtod(ss, &ss));
+    const mag_t im = bComplex ? mag_t(std::strtod(ss, &ss)) : mag_t(0);
+    return ttb_real(re, im);
+  }
+  else
+  {
+    (void) bComplex;
+    return ttb_real(std::strtod(ss, &ss));
+  }
+}
+
+//! Write one value to a stream.
+/*!
+ *  Complex values are written as two numbers, the real and imaginary
+ *  parts, separated by a space.
+ */
+template <typename ttb_real>
+static void write_value (std::ostream & fOut, const ttb_real & val)
+{
+  if constexpr (Genten::is_complex_v<ttb_real>)
+    fOut << Genten::real(val) << " " << Genten::imag(val);
+  else
+    fOut << val;
 }
 
 // Determine whether the given stream only contains whitespace
@@ -233,11 +365,13 @@ void Genten::import_tensor (std::istream& fIn,
 {
   std::string  sType;
   bool    bStartAtZero;
-  get_import_type(fIn, sType, bStartAtZero);
+  bool    bComplex;
+  get_import_type(fIn, sType, bStartAtZero, bComplex);
   if (sType != "tensor")
   {
     Genten::error("Genten::import_tensor - data type header is not 'tensor'.");
   }
+  check_import_complex<ttb_real>(bComplex, "Genten::import_tensor");
   //TBD support bStartAtZero
 
   Genten::IndxArray  naModes(1);
@@ -258,13 +392,13 @@ void Genten::import_tensor (std::istream& fIn,
       Genten::error(sErrMsg.str());
     }
     std::istringstream ss(s);
-    if (!(ss >> X[i]))
+    if (!read_value(ss, X[i], bComplex))
     {
       std::ostringstream  sErrMsg;
       sErrMsg << "Genten::import_tensor - error parsing element " << i;
       Genten::error(sErrMsg.str());
     }
-    if (ss.eof() == false)
+    if (ss.eof() == false && !is_white_space(ss))
     {
       std::ostringstream  sErrMsg;
       sErrMsg << "Genten::import_tensor - too many values"
@@ -343,7 +477,7 @@ void Genten::export_tensor (std::ostream & fOut,
     X = XX.switch_layout(Genten::TensorLayout::Left);
 
   // Write the data type header.
-  fOut << "tensor" << std::endl;
+  fOut << "tensor" << complex_modifier<ttb_real>() << std::endl;
 
   // Write the header lines containing sizes.
   fOut << X.ndims() << std::endl;
@@ -365,7 +499,8 @@ void Genten::export_tensor (std::ostream & fOut,
   // Write the elements, one per line.
   for (ttb_indx  i = 0; i < X.numel(); i++)
   {
-    fOut << X[i] << std::endl;
+    write_value(fOut, X[i]);
+    fOut << std::endl;
   }
 
   return;
@@ -453,7 +588,8 @@ void Genten::import_sptensor (std::istream& fIn,
   ttb_indx nnz = 0;
   std::vector< ttb_indx> dims;
   std::vector< ttb_indx> sub_row;
-  ttb_real val_row = 0.0;
+  ttb_real val_row = ttb_real(0.0);
+  bool bComplex = false;
   std::vector< std::vector<ttb_indx> > subs;
   std::vector< ttb_real > vals;
   bool compute_dims = true;
@@ -461,25 +597,12 @@ void Genten::import_sptensor (std::istream& fIn,
   // Get tensor dimensions and index base from header if we have one
   if (tokens[0] == "sptensor")
   {
-    if (tokens.size() > 2)
-    {
-      Genten::error("Genten::get_import_type - bad format for first line.");
-    }
-
-    if (tokens.size() == 2)
-    {
-      if (tokens[1].compare("indices-start-at-zero") == 0)
-        offset = 0;
-      else if (tokens[1].compare("indices-start-at-one") == 0)
-        offset = 1;
-      else
-      {
-        std::ostringstream  sErrMsg;
-        sErrMsg << "Genten::get_import_type - 2nd word on first line"
-                << " must be 'indices-start-at-zero' or 'indices-start-at-one'";
-        Genten::error(sErrMsg.str());
-      }
-    }
+    bool bStartAtZero, bHasIndexBase;
+    parse_type_modifiers(tokens, "Genten::import_sptensor", bStartAtZero,
+                         bHasIndexBase, bComplex);
+    if (bHasIndexBase)
+      offset = bStartAtZero ? 0 : 1;
+    check_import_complex<ttb_real>(bComplex, "Genten::import_sptensor");
 
     // Read the number of modes, dimensions, and number of nonzeros
     Genten::IndxArray  naModes(1);
@@ -500,7 +623,10 @@ void Genten::import_sptensor (std::istream& fIn,
     vals.reserve(naNnz[0]);
   }
 
-  // Otherwise this is the first nonzero and we compute the dimensions as we go
+  // Otherwise this is the first nonzero and we compute the dimensions as we go.
+  // Without a header, values are real (a complex tensor requires the header
+  // to designate it, since the number of modes is deduced from the number of
+  // columns).
   else
   {
     nModes = tokens.size()-1;
@@ -513,7 +639,7 @@ void Genten::import_sptensor (std::istream& fIn,
     }
     compute_dims = true;
     subs.push_back(sub_row);
-    val_row = std::stod(tokens[nModes]);
+    val_row = ttb_real(std::stod(tokens[nModes]));
     vals.push_back(val_row);
     ++nnz;
   }
@@ -531,7 +657,7 @@ void Genten::import_sptensor (std::istream& fIn,
       if (compute_dims)
         dims[i] = std::max(dims[i], sub_row[i]+1);
     }
-    val_row = std::strtod(ss, &ss);
+    val_row = parse_value<ttb_real>(ss, bComplex);
     subs.push_back(sub_row);
     vals.push_back(val_row);
   }
@@ -613,9 +739,10 @@ void Genten::export_sptensor (std::ostream& fOut,
 {
   // Write the data type header.
   if (bStartAtZero)
-    fOut << "sptensor" << std::endl;
+    fOut << "sptensor";
   else
-    fOut << "sptensor indices-start-at-one" << std::endl;
+    fOut << "sptensor indices-start-at-one";
+  fOut << complex_modifier<ttb_real>() << std::endl;
 
   // Write the header lines containing sizes.
   fOut << X.ndims() << std::endl;
@@ -645,7 +772,8 @@ void Genten::export_sptensor (std::ostream& fOut,
       else
         fOut << X.subscript(i,j) + 1 << " ";
     }
-    fOut << X.value(i) << std::endl;
+    write_value(fOut, X.value(i));
+    fOut << std::endl;
   }
 
   return;
@@ -726,11 +854,13 @@ void Genten::import_matrix (std::ifstream       & fIn,
 
   std::string  sType;
   bool    bStartAtZero;
-  get_import_type(fIn, sType, bStartAtZero);
+  bool    bComplex;
+  get_import_type(fIn, sType, bStartAtZero, bComplex);
   if ((sType != "facmatrix") && (sType != "matrix"))
   {
     Genten::error("Genten::import_matrix - data type header is not 'matrix'.");
   }
+  check_import_complex<ttb_real>(bComplex, "Genten::import_matrix");
   //TBD support bStartAtZero
 
   // Process second and third lines.
@@ -762,7 +892,7 @@ void Genten::import_matrix (std::ifstream       & fIn,
     std::istringstream ss(s);
     for (ttb_indx  j = 0; j < nCols; j++)
     {
-      if (!(ss >> X.entry(i,j)))
+      if (!read_value(ss, X.entry(i,j), bComplex))
       {
         std::ostringstream  sErrMsg;
         sErrMsg << "Genten::import_matrix - error reading column " << j
@@ -819,7 +949,7 @@ void Genten::export_matrix (      std::ofstream  & fOut,
   }
 
   // Write the data type header.
-  fOut << "matrix" << std::endl;
+  fOut << "matrix" << complex_modifier<ttb_real>() << std::endl;
 
   // Write the number of modes and size of each mode,
   // consistent with Matlab Genten.
@@ -840,7 +970,7 @@ void Genten::export_matrix (      std::ofstream  & fOut,
     {
       if (j > 0)
         fOut << " ";
-      fOut << X.entry(i,j);
+      write_value(fOut, X.entry(i,j));
     }
     fOut << std::endl;
   }
@@ -855,7 +985,7 @@ void Genten::print_matrix (const Genten::FacMatrixT<ttb_real,ExecSpace> & X,
 {
   fOut << "-----------------------------------" << std::endl;
   if (name.empty())
-    fOut << "matrix" << std::endl;
+    fOut << "matrix" << complex_modifier<ttb_real>() << std::endl;
   else
     fOut << name << std::endl;
   fOut << "-----------------------------------" << std::endl;
@@ -902,11 +1032,13 @@ void Genten::import_ktensor (std::ifstream & fIn,
 
   std::string  sType;
   bool    bStartAtZero;
-  get_import_type(fIn, sType, bStartAtZero);
+  bool    bComplex;
+  get_import_type(fIn, sType, bStartAtZero, bComplex);
   if (sType != "ktensor")
   {
     Genten::error("Genten::import_ktensor - data type header is not 'ktensor'.");
   }
+  check_import_complex<ttb_real>(bComplex, "Genten::import_ktensor");
   //TBD support bStartAtZero
 
   Genten::IndxArray  naModes(1);
@@ -928,13 +1060,13 @@ void Genten::import_ktensor (std::ifstream & fIn,
   std::istringstream ss(s);
   for (ttb_indx  i = 0; i < naComps[0]; i++)
   {
-    if (!(ss >> daWeights[i]))
+    if (!read_value(ss, daWeights[i], bComplex))
     {
       std::ostringstream  sErrMsg;
       sErrMsg << "Genten::import_ktensor - error reading weight " << i;
       Genten::error(sErrMsg.str());
     }
-    if (daWeights[i] < 0.0)
+    if (Genten::real(daWeights[i]) < 0.0)
     {
       Genten::error("Genten::import_ktensor - factor weight cannot be negative");
     }
@@ -1005,7 +1137,7 @@ void Genten::export_ktensor (      std::ofstream & fOut,
   }
 
   // Write the data type header.
-  fOut << "ktensor" << std::endl;
+  fOut << "ktensor" << complex_modifier<ttb_real>() << std::endl;
 
   // Write the header lines containing sizes.
   fOut << X.ndims() << std::endl;
@@ -1030,7 +1162,7 @@ void Genten::export_ktensor (      std::ofstream & fOut,
   {
     if (i > 0)
       fOut << " ";
-    fOut << X.weights(i);
+    write_value(fOut, X.weights(i));
   }
   fOut << std::endl;
 
@@ -1050,7 +1182,7 @@ void Genten::print_ktensor (const Genten::KtensorT<ttb_real,ExecSpace>& X,
 {
   fOut << "-----------------------------------" << std::endl;
   if (name.empty())
-    fOut << "ktensor" << std::endl;
+    fOut << "ktensor" << complex_modifier<ttb_real>() << std::endl;
   else
     fOut << name << std::endl;
   fOut << "-----------------------------------" << std::endl;

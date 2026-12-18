@@ -452,4 +452,4 @@ namespace Genten {
     PerfHistory& perfInfo,                                              \
     std::ostream& out);
 
-GENTEN_INST(INST_MACRO)
+GENTEN_INST_REAL(INST_MACRO)

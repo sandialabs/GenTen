@@ -119,6 +119,17 @@ namespace Genten {
 // Call MACRO(ARG,SCALAR) for each scalar type the library is instantiated on
 #define GENTEN_FOR_EACH_SCALAR_TYPE(MACRO,ARG) @GENTEN_FOR_EACH_SCALAR_TYPE_BODY@
 
+// Call MACRO(ARG,SCALAR) for each real scalar type the library is
+// instantiated on (for code that only supports real types)
+#define GENTEN_FOR_EACH_REAL_SCALAR_TYPE(MACRO,ARG) @GENTEN_FOR_EACH_REAL_SCALAR_TYPE_BODY@
+
+// Call MACRO(ARG,SCALAR) for each complex scalar type the library is
+// instantiated on (expands to nothing if there are none)
+#define GENTEN_FOR_EACH_COMPLEX_SCALAR_TYPE(MACRO,ARG) @GENTEN_FOR_EACH_COMPLEX_SCALAR_TYPE_BODY@
+
+// Whether any complex scalar types are enabled
+#cmakedefine HAVE_COMPLEX_SCALAR_TYPES
+
 // Scalar types GenTen is instantiated on
 @GENTEN_HAVE_SCALAR_TYPE_DEFINES@
 

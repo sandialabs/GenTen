@@ -57,6 +57,7 @@ namespace Genten {
 
     typedef ExecSpace exec_space;
     typedef ttb_real value_type;
+    typedef magnitude_t<ttb_real> magnitude_type;
     typedef Kokkos::View<ttb_real*,exec_space> view_type;
     typedef KtensorT<ttb_real,exec_space> Ktensor_type;
 
@@ -126,7 +127,7 @@ namespace Genten {
         V.set_factor(i, A);
         offset += nr*nc;
       }
-      V.weights() = 1.0;
+      V.weights() = ttb_real(1.0);
       return V;
     }
 
@@ -207,7 +208,7 @@ namespace Genten {
       if (pmap == nullptr || pmap->gridSize() == 1) {
         reduce_func(KOKKOS_LAMBDA(const ttb_indx i, ttb_real& d)
         {
-          d += my_v(i)*xv(i);
+          d += Genten::conj(my_v(i))*xv(i);
         }, result, "Genten::KokkosVector::dot");
       }
       else {
@@ -221,7 +222,7 @@ namespace Genten {
                                   Kokkos::RangePolicy<exec_space>(n_beg,n_end),
                                   KOKKOS_LAMBDA(const ttb_indx j, ttb_real& d)
           {
-            d += my_v(j)*xv(j);
+            d += Genten::conj(my_v(j))*xv(j);
           }, r);
           Kokkos::fence();
           r = pmap->facMap(i)->allReduce(r);
@@ -232,29 +233,30 @@ namespace Genten {
       return result;
     }
 
-    ttb_real norm() const
+    magnitude_type norm() const
     {
-      return std::sqrt(dot(*this));
+      return std::sqrt(normFsq());
     }
 
-    ttb_real normFsq() const
+    magnitude_type normFsq() const
     {
-      return dot(*this);
+      return Genten::real(dot(*this));
     }
 
-    ttb_real normInf() const
+    magnitude_type normInf() const
     {
+      using ST = ScalarTraits<ttb_real>;
       view_type my_v = v;
-      ttb_real result = -DBL_MAX;
+      magnitude_type result = -Kokkos::Experimental::finite_max_v<magnitude_type>;
       if (pmap == nullptr || pmap->gridSize() == 1) {
         Kokkos::parallel_reduce("Genten::KokkosVector::normInf",
                                 Kokkos::RangePolicy<exec_space>(0,v.extent(0)),
-                                KOKKOS_LAMBDA(const ttb_indx i, ttb_real& d)
+                                KOKKOS_LAMBDA(const ttb_indx i, magnitude_type& d)
         {
-          using std::abs;
-          if (abs(my_v(i)) > d)
-            d = abs(my_v(i));
-        }, Kokkos::Max<ttb_real>(result));
+          const magnitude_type a = ST::abs(my_v(i));
+          if (a > d)
+            d = a;
+        }, Kokkos::Max<magnitude_type>(result));
       }
       else {
         ttb_indx n_beg = 0;
@@ -262,15 +264,15 @@ namespace Genten {
         for (ttb_indx i=0; i<nd; ++i) {
           n_beg = n_end;
           n_end = n_end + sz[i]*nc;
-          ttb_real r = -DBL_MAX;
+          magnitude_type r = -Kokkos::Experimental::finite_max_v<magnitude_type>;
           Kokkos::parallel_reduce("Genten::KokkosVector::normInf",
                                   Kokkos::RangePolicy<exec_space>(n_beg,n_end),
-                                  KOKKOS_LAMBDA(const ttb_indx j, ttb_real& d)
+                                  KOKKOS_LAMBDA(const ttb_indx j, magnitude_type& d)
           {
-            using std::abs;
-            if (abs(my_v(j)) > d)
-              d = abs(my_v(j));
-          }, Kokkos::Max<ttb_real>(r));
+            const magnitude_type a = ST::abs(my_v(j));
+            if (a > d)
+              d = a;
+          }, Kokkos::Max<magnitude_type>(r));
           Kokkos::fence();
           r = pmap->facMap(i)->allReduce(r, ProcessorMap::Max);
           if (r > result)

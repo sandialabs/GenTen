@@ -783,8 +783,12 @@ createKtensorUpdate(const TensorType& X,
   if (algParams.dist_update_method == Dist_Update_Method::AllReduce)
     dku = new KtensorAllReduceUpdate<ttb_real,exec_space>(u);
 #ifdef HAVE_TPETRA
-  else if (algParams.dist_update_method == Dist_Update_Method::Tpetra)
-    dku = new KtensorTpetraUpdate<ttb_real,exec_space>(X, u);
+  else if (algParams.dist_update_method == Dist_Update_Method::Tpetra) {
+    if constexpr (tpetra_has_scalar_v<ttb_real>)
+      dku = new KtensorTpetraUpdate<ttb_real,exec_space>(X, u);
+    else
+      Genten::error(std::string("Tpetra Ktensor update requires Tpetra to be instantiated on scalar type ") + ScalarTypeTraits<ttb_real>::name);
+  }
 #endif
    else if (algParams.dist_update_method == Dist_Update_Method::AllGatherReduce)
     dku = new KtensorAllGatherReduceUpdate<ttb_real,exec_space>(u);

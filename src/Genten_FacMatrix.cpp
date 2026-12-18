@@ -46,7 +46,7 @@
 #include "Genten_IndxArray.hpp"
 #include "Genten_FacMatrix.hpp"
 #include "Genten_FacMatArray.hpp"
-#include "Genten_MathLibs_Wpr.hpp"
+#include "Genten_Blas.hpp"
 #include "Genten_portability.hpp"
 #include "Kokkos_Random.hpp"
 #include "CMakeInclude.h"
@@ -148,8 +148,13 @@ scatter (const bool bUseMatlabRNG,
   {
     const ttb_indx seed = cRMT.genrnd_int32();
     Kokkos::Random_XorShift64_Pool<ExecSpace> rand_pool(seed);
-    ttb_real min_val = 0.0;
-    ttb_real max_val = 1.0;
+    // For complex types, the real and imaginary parts are each in [0,1)
+    ttb_real min_val = ttb_real(0.0);
+    ttb_real max_val;
+    if constexpr (is_complex_v<ttb_real>)
+      max_val = ttb_real(1.0, 1.0);
+    else
+      max_val = ttb_real(1.0);
     Kokkos::fill_random(data, rand_pool, min_val, max_val);
   }
   else
@@ -159,12 +164,17 @@ scatter (const bool bUseMatlabRNG,
     auto d = create_mirror_view(data);
     for (ttb_indx i=0; i<nrows; ++i) {
       for (ttb_indx j=0; j<ncols; ++j) {
-        ttb_real  dNextRan;
-        if (bUseMatlabRNG)
-          dNextRan = cRMT.genMatlabMT();
+        auto next = [&]() {
+          return bUseMatlabRNG ? cRMT.genMatlabMT() : cRMT.genrnd_double();
+        };
+        // For complex types, draw the real part then the imaginary part
+        if constexpr (is_complex_v<ttb_real>) {
+          const double re = next();
+          const double im = next();
+          d(i,j) = ttb_real(re, im);
+        }
         else
-          dNextRan = cRMT.genrnd_double();
-        d(i,j) = dNextRan;
+          d(i,j) = next();
       }
     }
     deep_copy(data, d);
@@ -207,7 +217,7 @@ convertToCol(ttb_indx nr, ttb_indx nc, ttb_real * cvec) const
 
 template <typename ttb_real, typename ExecSpace>
 bool Genten::FacMatrixT<ttb_real,ExecSpace>::
-isEqual(const Genten::FacMatrixT<ttb_real,ExecSpace> & b, ttb_real tol) const
+isEqual(const Genten::FacMatrixT<ttb_real,ExecSpace> & b, magnitude_type tol) const
 {
   // Check for equal sizes first
   if ((data.extent(0) != b.data.extent(0)) ||
@@ -333,42 +343,7 @@ plus(ttb_real a) const
 namespace Genten {
 namespace Impl {
 
-#if defined(LAPACK_FOUND)
-
-// Gramian implementation using gemm()
-template <typename ExecSpace, typename ViewC, typename ViewA>
-void gramianImpl(const ViewC& C, const ViewA& A, const bool full,
-                 const UploType uplo)
-{
-  const ttb_indx m = A.extent(0);
-  const ttb_indx n = A.extent(1);
-  const ttb_indx lda = A.stride(0);
-  const ttb_indx ldc = C.stride(0);
-
-  // We compute C = A'*A.  But since A is LayoutRight, and GEMM/SYRK
-  // assumes layout left we compute this as C' = A*A'.  Since SYRK writes
-  // C', uplo == Upper means we call SYRK with 'L', and vice versa.
-
-  //Genten::gemm('N','T',n,n,m,1.0,A.data(),lda,A.data(),lda,0.0,C.data(),ldc);
-  if (uplo == Upper) {
-    Genten::syrk('L','N',n,m,1.0,A.data(),lda,0.0,C.data(),ldc);
-    if (full) {
-      for (ttb_indx i=0; i<n; ++i)
-        for (ttb_indx j=i+1; j<n; j++)
-          C(j,i) = C(i,j);
-    }
-  }
-  else {
-    Genten::syrk('U','N',n,m,1.0,A.data(),lda,0.0,C.data(),ldc);
-    if (full) {
-      for (ttb_indx i=0; i<n; ++i)
-        for (ttb_indx j=0; j<i; j++)
-          C(j,i) = C(i,j);
-    }
-  }
-}
-
-#else
+#if !defined(LAPACK_FOUND)
 
 template <typename ExecSpace, typename ViewC, typename ViewA,
           unsigned ColBlockSize, unsigned RowBlockSize,
@@ -502,8 +477,7 @@ void gramian_kernel(const ViewC& C, const ViewA& A)
 }
 
 template <typename ExecSpace, typename ViewC, typename ViewA>
-void gramianImpl(const ViewC& C, const ViewA& A,
-                 const bool full, const UploType uplo)
+void gramianKernelImpl(const ViewC& C, const ViewA& A)
 {
   // Currently ignoring full/uplo since this kernel is just a backup anyway
   const ttb_indx n = A.extent(1);
@@ -523,221 +497,53 @@ void gramianImpl(const ViewC& C, const ViewA& A,
 
 #endif
 
-#if defined(KOKKOS_ENABLE_CUDA)
+// Gramian C = A^H*A using the BLAS
+template <typename ExecSpace, typename ViewC, typename ViewA>
+void gramianImpl(const ViewC& C, const ViewA& A, const bool full,
+                 const UploType uplo)
+{
+  using Scalar = typename ViewC::non_const_value_type;
 
-  // Gramian implementation for CUDA and double precision using cuBLAS
-  template <typename ExecSpace,
-            typename CT, typename ... CP,
-            typename AT, typename ... AP>
-  std::enable_if_t<
-    (is_cuda_space<ExecSpace>::value || is_sycl_space<ExecSpace>::value) &&
-    std::is_same<typename Kokkos::View<AT, AP...>::non_const_value_type, double>::value
-  >
-  gramianImpl(const Kokkos::View<CT,CP...>& C, const Kokkos::View<AT,AP...>& A,
-              const bool full, const UploType uplo)
-  {
-    const int m = A.extent(0);
-    const int n = A.extent(1);
-    const int lda = A.stride(0);
-    const int ldc = C.stride(0);
-    const double alpha = 1.0;
-    const double beta = 0.0;
-    cublasStatus_t status;
-
-    // We compute C = A'*A.  But since A is LayoutRight, and GEMM/SYRK
-    // assumes layout left we compute this as C = A*A'.  Since SYRK writes
-    // C', uplo == Upper means we call SYRK with 'L', and vice versa.
-
-    if (full) {
-      status = cublasDgemm(CublasHandle::get(), CUBLAS_OP_N, CUBLAS_OP_T, n, n, m,
-                           &alpha, A.data(), lda, A.data(), lda,
-                           &beta, C.data(), ldc);
-    }
-    else {
-      cublasFillMode_t cu_uplo =
-        uplo == Upper ? CUBLAS_FILL_MODE_LOWER : CUBLAS_FILL_MODE_UPPER;
-      status = cublasDsyrk(CublasHandle::get(), cu_uplo, CUBLAS_OP_N, n, m,
-                           &alpha, A.data(), lda, &beta, C.data(), ldc);
-    }
-    if (status != CUBLAS_STATUS_SUCCESS) {
-      std::stringstream ss;
-      ss << "Error!  cublasDgemm()/cublasDsyrk() failed with status "
-         << status;
-      std::cerr << ss.str() << std::endl;
-      throw ss.str();
-    }
+#if !defined(LAPACK_FOUND)
+  if constexpr (is_host_space<ExecSpace>::value && !is_complex_v<Scalar>) {
+    gramianKernelImpl<ExecSpace>(C,A);
+    return;
   }
-
-  // Gramian implementation for CUDA and single precision using cuBLAS
-  template <typename ExecSpace,
-            typename CT, typename ... CP,
-            typename AT, typename ... AP>
-  std::enable_if_t<
-    (is_cuda_space<ExecSpace>::value || is_sycl_space<ExecSpace>::value) &&
-    std::is_same<typename Kokkos::View<AT, AP...>::non_const_value_type, float>::value
-  >
-  gramianImpl(const Kokkos::View<CT,CP...>& C, const Kokkos::View<AT,AP...>& A,
-              const bool full, const UploType uplo)
-  {
-    const int m = A.extent(0);
-    const int n = A.extent(1);
-    const int lda = A.stride(0);
-    const int ldc = C.stride(0);
-    const float alpha = 1.0;
-    const float beta = 0.0;
-    cublasStatus_t status;
-
-    // We compute C = A'*A.  But since A is LayoutRight, and GEMM/SYRK
-    // assumes layout left we compute this as C = A*A'.  Since SYRK writes
-    // C', uplo == Upper means we call SYRK with 'L', and vice versa.
-
-    if (full) {
-      status = cublasSgemm(CublasHandle::get(), CUBLAS_OP_N, CUBLAS_OP_T, n, n, m,
-                           &alpha, A.data(), lda, A.data(), lda,
-                           &beta, C.data(), ldc);
-    }
-    else {
-      cublasFillMode_t cu_uplo =
-        uplo == Upper ? CUBLAS_FILL_MODE_LOWER : CUBLAS_FILL_MODE_UPPER;
-      status = cublasSsyrk(CublasHandle::get(), cu_uplo, CUBLAS_OP_N, n, m,
-                           &alpha, A.data(), lda, &beta, C.data(), ldc);
-    }
-    if (status != CUBLAS_STATUS_SUCCESS) {
-      std::stringstream ss;
-      ss << "Error!  cublasSgemm()/cublasSsyrk() failed with status "
-         << status;
-      std::cerr << ss.str() << std::endl;
-      throw ss.str();
-    }
-  }
-
 #endif
 
-#if defined(KOKKOS_ENABLE_HIP)
+  using blas = Blas<Scalar,ExecSpace>;
+  const ttb_indx m = A.extent(0);
+  const ttb_indx n = A.extent(1);
+  const ttb_indx lda = std::max<ttb_indx>(A.stride(0), 1);
+  const ttb_indx ldc = std::max<ttb_indx>(C.stride(0), 1);
 
-  // Gramian implementation for HIP and double precision using rocBLAS
-  template <typename ExecSpace,
-            typename CT, typename ... CP,
-            typename AT, typename ... AP>
-  std::enable_if_t<
-    is_hip_space<ExecSpace>::value &&
-    std::is_same<typename Kokkos::View<AT, AP...>::non_const_value_type, double>::value
-  >
-  gramianImpl(const Kokkos::View<CT,CP...>& C, const Kokkos::View<AT,AP...>& A,
-              const bool full, const UploType uplo)
-  {
-    const int m = A.extent(0);
-    const int n = A.extent(1);
-    const int lda = A.stride(0);
-    const int ldc = C.stride(0);
-    const double alpha = 1.0;
-    const double beta = 0.0;
-    rocblas_status status;
-
-    // We compute C = A'*A.  But since A is LayoutRight, and GEMM/SYRK
-    // assumes layout left we compute this as C = A*A'.  Since SYRK writes
-    // C', uplo == Upper means we call SYRK with 'L', and vice versa.
-
+  // We compute C = A^H*A.  But since A and C are LayoutRight, and the BLAS
+  // assume LayoutLeft, we compute C^T = A^T*conj(A) using the column-major
+  // matrix A^T.  Since SYRK/HERK writes C^T, uplo == Upper means we call
+  // it with Lower, and vice versa.
+  if (full && !is_host_space<ExecSpace>::value) {
+    // On the GPU use gemm to compute the full matrix
+    blas::gemm(BlasOp::NoTrans, BlasOp::ConjTrans, n, n, m,
+               Scalar(1.0), A.data(), lda, A.data(), lda,
+               Scalar(0.0), C.data(), ldc);
+  }
+  else {
+    blas::herk(uplo == Upper ? Lower : Upper, BlasOp::NoTrans, n, m,
+               magnitude_t<Scalar>(1.0), A.data(), lda,
+               magnitude_t<Scalar>(0.0), C.data(), ldc);
     if (full) {
-      status = rocblas_dgemm(RocblasHandle::get(), rocblas_operation_none, rocblas_operation_transpose, n, n, m,
-                           &alpha, A.data(), lda, A.data(), lda,
-                           &beta, C.data(), ldc);
-    }
-    else {
-      rocblas_fill roc_uplo =
-        uplo == Upper ? rocblas_fill_lower : rocblas_fill_upper;
-      status = rocblas_dsyrk(RocblasHandle::get(), roc_uplo, rocblas_operation_none, n, m,
-                           &alpha, A.data(), lda, &beta, C.data(), ldc);
-    }
-
-    if (status != rocblas_status_success) {
-      std::stringstream ss;
-      ss << "Error!  rocblas_dgemm()/rocblas_dsyrk() failed with status "
-         << status;
-      std::cerr << ss.str() << std::endl;
-      throw ss.str();
+      // C is host-accessible here
+      for (ttb_indx i=0; i<n; ++i) {
+        if (uplo == Upper)
+          for (ttb_indx j=i+1; j<n; j++)
+            C(j,i) = Genten::conj(C(i,j));
+        else
+          for (ttb_indx j=0; j<i; j++)
+            C(j,i) = Genten::conj(C(i,j));
+      }
     }
   }
-
-  // Gramian implementation for HIP and single precision using rocBLAS
-  template <typename ExecSpace,
-            typename CT, typename ... CP,
-            typename AT, typename ... AP>
-  typename std::enable_if<
-    is_hip_space<ExecSpace>::value &&
-    std::is_same<typename Kokkos::View<AT, AP...>::non_const_value_type, float>::value
-  >::type
-  gramianImpl(const Kokkos::View<CT,CP...>& C, const Kokkos::View<AT,AP...>& A,
-              const bool full, const UploType uplo)
-  {
-    const int m = A.extent(0);
-    const int n = A.extent(1);
-    const int lda = A.stride(0);
-    const int ldc = C.stride(0);
-    const float alpha = 1.0;
-    const float beta = 0.0;
-    rocblas_status status;
-
-    // We compute C = A'*A.  But since A is LayoutRight, and GEMM/SYRK
-    // assumes layout left we compute this as C = A*A'.  Since SYRK writes
-    // C', uplo == Upper means we call SYRK with 'L', and vice versa.
-
-    if (full) {
-      status = rocblas_sgemm(RocblasHandle::get(), rocblas_operation_none, rocblas_operation_transpose, n, n, m,
-                           &alpha, A.data(), lda, A.data(), lda,
-                           &beta, C.data(), ldc);
-    }
-    else {
-      rocblas_fill roc_uplo =
-        uplo == Upper ? rocblas_fill_lower : rocblas_fill_upper;
-      status = rocblas_ssyrk(RocblasHandle::get(), roc_uplo, rocblas_operation_none, n, m,
-                           &alpha, A.data(), lda, &beta, C.data(), ldc);
-    }
-
-    if (status != rocblas_status_success) {
-      std::stringstream ss;
-      ss << "Error!  rocblas_sgemm()/rocblas_ssyrk() failed with status "
-         << status;
-      std::cerr << ss.str() << std::endl;
-      throw ss.str();
-    }
-  }
-
-#endif
-
-#if defined(KOKKOS_ENABLE_SYCL)
-
-  // Gramian implementation for CUDA and double precision using cuBLAS
-  template <typename ExecSpace,
-            typename CT, typename ... CP,
-            typename AT, typename ... AP>
-  std::enable_if_t< is_sycl_space<ExecSpace>::value >
-  gramianImpl(const Kokkos::View<CT,CP...>& C, const Kokkos::View<AT,AP...>& A,
-              const bool full, const UploType uplo)
-  {
-    if (full)
-      Genten::gemm(true, false, 1.0, A, A, 0.0, C);
-    else {
-      // We compute C = A'*A.  But since A is LayoutRight, and GEMM/SYRK
-      // assumes layout left we compute this as C = A*A'.  Since SYRK writes
-      // C', uplo == Upper means we call SYRK with 'L', and vice versa.
-      const std::int64_t m = A.extent(0);
-      const std::int64_t n = A.extent(1);
-      const std::int64_t lda = A.stride(0);
-      const std::int64_t ldc = C.stride(0);
-      const ttb_real alpha = 1.0;
-      const ttb_real beta = 0.0;
-      oneapi::mkl::uplo mkl_uplo =
-        uplo == Upper ? oneapi::mkl::uplo::lower : oneapi::mkl::uplo::upper;
-      ExecSpace space;
-      sycl::queue& q = space.sycl_queue();
-      oneapi::mkl::blas::column_major::syrk(
-        q, mkl_uplo, oneapi::mkl::transpose::nontrans, n, m, alpha,
-        A.data(), lda, beta, C.data(), ldc);
-    }
-  }
-
-#endif
+}
 
 }
 }
@@ -774,6 +580,8 @@ firstGreaterSortedIncreasing(ttb_real r, ttb_indx c) const
   const ttb_indx nrows = data.extent(0);
   const ttb_indx ncols = data.extent(1);
 
+  // Values are compared by their real parts (they should be real)
+  using Genten::real;
   ttb_indx least = 0;
   const ttb_real *base = ptr();
   base += c;
@@ -783,7 +591,7 @@ firstGreaterSortedIncreasing(ttb_real r, ttb_indx c) const
     do {
       trips++;
       midi = (mini+maxi) /2;
-      if (r > base[ncols*(midi)]) {
+      if (real(r) > real(base[ncols*(midi)])) {
         mini = midi +1; // overflow never a problem if ttb_indx is unsigned
       } else {
         maxi = midi -1; // must be guarded against underflow elsewhere
@@ -796,7 +604,7 @@ firstGreaterSortedIncreasing(ttb_real r, ttb_indx c) const
     // cleanup from all cases:
     least = (maxi>= mini) ? mini : maxi;
   }
-  while (least < nrows-1 && base[ncols*least] < r) {
+  while (least < nrows-1 && real(base[ncols*least]) < real(r)) {
     least++;
   }
   return least;
@@ -858,9 +666,10 @@ template <typename ExecSpace, typename View, typename Norms,
           unsigned TeamSize, unsigned VectorSize>
 struct ColNormsKernel {
   typedef typename View::non_const_value_type ttb_real;
+  typedef magnitude_t<ttb_real> mag_type;
   typedef Kokkos::TeamPolicy <ExecSpace> Policy;
   typedef typename Policy::member_type TeamMember;
-  typedef Kokkos::View< ttb_real**, Kokkos::LayoutRight, typename ExecSpace::scratch_memory_space , Kokkos::MemoryUnmanaged > TmpScratchSpace;
+  typedef Kokkos::View< mag_type**, Kokkos::LayoutRight, typename ExecSpace::scratch_memory_space , Kokkos::MemoryUnmanaged > TmpScratchSpace;
 
   const View& data;
   const Norms& norms;
@@ -903,6 +712,7 @@ struct ColNormsKernel_Inf
                           TeamSize,VectorSize>
 {
   typedef typename View::non_const_value_type ttb_real;
+  typedef magnitude_t<ttb_real> mag_type;
   typedef ColNormsKernel<ExecSpace,View,Norms,RowBlockSize,ColBlockSize,
                          TeamSize,VectorSize> Base;
 
@@ -914,8 +724,8 @@ struct ColNormsKernel_Inf
   {
     // nj.value == Nj_ if Nj_ > 0 and nj_ otherwise
     Kokkos::Impl::integral_nonzero_constant<unsigned, Nj> nj(nj_);
-    ttb_real *norms_j = &(this->norms[j_block]);
-    ttb_real *tmp_i = &(this->tmp(this->team_index,0));
+    mag_type *norms_j = &(this->norms[j_block]);
+    mag_type *tmp_i = &(this->tmp(this->team_index,0));
 
     this->team.team_barrier();
 
@@ -932,7 +742,7 @@ struct ColNormsKernel_Inf
         Kokkos::parallel_for(Kokkos::ThreadVectorRange(this->team,unsigned(nj.value)),
                              [&] (const unsigned& jj)
         {
-          auto d = std::fabs(data_ij[jj]);
+          auto d = ScalarTraits<ttb_real>::abs(data_ij[jj]);
           if (d > tmp_i[jj]) tmp_i[jj] = d;
         });
       }
@@ -942,7 +752,7 @@ struct ColNormsKernel_Inf
 
     if (this->team_index == 0) {
       for (unsigned ii=1; ii<TeamSize; ++ii) {
-        ttb_real *tmp_ii = &(this->tmp(ii,0));
+        mag_type *tmp_ii = &(this->tmp(ii,0));
         Kokkos::parallel_for(Kokkos::ThreadVectorRange(this->team,unsigned(nj.value)),
                              [&] (const unsigned& jj)
         {
@@ -955,13 +765,13 @@ struct ColNormsKernel_Inf
       {
         // Unfortunately there is no "atomic_max()", so we have to
         // implement it using compare_and_exchange
-        ttb_real prev_val = norms_j[jj];
-        ttb_real val = tmp_i[jj];
+        mag_type prev_val = norms_j[jj];
+        mag_type val = tmp_i[jj];
         bool keep_going = true;
         while (prev_val < val && keep_going) {
 
           // Replace norms[j] with val when norms[j] == prev_val
-          ttb_real next_val =
+          mag_type next_val =
             Kokkos::atomic_compare_exchange(&norms_j[jj], prev_val, val);
 
           // When prev_val == next_val, the exchange happened and we
@@ -984,6 +794,7 @@ struct ColNormsKernel_1
                           TeamSize,VectorSize>
 {
   typedef typename View::non_const_value_type ttb_real;
+  typedef magnitude_t<ttb_real> mag_type;
   typedef ColNormsKernel<ExecSpace,View,Norms,RowBlockSize,ColBlockSize,
                          TeamSize,VectorSize> Base;
 
@@ -995,8 +806,8 @@ struct ColNormsKernel_1
   {
     // nj.value == Nj_ if Nj_ > 0 and nj_ otherwise
     Kokkos::Impl::integral_nonzero_constant<unsigned, Nj> nj(nj_);
-    ttb_real *norms_j = &(this->norms[j_block]);
-    ttb_real *tmp_i = &(this->tmp(this->team_index,0));
+    mag_type *norms_j = &(this->norms[j_block]);
+    mag_type *tmp_i = &(this->tmp(this->team_index,0));
 
     this->team.team_barrier();
 
@@ -1013,7 +824,7 @@ struct ColNormsKernel_1
         Kokkos::parallel_for(Kokkos::ThreadVectorRange(this->team,unsigned(nj.value)),
                              [&] (const unsigned& jj)
         {
-          tmp_i[jj] += std::fabs(data_ij[jj]);
+          tmp_i[jj] += ScalarTraits<ttb_real>::abs(data_ij[jj]);
         });
       }
     }
@@ -1022,7 +833,7 @@ struct ColNormsKernel_1
 
     if (this->team_index == 0) {
       for (unsigned ii=1; ii<TeamSize; ++ii) {
-        ttb_real *tmp_ii = &(this->tmp(ii,0));
+        mag_type *tmp_ii = &(this->tmp(ii,0));
         Kokkos::parallel_for(Kokkos::ThreadVectorRange(this->team,unsigned(nj.value)),
                              [&] (const unsigned& jj)
         {
@@ -1049,6 +860,7 @@ struct ColNormsKernel_2
                           TeamSize,VectorSize>
 {
   typedef typename View::non_const_value_type ttb_real;
+  typedef magnitude_t<ttb_real> mag_type;
   typedef ColNormsKernel<ExecSpace,View,Norms,RowBlockSize,ColBlockSize,
                          TeamSize,VectorSize> Base;
 
@@ -1060,8 +872,8 @@ struct ColNormsKernel_2
   {
     // nj.value == Nj_ if Nj_ > 0 and nj_ otherwise
     Kokkos::Impl::integral_nonzero_constant<unsigned, Nj> nj(nj_);
-    ttb_real *norms_j = &(this->norms[j_block]);
-    ttb_real *tmp_i = &(this->tmp(this->team_index,0));
+    mag_type *norms_j = &(this->norms[j_block]);
+    mag_type *tmp_i = &(this->tmp(this->team_index,0));
 
     this->team.team_barrier();
 
@@ -1078,8 +890,7 @@ struct ColNormsKernel_2
         Kokkos::parallel_for(Kokkos::ThreadVectorRange(this->team,unsigned(nj.value)),
                              [&] (const unsigned& jj)
         {
-          auto d = data_ij[jj];
-          tmp_i[jj] += d*d;
+          tmp_i[jj] += ScalarTraits<ttb_real>::abs2(data_ij[jj]);
         });
       }
     }
@@ -1088,7 +899,7 @@ struct ColNormsKernel_2
 
     if (this->team_index == 0) {
       for (unsigned ii=1; ii<TeamSize; ++ii) {
-        ttb_real *tmp_ii = &(this->tmp(ii,0));
+        mag_type *tmp_ii = &(this->tmp(ii,0));
         Kokkos::parallel_for(Kokkos::ThreadVectorRange(this->team,unsigned(nj.value)),
                              [&] (const unsigned& jj)
         {
@@ -1108,12 +919,31 @@ struct ColNormsKernel_2
 };
 
 template <typename ExecSpace, unsigned ColBlockSize,
-          typename ViewType, typename NormT, typename ttb_real>
+          typename ViewType, typename NormT, typename mag_type>
 void colNorms_kernel(
   const ViewType& data, Genten::NormType normtype,
-  const NormT& norms, ttb_real minval,
+  const NormT& norms, mag_type minval,
   const ProcessorMap::FacMap* pmap = nullptr)
 {
+  // The norms are computed in the magnitude (real) type, which for complex
+  // scalars requires a temporary
+  using ttb_real = typename ViewType::non_const_value_type;
+  static_assert(std::is_same_v<mag_type, magnitude_t<ttb_real>>);
+  if constexpr (!std::is_same_v<typename NormT::non_const_value_type,
+                                mag_type>) {
+    Kokkos::View<mag_type*,ExecSpace> mag_norms("mag_norms", norms.extent(0));
+    colNorms_kernel<ExecSpace,ColBlockSize>(data, normtype, mag_norms, minval,
+                                            pmap);
+    Kokkos::parallel_for("Genten::FacMatrix::colNorms_copy",
+                         Kokkos::RangePolicy<ExecSpace>(0,norms.extent(0)),
+                         KOKKOS_LAMBDA(const ttb_indx j)
+    {
+      norms(j) = mag_norms(j);
+    });
+    return;
+  }
+  else {
+
   // Compute team and vector sizes, depending on the architecture
   const bool is_gpu = Genten::is_gpu_space<ExecSpace>::value;
   const unsigned VectorSize =
@@ -1221,6 +1051,7 @@ void colNorms_kernel(
     }
   }
   deep_copy(norms, norms_host);
+  }
 }
 
 }
@@ -1228,7 +1059,7 @@ void colNorms_kernel(
 
 template <typename ttb_real, typename ExecSpace>
 void Genten::FacMatrixT<ttb_real,ExecSpace>::
-colNorms(Genten::NormType normtype, Genten::ArrayT<ttb_real,ExecSpace> & norms, ttb_real minval) const
+colNorms(Genten::NormType normtype, Genten::ArrayT<ttb_real,ExecSpace> & norms, magnitude_type minval) const
 {
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::FacMatrix::colNorms");
@@ -1588,7 +1419,7 @@ rowScale(const Genten::ArrayT<ttb_real,ExecSpace> & v, bool inverse) const
 // random number generator in a special way.
 template <typename ttb_real, typename ExecSpace>
 void Genten::FacMatrixT<ttb_real,ExecSpace>::
-scaleRandomElements(ttb_real fraction, ttb_real scale, bool columnwise) const
+scaleRandomElements(magnitude_type fraction, ttb_real scale, bool columnwise) const
 {
 #if defined(_WIN32)
   Genten::error("Genten::FacMatrix::scaleRandomElements - not implemented on Windows");
@@ -1605,7 +1436,7 @@ scaleRandomElements(ttb_real fraction, ttb_real scale, bool columnwise) const
     Genten::error("Genten::FacMatrix::scaleRandomElements - columnwise not yet coded");
   } else {
     ttb_indx tot = nrows * ncols;
-    ttb_indx n = (ttb_indx) fraction * tot;
+    ttb_indx n = (ttb_indx) (fraction * tot);
     ttb_indx i=0,k=0;
     if (n < 1) { n =1; }
     // flags array so we don't count repeats twice toward fraction target
@@ -1670,7 +1501,8 @@ sum() const
 }
 
 template <typename ttb_real, typename ExecSpace>
-ttb_real Genten::FacMatrixT<ttb_real,ExecSpace>::
+typename Genten::FacMatrixT<ttb_real,ExecSpace>::magnitude_type
+Genten::FacMatrixT<ttb_real,ExecSpace>::
 norm() const
 {
 #ifdef HAVE_CALIPER
@@ -1680,17 +1512,17 @@ norm() const
   const ttb_indx nrows = data.extent(0);
   const ttb_indx ncols = data.extent(1);
 
-  ttb_real sum = 0;
+  magnitude_type sum = 0;
   // for (ttb_indx i=0; i<nrows; ++i)
   //   for (ttb_indx j=0; j<ncols; ++j)
   //     sum += data(i,j);
   view_type d = data;
   Kokkos::parallel_reduce("Genten::FacMatrix::sum_kernel",
                           Kokkos::RangePolicy<ExecSpace>(0,nrows),
-                          KOKKOS_LAMBDA(const ttb_indx i, ttb_real& s)
+                          KOKKOS_LAMBDA(const ttb_indx i, magnitude_type& s)
   {
     for (ttb_indx j=0; j<ncols; ++j)
-      s += d(i,j) * d(i,j);
+      s += Genten::abs2(d(i,j));
   }, sum);
   Kokkos::fence();
   if (pmap != nullptr) {
@@ -1721,7 +1553,7 @@ sum(const UploType uplo) const
     {
       s += d(i,i);
       for (ttb_indx j=i+1; j<ncols; ++j)
-        s += ttb_real(2.0)*d(i,j);
+        s += ttb_real(2.0*Genten::real(d(i,j)));
     }, sum);
   }
   else {
@@ -1731,7 +1563,7 @@ sum(const UploType uplo) const
     {
       s += d(i,i);
       for (ttb_indx j=0; j<i; ++j)
-        s += ttb_real(2.0)*d(i,j);
+        s += ttb_real(2.0*Genten::real(d(i,j)));
     }, sum);
   }
   Kokkos::fence();
@@ -1743,7 +1575,8 @@ sum(const UploType uplo) const
 }
 
 template <typename ttb_real, typename ExecSpace>
-ttb_real Genten::FacMatrixT<ttb_real,ExecSpace>::
+typename Genten::FacMatrixT<ttb_real,ExecSpace>::magnitude_type
+Genten::FacMatrixT<ttb_real,ExecSpace>::
 normFsq() const
 {
 #ifdef HAVE_CALIPER
@@ -1753,17 +1586,17 @@ normFsq() const
   const ttb_indx nrows = data.extent(0);
   const ttb_indx ncols = data.extent(1);
 
-  ttb_real nrm = 0;
+  magnitude_type nrm = 0;
   // for (ttb_indx i=0; i<nrows; ++i)
   //   for (ttb_indx j=0; j<ncols; ++j)
   //     nrm += data(i,j)*data(i,j);
   view_type d = data;
   Kokkos::parallel_reduce("Genten::FacMatrix::normFsq_kernel",
                           Kokkos::RangePolicy<ExecSpace>(0,nrows),
-                          KOKKOS_LAMBDA(const ttb_indx i, ttb_real& s)
+                          KOKKOS_LAMBDA(const ttb_indx i, magnitude_type& s)
   {
     for (ttb_indx j=0; j<ncols; ++j)
-      s += d(i,j)*d(i,j);
+      s += Genten::abs2(d(i,j));
   }, nrm);
   Kokkos::fence();
 
@@ -1883,1083 +1716,79 @@ gemm(const bool trans_a, const bool trans_b, const ttb_real alpha,
 namespace Genten {
   namespace Impl {
 
+    // The functions below solve X*A = B for X, overwriting B, where A and B
+    // are LayoutRight.  Since the BLAS assume LayoutLeft, this is the same
+    // as solving A^T*X^T = B^T using the column-major matrices A^T and B^T.
+    // For symmetric/Hermitian A, A^T is symmetric/Hermitian with the
+    // opposite triangle stored (and is positive definite if A is), so we
+    // switch Upper/Lower.
+
+    // Positive definite solve.  Returns false if A is not positive definite.
     template <typename ViewA, typename ViewB>
     bool solveTransposeRHSImpl_SPD(const ViewA& A, const ViewB& B,
                                    const UploType ul)
     {
-      // On CPU, call Cholesky SPD solver
+      using Scalar = typename ViewB::non_const_value_type;
+      using ExecSpace = typename ViewB::execution_space;
       const ttb_indx nrows = B.extent(0);
       const ttb_indx ncols = B.extent(1);
-
-      // Switch Upper/Lower because we store row-wise and lapack assumes column
-      char uplo = ul == Upper ? 'L' : 'U';
-
-      return Genten::posv(uplo, ncols, nrows, A.data(), A.stride(0), B.data(), B.stride(0));
+      gt_assert(A.extent(0) == ncols);
+      gt_assert(A.extent(1) == ncols);
+      return Blas<Scalar,ExecSpace>::posv(
+        ul == Upper ? Lower : Upper, ncols, nrows,
+        A.data(), std::max<ttb_indx>(A.stride(0),1),
+        B.data(), std::max<ttb_indx>(B.stride(0),1));
     }
 
+    // Symmetric/Hermitian indefinite solve (host only)
     template <typename ViewA, typename ViewB>
     void solveTransposeRHSImpl_SID(const ViewA& A, const ViewB& B,
                                    const UploType ul)
     {
-      // On CPU, call symmetric, indefinite solver
+      using Scalar = typename ViewB::non_const_value_type;
+      using ExecSpace = typename ViewB::execution_space;
       const ttb_indx nrows = B.extent(0);
       const ttb_indx ncols = B.extent(1);
-
-      // Switch Upper/Lower because we store row-wise and lapack assumes column
-      char uplo = ul == Upper ? 'L' : 'U';
-
-      Genten::sysv(uplo, ncols, nrows, A.data(), A.stride(0), B.data(), B.stride(0));
+      gt_assert(A.extent(0) == ncols);
+      gt_assert(A.extent(1) == ncols);
+      Blas<Scalar,ExecSpace>::hesv(
+        ul == Upper ? Lower : Upper, ncols, nrows,
+        A.data(), std::max<ttb_indx>(A.stride(0),1),
+        B.data(), std::max<ttb_indx>(B.stride(0),1));
     }
 
+    // Solve with the full matrix A
     template <typename ViewA, typename ViewB>
     void solveTransposeRHSImpl(const ViewA& A, const ViewB& B,
                                const UploType ul,
-                               const AlgParams& algParams) {
-      // On CPU we use symmetric, indefinite solver instead of non-symmetric
-      // solver because it should be faster.
+                               const AlgParams& algParams)
+    {
+      using Scalar = typename ViewB::non_const_value_type;
+      using ExecSpace = typename ViewB::execution_space;
+      using blas = Blas<Scalar,ExecSpace>;
       const ttb_indx nrows = B.extent(0);
       const ttb_indx ncols = B.extent(1);
-
-      // Switch Upper/Lower because we store row-wise and lapack assumes column
-      char uplo = ul == Upper ? 'L' : 'U';
+      const ttb_indx lda = std::max<ttb_indx>(A.stride(0),1);
+      const ttb_indx ldb = std::max<ttb_indx>(B.stride(0),1);
+      gt_assert(A.extent(0) == ncols);
+      gt_assert(A.extent(1) == ncols);
 
       if (algParams.rank_def_solver) {
-        /*ttb_indx rank =*/ Genten::gelsy(ncols, ncols, nrows, A.data(), A.stride(0), B.data(), B.stride(0), algParams.rcond);
-        // if (rank < ncols) {
-        //   std::cout << "Matrix is not full rank!  Numerical rank = " << rank
-        //             << ", matrix order is " << ncols << std::endl;
-        // }
+        if constexpr (!is_host_space<ExecSpace>::value)
+          Genten::error("Rank-deficient solver not supported on the GPU!");
+        /*ttb_indx rank =*/ blas::gelsy(ncols, ncols, nrows, A.data(), lda,
+                                        B.data(), ldb, algParams.rcond);
+      }
+      else if constexpr (is_host_space<ExecSpace>::value) {
+        // On the CPU we use the symmetric/Hermitian indefinite solver instead
+        // of the general solver because it should be faster.
+        blas::hesv(ul == Upper ? Lower : Upper, ncols, nrows,
+                   A.data(), lda, B.data(), ldb);
       }
       else {
-        Genten::sysv(uplo, ncols, nrows, A.data(), A.stride(0), B.data(), B.stride(0));
+        blas::gesv(ncols, nrows, A.data(), lda, B.data(), ldb);
       }
     }
-
-#if defined(KOKKOS_ENABLE_CUDA)
-
-    template <typename AT, typename ... AP,
-              typename BT, typename ... BP>
-    std::enable_if_t<
-      (is_cuda_space<typename Kokkos::View<AT, AP...>::execution_space>::value ||
-       is_sycl_space<typename Kokkos::View<AT, AP...>::execution_space>::value) &&
-      (is_cuda_space<typename Kokkos::View<BT, BP...>::execution_space>::value ||
-       is_sycl_space<typename Kokkos::View<BT, BP...>::execution_space>::value) &&
-      std::is_same<
-        typename Kokkos::View<AT, BP...>::non_const_value_type, double
-      >::value,
-      bool
-    >
-    solveTransposeRHSImpl_SPD(const Kokkos::View<AT,AP...>& A,
-                              const Kokkos::View<BT,BP...>& B,
-                              const UploType ul)
-    {
-      using exec_space = typename Kokkos::View<AT, AP...>::execution_space;
-
-      const int m = B.extent(0);
-      const int n = B.extent(1);
-      const int lda = A.stride(0);
-      const int ldb = B.stride(0);
-      const cublasFillMode_t uplo = ul == Upper ? CUBLAS_FILL_MODE_LOWER : CUBLAS_FILL_MODE_UPPER;
-      cusolverStatus_t status;
-
-      gt_assert(int(A.extent(0)) == n);
-      gt_assert(int(A.extent(1)) == n);
-
-      // lwork is a host pointer, but info is a device pointer.  Go figure.
-      int lwork = 0;
-      status = cusolverDnDpotrf_bufferSize(CusolverHandle::get(), uplo, n, A.data(), lda, &lwork);
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnDpotrf_bufferSize() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-
-      Kokkos::View<double *, Kokkos::LayoutRight, exec_space> work("work", lwork);
-      Kokkos::View<int, Kokkos::LayoutRight, exec_space> info("info");
-      status = cusolverDnDpotrf(CusolverHandle::get(), uplo, n, A.data(), lda, work.data(),
-                                lwork, info.data());
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnDpotrf() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      auto info_host = create_mirror_view(info);
-      deep_copy(info_host, info);
-      if (info_host() < 0) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnDpotrf() info =  " << info_host();
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      if (info_host() > 0)
-        return false;  // Matrix is not SPD
-
-      status = cusolverDnDpotrs(CusolverHandle::get(), uplo, n, m, A.data(), lda,
-                                B.data(), ldb, info.data());
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnDpotrs() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      deep_copy(info_host, info);
-      if (info_host() != 0) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnDpotrs() info =  " << info_host();
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-
-      return true;
-    }
-
-    template <typename AT, typename ... AP,
-              typename BT, typename ... BP>
-    std::enable_if_t<
-      (is_cuda_space<typename Kokkos::View<AT, AP...>::execution_space>::value ||
-       is_sycl_space<typename Kokkos::View<AT, AP...>::execution_space>::value) &&
-      (is_cuda_space<typename Kokkos::View<BT, BP...>::execution_space>::value ||
-       is_sycl_space<typename Kokkos::View<BT, BP...>::execution_space>::value) &&
-      std::is_same<
-        typename Kokkos::View<AT, BP...>::non_const_value_type, double
-      >::value
-    >
-    solveTransposeRHSImpl_SID(const Kokkos::View<AT,AP...>& A,
-                              const Kokkos::View<BT,BP...>& B,
-                              const UploType ul)
-    {
-      // cusolverDnDsytrs does not appear to work yet, so error out
-      Genten::error("Symmetric, indefinite solve with Cuda is not fully implemented in cuSOLVER.  Instead you must use the option '--full-gram' to enable the non-symmetric solver.");
-#if 0
-      using exec_space = typename Kokkos::View<AT, AP...>::execution_space;
-
-      const int m = B.extent(0);
-      const int n = B.extent(1);
-      const int lda = A.stride(0);
-      const int ldb = B.stride(0);
-      const cublasFillMode_t uplo = ul == Upper ? CUBLAS_FILL_MODE_LOWER : CUBLAS_FILL_MODE_UPPER;
-      cusolverStatus_t status;
-
-      gt_assert(int(A.extent(0)) == n);
-      gt_assert(int(A.extent(1)) == n);
-
-      // lwork is a host pointer, but info is a device pointer.  Go figure.
-      int lwork = 0;
-      status = cusolverDnDsytrf_bufferSize(CusolverHandle::get(), n, A.data(), lda, &lwork);
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnDsytrf_bufferSize() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-
-      Kokkos::View<double*,Kokkos::LayoutRight,exec_space> work("work",lwork);
-      Kokkos::View<int*,Kokkos::LayoutRight,exec_space> piv("piv",n);
-      Kokkos::View<int,Kokkos::LayoutRight,exec_space> info("info");
-      status = cusolverDnDsytrf(CusolverHandle::get(), uplo, n, A.data(), lda, piv.data(),
-                                work.data(), lwork, info.data());
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnDsytrf() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      auto info_host = create_mirror_view(info);
-      deep_copy(info_host, info);
-      if (info_host() != 0) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnDsytrf() info =  " << info_host();
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-
-      status = cusolverDnDsytrs_bufferSize(CusolverHandle::get(), uplo, n, m, A.data(), lda,
-                                           piv.data(), B.data(), ldb, &lwork);
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnDsytrs_bufferSize() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      Kokkos::View<double*,Kokkos::LayoutRight,exec_space> work2("work2",lwork);
-      status = cusolverDnDsytrs(CusolverHandle::get(), uplo, n, m, A.data(), lda,
-                                piv.data(), B.data(), ldb, work2.data(), lwork,
-                                info.data());
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnDsytrs() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      deep_copy(info_host, info);
-      if (info_host() != 0) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnDsytrs() info =  " << info_host();
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-#endif
-    }
-
-    template <typename AT, typename ... AP,
-              typename BT, typename ... BP>
-    std::enable_if_t<
-      (is_cuda_space<typename Kokkos::View<AT, AP...>::execution_space>::value ||
-       is_sycl_space<typename Kokkos::View<AT, AP...>::execution_space>::value) &&
-      (is_cuda_space<typename Kokkos::View<BT, BP...>::execution_space>::value ||
-       is_sycl_space<typename Kokkos::View<BT, BP...>::execution_space>::value) &&
-      std::is_same<
-        typename Kokkos::View<AT, BP...>::non_const_value_type, double
-      >::value
-    >
-    solveTransposeRHSImpl(const Kokkos::View<AT,AP...>& A,
-                          const Kokkos::View<BT,BP...>& B,
-                          const UploType uplo,
-                          const AlgParams& algParams)
-    {
-      if (algParams.rank_def_solver)
-        throw std::string("Rank-deficient solver not supported on the GPU!");
-
-      using exec_space = typename Kokkos::View<AT, AP...>::execution_space;
-
-      const int m = B.extent(0);
-      const int n = B.extent(1);
-      const int lda = A.stride(0);
-      const int ldb = B.stride(0);
-      cusolverStatus_t status;
-
-      gt_assert(int(A.extent(0)) == n);
-      gt_assert(int(A.extent(1)) == n);
-
-      // lwork is a host pointer, but info is a device pointer.  Go figure.
-      int lwork = 0;
-      status = cusolverDnDgetrf_bufferSize(CusolverHandle::get(), n, n, A.data(), lda, &lwork);
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnDgetrf_bufferSize() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-
-      Kokkos::View<double *, Kokkos::LayoutRight, exec_space> work("work", lwork);
-      Kokkos::View<int *, Kokkos::LayoutRight, exec_space> piv("piv", n);
-      Kokkos::View<int, Kokkos::LayoutRight, exec_space> info("info");
-      status = cusolverDnDgetrf(CusolverHandle::get(), n, n, A.data(), lda, work.data(),
-                                piv.data(), info.data());
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnDgetrf() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      auto info_host = create_mirror_view(info);
-      deep_copy(info_host, info);
-      if (info_host() != 0) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnDgetrf() info =  " << info_host();
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-
-      status = cusolverDnDgetrs(CusolverHandle::get(), CUBLAS_OP_N, n, m, A.data(), lda,
-                                piv.data(), B.data(), ldb, info.data());
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnDgetrs() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      deep_copy(info_host, info);
-      if (info_host() != 0) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnDgetrs() info =  " << info_host();
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-    }
-
-    template <typename AT, typename ... AP,
-              typename BT, typename ... BP>
-    std::enable_if_t<
-      (is_cuda_space<typename Kokkos::View<AT, AP...>::execution_space>::value ||
-       is_sycl_space<typename Kokkos::View<AT, AP...>::execution_space>::value) &&
-      (is_cuda_space<typename Kokkos::View<BT, BP...>::execution_space>::value ||
-       is_sycl_space<typename Kokkos::View<BT, BP...>::execution_space>::value) &&
-      std::is_same<
-        typename Kokkos::View<AT, BP...>::non_const_value_type, float
-      >::value,
-      bool
-    >
-    solveTransposeRHSImpl_SPD(const Kokkos::View<AT,AP...>& A,
-                              const Kokkos::View<BT,BP...>& B,
-                              const UploType ul)
-    {
-      using exec_space = typename Kokkos::View<AT, AP...>::execution_space;
-
-      const int m = B.extent(0);
-      const int n = B.extent(1);
-      const int lda = A.stride(0);
-      const int ldb = B.stride(0);
-      const cublasFillMode_t uplo = ul == Upper ? CUBLAS_FILL_MODE_LOWER : CUBLAS_FILL_MODE_UPPER;
-      cusolverStatus_t status;
-
-      gt_assert(int(A.extent(0)) == n);
-      gt_assert(int(A.extent(1)) == n);
-
-      // lwork is a host pointer, but info is a device pointer.  Go figure.
-      int lwork = 0;
-      status = cusolverDnSpotrf_bufferSize(CusolverHandle::get(), uplo, n, A.data(), lda, &lwork);
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnSpotrf_bufferSize() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-
-      Kokkos::View<float *, Kokkos::LayoutRight, exec_space> work("work", lwork);
-      Kokkos::View<int, Kokkos::LayoutRight, exec_space> info("info");
-      status = cusolverDnSpotrf(CusolverHandle::get(), uplo, n, A.data(), lda, work.data(),
-                                lwork, info.data());
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnSpotrf() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      auto info_host = create_mirror_view(info);
-      deep_copy(info_host, info);
-      if (info_host() < 0) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnSpotrf() info =  " << info_host();
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      if (info_host() > 0)
-        return false;  // Matrix is not SPD
-
-      status = cusolverDnSpotrs(CusolverHandle::get(), uplo, n, m, A.data(), lda,
-                                B.data(), ldb, info.data());
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnSpotrs() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      deep_copy(info_host, info);
-      if (info_host() != 0) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnSpotrs() info =  " << info_host();
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-
-      return true;
-    }
-
-    template <typename AT, typename ... AP,
-              typename BT, typename ... BP>
-    std::enable_if_t<
-      (is_cuda_space<typename Kokkos::View<AT, AP...>::execution_space>::value ||
-       is_sycl_space<typename Kokkos::View<AT, AP...>::execution_space>::value) &&
-      (is_cuda_space<typename Kokkos::View<BT, BP...>::execution_space>::value ||
-       is_sycl_space<typename Kokkos::View<BT, BP...>::execution_space>::value) &&
-      std::is_same<
-        typename Kokkos::View<AT, BP...>::non_const_value_type, float
-      >::value
-    >
-    solveTransposeRHSImpl_SID(const Kokkos::View<AT,AP...>& A,
-                              const Kokkos::View<BT,BP...>& B,
-                              const UploType ul)
-    {
-      // cusolverDnSsytrs does not appear to work yet, so error out
-      Genten::error("Symmetric, indefinite solve with Cuda is not fully implemented in cuSOLVER.  Instead you must use the option '--full-gram' to enable the non-symmetric solver.");
-#if 0
-      const int m = B.extent(0);
-      const int n = B.extent(1);
-      const int lda = A.stride(0);
-      const int ldb = B.stride(0);
-      const cublasFillMode_t uplo = ul == Upper ? CUBLAS_FILL_MODE_LOWER : CUBLAS_FILL_MODE_UPPER;
-      cusolverStatus_t status;
-
-      gt_assert(int(A.extent(0)) == n);
-      gt_assert(int(A.extent(1)) == n);
-
-      // lwork is a host pointer, but info is a device pointer.  Go figure.
-      int lwork = 0;
-      status = cusolverDnSsytrf_bufferSize(CusolverHandle::get(), n, A.data(), lda, &lwork);
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnSsytrf_bufferSize() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-
-      Kokkos::View<float*,Kokkos::LayoutRight,exec_space> work("work",lwork);
-      Kokkos::View<int*,Kokkos::LayoutRight,exec_space> piv("piv",n);
-      Kokkos::View<int,Kokkos::LayoutRight,exec_space> info("info");
-      status = cusolverDnSsytrf(CusolverHandle::get(), uplo, n, A.data(), lda, piv.data(),
-                                work.data(), lwork, info.data());
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnSsytrf() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      auto info_host = create_mirror_view(info);
-      deep_copy(info_host, info);
-      if (info_host() != 0) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnSsytrf() info =  " << info_host();
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-
-      status = cusolverDnSsytrs_bufferSize(CusolverHandle::get(), uplo, n, m, A.data(), lda,
-                                           piv.data(), B.data(), ldb, &lwork);
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnSsytrs_bufferSize() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      Kokkos::View<float*,Kokkos::LayoutRight,exec_space> work2("work2",lwork);
-      status = cusolverDnSsytrs(CusolverHandle::get(), uplo, n, m, A.data(), lda,
-                                piv.data(), B.data(), ldb, work2.data(), lwork,
-                                info.data());
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnSsytrs() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      deep_copy(info_host, info);
-      if (info_host() != 0) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnSsytrs() info =  " << info_host();
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-#endif
-    }
-
-    template <typename AT, typename ... AP,
-              typename BT, typename ... BP>
-    std::enable_if_t<
-      (is_cuda_space<typename Kokkos::View<AT, AP...>::execution_space>::value ||
-       is_sycl_space<typename Kokkos::View<AT, AP...>::execution_space>::value) &&
-      (is_cuda_space<typename Kokkos::View<BT, BP...>::execution_space>::value ||
-       is_sycl_space<typename Kokkos::View<BT, BP...>::execution_space>::value) &&
-      std::is_same<
-        typename Kokkos::View<AT, BP...>::non_const_value_type, float
-      >::value
-    >
-    solveTransposeRHSImpl(const Kokkos::View<AT,AP...>& A,
-                          const Kokkos::View<BT,BP...>& B,
-                          const UploType uplo,
-                          const AlgParams& algParams)
-    {
-      using exec_space = typename Kokkos::View<AT, AP...>::execution_space;
-
-      if (algParams.rank_def_solver)
-        throw std::string("Rank-deficient solver not supported on the GPU!");
-
-      const int m = B.extent(0);
-      const int n = B.extent(1);
-      const int lda = A.stride(0);
-      const int ldb = B.stride(0);
-      cusolverStatus_t status;
-
-      gt_assert(int(A.extent(0)) == n);
-      gt_assert(int(A.extent(1)) == n);
-
-      // lwork is a host pointer, but info is a device pointer.  Go figure.
-      int lwork = 0;
-      status = cusolverDnSgetrf_bufferSize(CusolverHandle::get(), n, n, A.data(), lda, &lwork);
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnSgetrf_bufferSize() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-
-      Kokkos::View<float *, Kokkos::LayoutRight, exec_space> work("work", lwork);
-      Kokkos::View<int *, Kokkos::LayoutRight, exec_space> piv("piv", n);
-      Kokkos::View<int, Kokkos::LayoutRight, exec_space> info("info");
-      status = cusolverDnSgetrf(CusolverHandle::get(), n, n, A.data(), lda, work.data(),
-                                piv.data(), info.data());
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnSgetrf() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      auto info_host = create_mirror_view(info);
-      deep_copy(info_host, info);
-      if (info_host() != 0) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnSgetrf() info =  " << info_host();
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-
-      status = cusolverDnSgetrs(CusolverHandle::get(), CUBLAS_OP_N, n, m, A.data(), lda,
-                                piv.data(), B.data(), ldb, info.data());
-      if (status != CUSOLVER_STATUS_SUCCESS) {
-        std::stringstream ss;
-        ss << "Error!  ccusolverDnSgetrs() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      deep_copy(info_host, info);
-      if (info_host() != 0) {
-        std::stringstream ss;
-        ss << "Error!  cusolverDnSgetrs() info =  " << info_host();
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-    }
-
-#endif
-
-#if defined(KOKKOS_ENABLE_HIP)
-
-    template <typename AT, typename ... AP,
-              typename BT, typename ... BP>
-    std::enable_if_t<
-      is_hip_space<typename Kokkos::View<AT, AP...>::execution_space>::value &&
-      is_hip_space<typename Kokkos::View<BT, BP...>::execution_space>::value &&
-      std::is_same<
-        typename Kokkos::View<AT, BP...>::non_const_value_type, double
-      >::value,
-      bool
-    >
-    solveTransposeRHSImpl_SPD(const Kokkos::View<AT,AP...>& A,
-                              const Kokkos::View<BT,BP...>& B,
-                              const UploType ul)
-    {
-      const int m = B.extent(0);
-      const int n = B.extent(1);
-      const int lda = A.stride(0);
-      const int ldb = B.stride(0);
-      const rocblas_fill uplo = ul == Upper ? rocblas_fill_lower : rocblas_fill_upper;
-      rocblas_status status;
-
-      gt_assert(int(A.extent(0)) == n);
-      gt_assert(int(A.extent(1)) == n);
-
-      Kokkos::View<int,Kokkos::LayoutRight,Kokkos::Experimental::HIP> info("info");
-      status = rocsolver_dpotrf(RocblasHandle::get(), uplo, n, A.data(), lda, info.data());
-      if (status != rocblas_status_success) {
-        std::stringstream ss;
-        ss << "Error!  rocsolver_dpotrf() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      auto info_host = create_mirror_view(info);
-      deep_copy(info_host, info);
-      if (info_host() < 0) {
-        std::stringstream ss;
-        ss << "Error!  rocsolver_dpotrf() info =  " << info_host();
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      if (info_host() > 0)
-        return false;  // Matrix is not SPD
-
-      status = rocsolver_dpotrs(RocblasHandle::get(), uplo, n, m, A.data(), lda,
-                                B.data(), ldb);
-      if (status != rocblas_status_success) {
-        std::stringstream ss;
-        ss << "Error!  rocsolver_dpotrf() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-
-      return true;
-    }
-
-    template <typename AT, typename ... AP,
-              typename BT, typename ... BP>
-    std::enable_if_t<
-      is_hip_space<typename Kokkos::View<AT, AP...>::execution_space>::value &&
-      is_hip_space<typename Kokkos::View<BT, BP...>::execution_space>::value &&
-      std::is_same<
-        typename Kokkos::View<AT, BP...>::non_const_value_type, double
-      >::value
-    >
-    solveTransposeRHSImpl_SID(const Kokkos::View<AT,AP...>& A,
-                              const Kokkos::View<BT,BP...>& B,
-                              const UploType ul)
-    {
-      // rocsolver_dsytrs is not yet implemented in rocSOLVER
-      Genten::error("Symmetric, indefinite solve with HIP is not fully implemented in rocSOLVER.  Instead you must use the option '--full-gram' to enable the non-symmetric solver.");
-    }
-
-    template <typename AT, typename ... AP,
-              typename BT, typename ... BP>
-    std::enable_if_t<
-      is_hip_space<typename Kokkos::View<AT,AP...>::execution_space>::value &&
-      is_hip_space<typename Kokkos::View<BT,BP...>::execution_space>::value &&
-      std::is_same<
-        typename Kokkos::View<AT, BP...>::non_const_value_type, double
-      >::value
-    >
-    solveTransposeRHSImpl(const Kokkos::View<AT,AP...>& A,
-                          const Kokkos::View<BT,BP...>& B,
-                          const UploType uplo,
-                          const AlgParams& algParams)
-    {
-      if (algParams.rank_def_solver)
-        throw std::string("Rank-deficient solver not supported on the GPU!");
-
-      const int m = B.extent(0);
-      const int n = B.extent(1);
-      const int lda = A.stride(0);
-      const int ldb = B.stride(0);
-      rocblas_status status;
-
-      gt_assert(int(A.extent(0)) == n);
-      gt_assert(int(A.extent(1)) == n);
-
-      Kokkos::View<int*,Kokkos::LayoutRight,Kokkos::Experimental::HIP> piv("piv",n);
-      Kokkos::View<int,Kokkos::LayoutRight,Kokkos::Experimental::HIP> info("info");
-      status = rocsolver_dgetrf(RocblasHandle::get(), n, n, A.data(), lda,
-                                piv.data(), info.data());
-      if (status != rocblas_status_success) {
-        std::stringstream ss;
-        ss << "Error!  rocsolver_dgetrf() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      auto info_host = create_mirror_view(info);
-      deep_copy(info_host, info);
-      if (info_host() != 0) {
-        std::stringstream ss;
-        ss << "Error!  rocsolver_dgetrf() info =  " << info_host();
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-
-      status = rocsolver_dgetrs(RocblasHandle::get(), rocblas_operation_none, n, m, A.data(), lda,
-                                piv.data(), B.data(), ldb);
-      if (status != rocblas_status_success) {
-        std::stringstream ss;
-        ss << "Error!  rocsolver_dgetrs() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-    }
-
-    template <typename AT, typename ... AP,
-              typename BT, typename ... BP>
-    std::enable_if_t<
-      is_hip_space<typename Kokkos::View<AT,AP...>::execution_space>::value &&
-      is_hip_space<typename Kokkos::View<BT,BP...>::execution_space>::value &&
-      std::is_same<
-        typename Kokkos::View<AT, BP...>::non_const_value_type, float
-      >::value,
-      bool
-    >
-    solveTransposeRHSImpl_SPD(const Kokkos::View<AT,AP...>& A,
-                              const Kokkos::View<BT,BP...>& B,
-                              const UploType ul)
-    {
-      const int m = B.extent(0);
-      const int n = B.extent(1);
-      const int lda = A.stride(0);
-      const int ldb = B.stride(0);
-      const rocblas_fill uplo = ul == Upper ? rocblas_fill_lower : rocblas_fill_upper;
-      rocblas_status status;
-
-      gt_assert(int(A.extent(0)) == n);
-      gt_assert(int(A.extent(1)) == n);
-
-      Kokkos::View<int,Kokkos::LayoutRight,Kokkos::Experimental::HIP> info("info");
-      status = rocsolver_spotrf(RocblasHandle::get(), uplo, n, A.data(), lda, info.data());
-      if (status != rocblas_status_success) {
-        std::stringstream ss;
-        ss << "Error!  rocsolver_spotrf() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      auto info_host = create_mirror_view(info);
-      deep_copy(info_host, info);
-      if (info_host() < 0) {
-        std::stringstream ss;
-        ss << "Error!  rocsolver_spotrf() info =  " << info_host();
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      if (info_host() > 0)
-        return false;  // Matrix is not SPD
-
-      status = rocsolver_spotrs(RocblasHandle::get(), uplo, n, m, A.data(), lda,
-                                B.data(), ldb);
-      if (status != rocblas_status_success) {
-        std::stringstream ss;
-        ss << "Error!  rocsolver_spotrs() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-
-      return true;
-    }
-
-    template <typename AT, typename ... AP,
-              typename BT, typename ... BP>
-    std::enable_if_t<
-      is_hip_space<typename Kokkos::View<AT,AP...>::execution_space>::value &&
-      is_hip_space<typename Kokkos::View<BT,BP...>::execution_space>::value &&
-      std::is_same<
-        typename Kokkos::View<AT, BP...>::non_const_value_type, float
-      >::value
-    >
-    solveTransposeRHSImpl_SID(const Kokkos::View<AT,AP...>& A,
-                              const Kokkos::View<BT,BP...>& B,
-                              const UploType ul)
-    {
-      // rocsolver_ssytrf is not yet implemented in rocSOLVER
-      Genten::error("Symmetric, indefinite solve with HIP is not fully implemented in rocSOLVER.  Instead you must use the option '--full-gram' to enable the non-symmetric solver.");
-    }
-
-    template <typename AT, typename ... AP,
-              typename BT, typename ... BP>
-    std::enable_if_t<
-      is_hip_space<typename Kokkos::View<AT,AP...>::execution_space>::value &&
-      is_hip_space<typename Kokkos::View<BT,BP...>::execution_space>::value &&
-      std::is_same<
-        typename Kokkos::View<AT,BP...>::non_const_value_type, float
-      >::value
-    >
-    solveTransposeRHSImpl(const Kokkos::View<AT,AP...>& A,
-                          const Kokkos::View<BT,BP...>& B,
-                          const UploType uplo,
-                          const AlgParams& algParams)
-    {
-      if (algParams.rank_def_solver)
-        throw std::string("Rank-deficient solver not supported on the GPU!");
-
-      const int m = B.extent(0);
-      const int n = B.extent(1);
-      const int lda = A.stride(0);
-      const int ldb = B.stride(0);
-      rocblas_status status;
-
-      gt_assert(int(A.extent(0)) == n);
-      gt_assert(int(A.extent(1)) == n);
-
-      Kokkos::View<int*,Kokkos::LayoutRight,Kokkos::Experimental::HIP> piv("piv",n);
-      Kokkos::View<int,Kokkos::LayoutRight,Kokkos::Experimental::HIP> info("info");
-      status = rocsolver_sgetrf(RocblasHandle::get(), n, n, A.data(), lda,
-                                piv.data(), info.data());
-      if (status != rocblas_status_success) {
-        std::stringstream ss;
-        ss << "Error!  rocsolver_sgetrf() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-      auto info_host = create_mirror_view(info);
-      deep_copy(info_host, info);
-      if (info_host() != 0) {
-        std::stringstream ss;
-        ss << "Error!  rocsolver_sgetrf() info =  " << info_host();
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-
-      status = rocsolver_sgetrs(RocblasHandle::get(), rocblas_operation_none, n, m, A.data(), lda,
-                                piv.data(), B.data(), ldb);
-      if (status != rocblas_status_success) {
-        std::stringstream ss;
-        ss << "Error!  rocsolver_sgetrs() failed with status "
-           << status;
-        std::cerr << ss.str() << std::endl;
-        throw ss.str();
-      }
-    }
-
-#endif
-
-#if defined(KOKKOS_ENABLE_SYCL)
-
-    template <typename AT, typename ... AP,
-              typename BT, typename ... BP>
-    std::enable_if_t<
-      is_sycl_space<typename Kokkos::View<AT, AP...>::execution_space>::value &&
-      is_sycl_space<typename Kokkos::View<BT, BP...>::execution_space>::value,
-      bool
-    >
-    solveTransposeRHSImpl_SPD(const Kokkos::View<AT,AP...>& A,
-                              const Kokkos::View<BT,BP...>& B,
-                              const UploType ul)
-    {
-      using view_type_A = Kokkos::View<AT, AP...>;
-      using view_type_B = Kokkos::View<BT, BP...>;
-      static_assert(std::is_same_v<typename view_type_A::value_type,
-                                   typename view_type_B::value_type>);
-      using value_type = typename view_type_A::value_type;
-
-      const std::int64_t m = B.extent(0);
-      const std::int64_t n = B.extent(1);
-      const std::int64_t lda = A.stride(0);
-      const std::int64_t ldb = B.stride(0);
-      oneapi::mkl::uplo mkl_uplo =
-        ul == Upper ? oneapi::mkl::uplo::lower : oneapi::mkl::uplo::upper;
-
-      using ExecSpace = typename view_type_A::execution_space;
-      ExecSpace space;
-      sycl::queue& q = space.sycl_queue();
-
-      gt_assert(int(A.extent(0)) == n);
-      gt_assert(int(A.extent(1)) == n);
-
-      // Allocate potrf scratchpad
-      std::int64_t potrf_lwork =
-        oneapi::mkl::lapack::potrf_scratchpad_size<value_type>(
-          q, mkl_uplo, n, lda);
-      Kokkos::View<value_type*, ExecSpace> potrf_scratch("potrf_scratchpad",
-                                                         potrf_lwork);
-
-      // Perform Cholesky factorization
-      try {
-        oneapi::mkl::lapack::potrf(
-          q, mkl_uplo, n, A.data(), lda, potrf_scratch.data(), potrf_lwork);
-      }
-      catch(oneapi::mkl::lapack::exception& e) {
-        if (e.info() > 0 && e.detail() == 0)
-          return false; // Matrix is not SPD
-        else if (e.info() < 0)
-          Genten::error("Error in call to potrf.  Entry " + std::to_string(e.info()) + " had an illegal value!");
-        else if (e.info() == potrf_lwork && e.detail() != 0)
-          Genten::error("Error in call to potrf.  Scratchpad size (" + std::to_string(potrf_lwork) + ") < required size (" + std::to_string(e.detail()) + ")!");
-        else
-          Genten::error ("Unknown error in potrf.");
-      }
-
-      // Allocate potrs scratchpad
-      std::int64_t potrs_lwork =
-        oneapi::mkl::lapack::potrs_scratchpad_size<value_type>(
-          q, mkl_uplo, n, m, lda, ldb);
-      Kokkos::View<value_type*, ExecSpace> potrs_scratch("potrs_scratchpad",
-                                                         potrs_lwork);
-
-      // Perform triangular factorization
-      try {
-        oneapi::mkl::lapack::potrs(
-          q, mkl_uplo, n, m, A.data(), lda, B.data(), ldb, potrs_scratch.data(),
-          potrs_lwork);
-      }
-      catch(oneapi::mkl::lapack::exception& e) {
-        if (e.info() > 0 && e.detail() == 0)
-          return false; // Matrix is not SPD
-        else if (e.info() < 0)
-          Genten::error("Error in call to potrs.  Entry " + std::to_string(e.info()) + " had an illegal value!");
-        else if (e.info() == potrs_lwork && e.detail() != 0)
-          Genten::error("Error in call to potrs.  Scratchpad size (" + std::to_string(potrs_lwork) + ") < required size (" + std::to_string(e.detail()) + ")!");
-        else
-          Genten::error ("Unknown error in potrs.");
-      }
-
-      return true;
-    }
-
-    template <typename AT, typename ... AP,
-              typename BT, typename ... BP>
-    std::enable_if_t<
-      is_sycl_space<typename Kokkos::View<AT, AP...>::execution_space>::value &&
-      is_sycl_space<typename Kokkos::View<BT, BP...>::execution_space>::value
-      >
-    solveTransposeRHSImpl_SID(const Kokkos::View<AT,AP...>& A,
-                              const Kokkos::View<BT,BP...>& B,
-                              const UploType ul)
-    {
-      Genten::error("Symmetric, indefinite solve with SYCL is not fully implemented in DPC++ MKL.  Instead you must use the option '--full-gram' to enable the non-symmetric solver.");
-
-      using view_type_A = Kokkos::View<AT, AP...>;
-      using view_type_B = Kokkos::View<BT, BP...>;
-      static_assert(std::is_same_v<typename view_type_A::value_type,
-                                   typename view_type_B::value_type>);
-      using value_type = typename view_type_A::value_type;
-
-      const std::int64_t m = B.extent(0);
-      const std::int64_t n = B.extent(1);
-      const std::int64_t lda = A.stride(0);
-      const std::int64_t ldb = B.stride(0);
-      oneapi::mkl::uplo mkl_uplo =
-        ul == Upper ? oneapi::mkl::uplo::lower : oneapi::mkl::uplo::upper;
-
-      using ExecSpace = typename view_type_A::execution_space;
-      ExecSpace space;
-      sycl::queue& q = space.sycl_queue();
-
-      gt_assert(int(A.extent(0)) == n);
-      gt_assert(int(A.extent(1)) == n);
-
-      // Allocate sytrf scratchpad
-      std::int64_t sytrf_lwork =
-        oneapi::mkl::lapack::sytrf_scratchpad_size<value_type>(
-          q, mkl_uplo, n, lda);
-      Kokkos::View<value_type*, ExecSpace> sytrf_scratch("sytrf_scratchpad",
-                                                         sytrf_lwork);
-
-      // Perform factorization
-      Kokkos::View<std::int64_t*,ExecSpace> ipiv("sytrf_ipiv", n);
-      try {
-        oneapi::mkl::lapack::sytrf(
-          q, mkl_uplo, n, A.data(), lda, ipiv.data(), sytrf_scratch.data(),
-          sytrf_lwork);
-      }
-      catch(oneapi::mkl::lapack::exception& e) {
-        if (e.info() > 0)
-          Genten::error("Error in call to sytrf.  Gram matrix is singular.");
-        else if (e.info() < 0)
-          Genten::error("Error in call to sytrf.  Entry " + std::to_string(e.info()) + " had an illegal value!");
-        else if (e.info() == sytrf_lwork && e.detail() != 0)
-          Genten::error("Error in call to sytrf.  Scratchpad size (" + std::to_string(sytrf_lwork) + ") < required size (" + std::to_string(e.detail()) + ")!");
-        else
-          Genten::error ("Unknown error in potrf.");
-      }
-
-      // There appears to not be sytrs in dpc++ mkl
-#if 0
-      // Allocate sytrs scratchpad
-      std::int64_t sytrs_lwork =
-        oneapi::mkl::lapack::sytrs_scratchpad_size<value_type>(
-          q, mkl_uplo, n, m, lda, ldb);
-      Kokkos::View<value_type*, ExecSpace> sytrs_scratch("sytrs_scratchpad",
-                                                         sytrs_lwork);
-
-      // Perform triangular solve
-      try {
-        oneapi::mkl::lapack::sytrs(
-          q, mkl_uplo, n, m, A.data(), lda, ipiv.data(), B.data(), ldb,
-          sytrs_scratch.data(), sytrs_lwork);
-      }
-      catch(oneapi::mkl::lapack::exception& e) {
-        if (e.info() > 0)
-          Genten::error("Error in call to sytrs.  Gram matrix is singular.");
-        else if (e.info() < 0)
-          Genten::error("Error in call to sytrs.  Entry " + std::to_string(e.info()) + " had an illegal value!");
-        else if (e.info() == sytrs_lwork && e.detail() != 0)
-          Genten::error("Error in call to sytrs.  Scratchpad size (" + std::to_string(sytrfs_lwork) + ") < required size (" + std::to_string(e.detail()) + ")!");
-        else
-          Genten::error ("Unknown error in potrs.");
-      }
-#endif
-    }
-
-    template <typename AT, typename ... AP,
-              typename BT, typename ... BP>
-    std::enable_if_t<
-      is_sycl_space<typename Kokkos::View<AT,AP...>::execution_space>::value &&
-      is_sycl_space<typename Kokkos::View<BT,BP...>::execution_space>::value
-      >
-    solveTransposeRHSImpl(const Kokkos::View<AT,AP...>& A,
-                          const Kokkos::View<BT,BP...>& B,
-                          const UploType uplo,
-                          const AlgParams& algParams)
-    {
-      if (algParams.rank_def_solver)
-        throw std::string("Rank-deficient solver not supported on the GPU!");
-
-      using view_type_A = Kokkos::View<AT, AP...>;
-      using view_type_B = Kokkos::View<BT, BP...>;
-      static_assert(std::is_same_v<typename view_type_A::value_type,
-                                   typename view_type_B::value_type>);
-      using value_type = typename view_type_A::value_type;
-
-      const std::int64_t m = B.extent(0);
-      const std::int64_t n = B.extent(1);
-      const std::int64_t lda = A.stride(0);
-      const std::int64_t ldb = B.stride(0);
-
-      using ExecSpace = typename view_type_A::execution_space;
-      ExecSpace space;
-      sycl::queue& q = space.sycl_queue();
-
-      gt_assert(int(A.extent(0)) == n);
-      gt_assert(int(A.extent(1)) == n);
-
-      // Allocate getrf scratchpad
-      std::int64_t getrf_lwork =
-        oneapi::mkl::lapack::getrf_scratchpad_size<value_type>(
-          q, n, n, lda);
-      Kokkos::View<value_type*, ExecSpace> getrf_scratch("getrf_scratchpad",
-                                                         getrf_lwork);
-
-      // Perform LU factorization
-      Kokkos::View<std::int64_t*,ExecSpace> ipiv("getrf_ipiv", n);
-      try {
-        oneapi::mkl::lapack::getrf(
-          q, n, n, A.data(), lda, ipiv.data(), getrf_scratch.data(),
-          getrf_lwork);
-      }
-      catch(oneapi::mkl::lapack::exception& e) {
-        if (e.info() > 0)
-          Genten::error("Error in call to getrf.  Gram matrix is singular.");
-        else if (e.info() < 0)
-          Genten::error("Error in call to getrf.  Entry " + std::to_string(e.info()) + " had an illegal value!");
-        else if (e.info() == getrf_lwork && e.detail() != 0)
-          Genten::error("Error in call to getrf.  Scratchpad size (" + std::to_string(getrf_lwork) + ") < required size (" + std::to_string(e.detail()) + ")!");
-        else
-          Genten::error ("Unknown error in getrf.");
-      }
-
-      // Allocate getrs scratchpad
-      std::int64_t getrs_lwork =
-        oneapi::mkl::lapack::getrs_scratchpad_size<value_type>(
-          q, oneapi::mkl::transpose::nontrans, n, m, lda, ldb);
-      Kokkos::View<value_type*, ExecSpace> getrs_scratch("getrs_scratchpad",
-                                                         getrs_lwork);
-
-      // Perform triangular solve
-      try {
-        oneapi::mkl::lapack::getrs(
-          q, oneapi::mkl::transpose::nontrans, n, m, A.data(), lda, ipiv.data(),
-          B.data(), ldb, getrs_scratch.data(), getrs_lwork);
-      }
-      catch(oneapi::mkl::lapack::exception& e) {
-        if (e.info() > 0 && e.detail() == 0)
-          Genten::error("Error in call to getrf.  Gram matrix is singular.");
-        else if (e.info() < 0)
-          Genten::error("Error in call to getrs.  Entry " + std::to_string(e.info()) + " had an illegal value!");
-        else if (e.info() == getrs_lwork && e.detail() != 0)
-          Genten::error("Error in call to getrs.  Scratchpad size (" + std::to_string(getrs_lwork) + ") < required size (" + std::to_string(e.detail()) + ")!");
-        else
-          Genten::error ("Unknown error in getrs.");
-      }
-    }
-
-#endif
 
   }
 }
@@ -3212,6 +2041,21 @@ innerprod(const Genten::FacMatrixT<ttb_real,ExecSpace>& A,
   }
 
   return ret;
+}
+
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
+conj() const
+{
+  if constexpr (is_complex_v<ttb_real>) {
+    auto data_1d = make_data_1d().values();
+    Kokkos::parallel_for("Genten::FacMatrix::conj",
+                         Kokkos::RangePolicy<ExecSpace>(0,data_1d.extent(0)),
+                         KOKKOS_LAMBDA(const ttb_indx i)
+    {
+      data_1d(i) = Genten::conj(data_1d(i));
+    });
+  }
 }
 
 template <typename ttb_real, typename ExecSpace>

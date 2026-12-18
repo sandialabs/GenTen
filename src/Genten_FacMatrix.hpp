@@ -80,6 +80,7 @@ public:
 
     typedef ExecSpace exec_space;
     typedef ttb_real value_type;
+    typedef magnitude_t<ttb_real> magnitude_type;
     typedef Kokkos::View<ttb_real**,Kokkos::LayoutRight,ExecSpace> view_type;
     typedef typename view_type::host_mirror_space::execution_space host_mirror_space;
     typedef FacMatrixT<ttb_real,host_mirror_space> HostMirror;
@@ -272,7 +273,7 @@ public:
 
        for all i,j.
     */
-    bool isEqual(const FacMatrixT & b, ttb_real tol) const;
+    bool isEqual(const FacMatrixT & b, magnitude_type tol) const;
 
     // Compute X = a * X
     void times(ttb_real a) const;
@@ -320,7 +321,7 @@ public:
     // Compute the norms of all the columns.
     /* The norm_type indicates the type of norm.
        The optional "minval" argument sets the minimum value of each column norm. */
-    void colNorms(NormType norm_type, ArrayT<ttb_real,ExecSpace> & norms, ttb_real minval) const;
+    void colNorms(NormType norm_type, ArrayT<ttb_real,ExecSpace> & norms, magnitude_type minval) const;
 
     // Compute the sums of all the columns.
     void colSums(ArrayT<ttb_real,ExecSpace> & sums) const;
@@ -334,21 +335,21 @@ public:
     void rowScale(const ArrayT<ttb_real,ExecSpace> & s, bool inverse) const;
 
     // see ktensor::scaleRandomElements
-    void scaleRandomElements(ttb_real fraction, ttb_real scale, bool columnwise) const;
+    void scaleRandomElements(magnitude_type fraction, ttb_real scale, bool columnwise) const;
 
     // Compute the sum of all the entries (no absolute value).
     // TODO: This function really should be removed and replaced with a ktensor norm function, because that's kind of how it's used.
     ttb_real sum() const;
 
     // Compute the norm \sqrt{\sum_{ij} m_{ij}^2}
-    ttb_real norm() const;
+    magnitude_type norm() const;
 
     // Compute the sum of all the entries for symmetric matrix.
     // If uplo == Upper/Lower, only upper/lower triangle is accessed.
     ttb_real sum(const UploType uplo) const;
 
     // Compute Frobenius norm-squared of matrix
-    ttb_real normFsq() const;
+    magnitude_type normFsq() const;
 
     // Permute columns in place using given column indices.
     // On return, column 0 will contain data moved from the column indicated
@@ -424,6 +425,9 @@ public:
 
     //! apply diagonal shift to matrix
     void diagonalShift(const ttb_real shift) const;
+
+    //! replace the matrix with its complex conjugate (no-op for real types)
+    void conj() const;
 
     //! compute Khatri-Rao product with given matrix and return result
     FacMatrixT khatrirao(const FacMatrixT& B) const;

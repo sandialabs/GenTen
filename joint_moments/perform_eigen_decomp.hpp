@@ -7,7 +7,7 @@
 #include "rocblas.h"
 #include "rocsolver.h"
 #endif
-#include "Genten_MathLibs_Wpr.hpp"
+#include "Genten_Blas.hpp"
 
 typedef typename Kokkos::View<double**, Kokkos::LayoutLeft, Kokkos::DefaultExecutionSpace> gram_view_type;
 typedef typename Kokkos::View<double*,  Kokkos::DefaultExecutionSpace> eig_view_type;
@@ -58,6 +58,7 @@ void perform_eigen_decomp(int nRows, gram_view_type& gram_matrix, eig_view_type&
     gt_assert(CUSOLVER_STATUS_SUCCESS == cusolver_status);
     gt_assert(cudaSuccess == cudaStat);
 #elif defined (LAPACK_FOUND)
-    Genten::syev('V', 'U', nRows, gram_matrix.data(), nRows, eig_vals.data());
+    Genten::Blas<double,Kokkos::DefaultExecutionSpace>::heev(
+      'V', Genten::Upper, nRows, gram_matrix.data(), nRows, eig_vals.data());
 #endif
 }

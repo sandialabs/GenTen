@@ -125,19 +125,19 @@ public:
 #endif
 
   // Sptensor operations
-  ttb_real globalNorm(const SptensorT<ttb_real,ExecSpace>& X) const;
+  magnitude_t<ttb_real> globalNorm(const SptensorT<ttb_real,ExecSpace>& X) const;
   ttb_indx globalNNZ(const SptensorT<ttb_real,ExecSpace>& X) const;
   ttb_real globalNumelFloat(const SptensorT<ttb_real,ExecSpace>& X) const;
   template <typename ExecSpaceDst>
   SptensorT<ttb_real,ExecSpaceDst> importToRoot(const SptensorT<ttb_real,ExecSpace>& u) const;
 
   // Tensor operations
-  ttb_real globalNorm(const TensorT<ttb_real,ExecSpace>& X) const;
+  magnitude_t<ttb_real> globalNorm(const TensorT<ttb_real,ExecSpace>& X) const;
   ttb_indx globalNNZ(const TensorT<ttb_real,ExecSpace>& X) const;
   ttb_real globalNumelFloat(const TensorT<ttb_real,ExecSpace>& X) const;
 
   // Ktensor operations
-  ttb_real globalNorm(const KtensorT<ttb_real,ExecSpace>& X) const;
+  magnitude_t<ttb_real> globalNorm(const KtensorT<ttb_real,ExecSpace>& X) const;
   template <typename ExecSpaceSrc>
   KtensorT<ttb_real,ExecSpace> exportFromRoot(const KtensorT<ttb_real,ExecSpaceSrc>& u) const;
   template <typename ExecSpaceDst>
@@ -692,7 +692,7 @@ public:
   std::shared_ptr<const ProcessorMap> pmap_ptr() const { return pmap_; }
 
   // Sptensor operations
-  ttb_real globalNorm(const SptensorT<ttb_real,ExecSpace>& X) const { return X.norm(); }
+  magnitude_t<ttb_real> globalNorm(const SptensorT<ttb_real,ExecSpace>& X) const { return X.norm(); }
   ttb_indx globalNNZ(const SptensorT<ttb_real,ExecSpace>& X) const { return X.nnz(); }
   ttb_real globalNumelFloat(const SptensorT<ttb_real,ExecSpace>& X) const { return X.numel_float(); }
   template <typename ExecSpaceDst>
@@ -703,12 +703,12 @@ public:
   }
 
   // Tensor operations
-  ttb_real globalNorm(const TensorT<ttb_real,ExecSpace>& X) const { return X.norm(); }
+  magnitude_t<ttb_real> globalNorm(const TensorT<ttb_real,ExecSpace>& X) const { return X.norm(); }
   ttb_indx globalNNZ(const TensorT<ttb_real,ExecSpace>& X) const { return X.nnz(); }
   ttb_real globalNumelFloat(const TensorT<ttb_real,ExecSpace>& X) const { return X.numel_float(); }
 
   // Ktensor operations
-  ttb_real globalNorm(const KtensorT<ttb_real,ExecSpace>& u) const { return std::sqrt(u.normFsq()); }
+  magnitude_t<ttb_real> globalNorm(const KtensorT<ttb_real,ExecSpace>& u) const { return std::sqrt(u.normFsq()); }
   template <typename ExecSpaceSrc>
   KtensorT<ttb_real,ExecSpace> exportFromRoot(const KtensorT<ttb_real,ExecSpaceSrc>& u) const {
     KtensorT<ttb_real,ExecSpace> v = create_mirror_view(ExecSpace(), u);

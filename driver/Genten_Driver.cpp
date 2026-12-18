@@ -160,6 +160,9 @@ int main_driver(Genten::AlgParams& algParams,
       if (dtc.gridRank() == 0)
         printf("  Data import took %6.3f seconds\n", timer.getTotalTime(0));
     }
+    else if constexpr (Genten::is_complex_v<ttb_real>) {
+      Genten::error("Generating a random tensor is not supported for complex scalar types.  Supply a tensor with --input.");
+    }
     else {
       Genten::IndxArrayT<Space> facDims =
         create_mirror_view( Space(), facDims_h );
@@ -256,6 +259,9 @@ int main_driver(Genten::AlgParams& algParams,
       timer.stop(0);
       if (dtc.gridRank() == 0)
         printf("  Data import took %6.3f seconds\n", timer.getTotalTime(0));
+    }
+    else if constexpr (Genten::is_complex_v<ttb_real>) {
+      Genten::error("Generating a random tensor is not supported for complex scalar types.  Supply a tensor with --input.");
     }
     else {
       timer.start(0);
@@ -698,6 +704,14 @@ int main(int argc, char* argv[])
 #ifdef HAVE_SCALAR_FLOAT
       else if (scalar_type == Genten::Scalar_Type::Float)
         ret = run_space(TypeTag<float>());
+#endif
+#ifdef HAVE_SCALAR_COMPLEX_DOUBLE
+      else if (scalar_type == Genten::Scalar_Type::ComplexDouble)
+        ret = run_space(TypeTag< Kokkos::complex<double> >());
+#endif
+#ifdef HAVE_SCALAR_COMPLEX_FLOAT
+      else if (scalar_type == Genten::Scalar_Type::ComplexFloat)
+        ret = run_space(TypeTag< Kokkos::complex<float> >());
 #endif
       else
         Genten::error("Scalar type " + std::string(Genten::Scalar_Type::names[scalar_type]) + " is not available (configure GenTen with it in SCALAR_TYPES)");

@@ -440,7 +440,7 @@ public:
   ttb_indx nnz() const { return values.size(); }
 
   // Return the norm (sqrt of the sum of the squares of all entries).
-  ttb_real norm() const { return values.norm(NormTwo); }
+  magnitude_t<ttb_real> norm() const { return values.norm(NormTwo); }
 
   // Return const reference to values array
   KOKKOS_INLINE_FUNCTION
@@ -652,7 +652,7 @@ public:
   ttb_indx nnz() const {
     return layout_ == TensorLayout::Left ? left_impl_.nnz() : right_impl_.nnz();
   }
-  ttb_real norm() const {
+  magnitude_t<ttb_real> norm() const {
     return layout_ == TensorLayout::Left ? left_impl_.norm() : right_impl_.norm();
   }
   const ArrayT<ttb_real,ExecSpace>& getValues() const {
@@ -696,9 +696,9 @@ public:
       my_nnz = pmap->gridAllReduce(my_nnz);
     return my_nnz;
   }
-  ttb_real global_norm() const
+  magnitude_t<ttb_real> global_norm() const
   {
-    ttb_real nrm = norm();
+    magnitude_t<ttb_real> nrm = norm();
     nrm = nrm*nrm;
     const ProcessorMap *pmap = this->getProcessorMap();
     if (pmap != nullptr)

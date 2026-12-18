@@ -269,4 +269,4 @@ namespace Genten {
     const AlgParams& algParams,                                         \
     PerfHistory& h);
 
-GENTEN_INST(INST_MACRO)
+GENTEN_INST_REAL(INST_MACRO)

@@ -82,9 +82,10 @@ void print_environment(const SptensorT<ttb_real,ExecSpace>& x,
 {
   const ttb_indx nd = x.ndims();
   const ttb_indx nnz = dtc.globalNNZ(x);
-  const ttb_real tsz = dtc.globalNumelFloat(x);
-  const ttb_real nz = tsz - nnz;
-  const ttb_real nrm = dtc.globalNorm(x);
+  using mag_t = magnitude_t<ttb_real>;
+  const mag_t tsz = Genten::real(dtc.globalNumelFloat(x));
+  const mag_t nz = tsz - nnz;
+  const mag_t nrm = dtc.globalNorm(x);
   if (DistContext::rank() == 0) {
     out << std::endl
         << "Sparse tensor: " << std::endl << "  ";
@@ -124,8 +125,9 @@ void print_environment(const TensorT<ttb_real,ExecSpace>& x,
                        std::ostream& out)
 {
   const ttb_indx nd = x.ndims();
-  const ttb_real tsz = dtc.globalNumelFloat(x);
-  const ttb_real nrm = dtc.globalNorm(x);
+  using mag_t = magnitude_t<ttb_real>;
+  const mag_t tsz = Genten::real(dtc.globalNumelFloat(x));
+  const mag_t nrm = dtc.globalNorm(x);
   if (DistContext::rank() == 0) {
     out << std::endl
         << "Dense tensor: " << std::endl << "  ";
@@ -241,7 +243,7 @@ driver(const DistTensorContext<ttb_real,ExecSpace>& dtc,
   if (algParams.method == Genten::Solver_Method::CP_ALS) {
     // Run CP-ALS
     ttb_indx iter;
-    ttb_real resNorm;
+    magnitude_t<ttb_real> resNorm;
     cpals_core(x, u, algParams, iter, resNorm, 1, history, out);
   }
   else if (algParams.method == Genten::Solver_Method::CP_OPT) {
@@ -251,7 +253,10 @@ driver(const DistTensorContext<ttb_real,ExecSpace>& dtc,
       // Run CP-OPT using L-BFGS-B.  It does not support MPI parallelism
       if (dtc.nprocs() > 1)
         Genten::error("CP-OPT using L-BFGS-B does not support MPI parallelism with > 1 processor.  Try ROL instead.");
-      cp_opt_lbfgsb(x, u, algParams, history);
+      if constexpr (is_complex_v<ttb_real>)
+        Genten::error("CP-OPT using L-BFGS-B does not support complex scalar types.  Try ROL instead.");
+      else
+        cp_opt_lbfgsb(x, u, algParams, history);
 #else
       Genten::error("L-BFGS-B requested but not available!");
 #endif
@@ -275,6 +280,15 @@ driver(const DistTensorContext<ttb_real,ExecSpace>& dtc,
     timer.stop(2);
     if (algParams.timings)
       out << "CP-OPT took " << timer.getTotalTime(2) << " seconds\n";
+  }
+  // Only CP-ALS and CP-OPT support complex scalar types.  The remaining
+  // methods are discarded at compile time for complex types.
+  else if constexpr (is_complex_v<ttb_real>) {
+    Genten::error(std::string("Decomposition method ") +
+                  Genten::Solver_Method::names[algParams.method] +
+                  " does not support complex scalar type " +
+                  ScalarTypeTraits<ttb_real>::name +
+                  ".  Only cp-als and cp-opt (with ROL) support complex types.");
   }
 #ifdef HAVE_GCP
   else if (algParams.method == Genten::Solver_Method::GCP_SGD &&
@@ -438,7 +452,7 @@ driver(const DistTensorContext<ttb_real,ExecSpace>& dtc,
   if (algParams.method == Genten::Solver_Method::CP_ALS) {
     // Run CP-ALS
     ttb_indx iter;
-    ttb_real resNorm;
+    magnitude_t<ttb_real> resNorm;
     cpals_core(x, u, algParams, iter, resNorm, 1, history, out);
   }
   else if (algParams.method == Genten::Solver_Method::CP_OPT) {
@@ -448,7 +462,10 @@ driver(const DistTensorContext<ttb_real,ExecSpace>& dtc,
       // Run CP-OPT using L-BFGS-B.  It does not support MPI parallelism
       if (dtc.nprocs() > 1)
         Genten::error("CP-OPT using L-BFGS-B does not support MPI parallelism with > 1 processor.  Try ROL instead.");
-      cp_opt_lbfgsb(x, u, algParams, history);
+      if constexpr (is_complex_v<ttb_real>)
+        Genten::error("CP-OPT using L-BFGS-B does not support complex scalar types.  Try ROL instead.");
+      else
+        cp_opt_lbfgsb(x, u, algParams, history);
 #else
       Genten::error("L-BFGS-B requested but not available!");
 #endif
@@ -472,6 +489,15 @@ driver(const DistTensorContext<ttb_real,ExecSpace>& dtc,
     timer.stop(2);
     if (algParams.timings)
       out << "CP-OPT took " << timer.getTotalTime(2) << " seconds\n";
+  }
+  // Only CP-ALS and CP-OPT support complex scalar types.  The remaining
+  // methods are discarded at compile time for complex types.
+  else if constexpr (is_complex_v<ttb_real>) {
+    Genten::error(std::string("Decomposition method ") +
+                  Genten::Solver_Method::names[algParams.method] +
+                  " does not support complex scalar type " +
+                  ScalarTypeTraits<ttb_real>::name +
+                  ".  Only cp-als and cp-opt (with ROL) support complex types.");
   }
 #ifdef HAVE_GCP
   else if (algParams.method == Genten::Solver_Method::GCP_SGD &&

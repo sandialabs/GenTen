@@ -67,7 +67,7 @@ jobs:
         -DKokkos_ENABLE_OPENMP=${{ matrix.openmp }}
         -DKokkos_ENABLE_SERIAL=${{ matrix.serial }}
         -DENABLE_PYTHON=ON
-        -DSCALAR_TYPES="double;float"
+        -DSCALAR_TYPES="double;float;complex_double;complex_float"
         -S ${{ github.workspace }}
 
     - name: Build
@@ -159,7 +159,7 @@ jobs:
         -DTrilinos_DIR=${TRILINOS_INSTALL}/lib/cmake/Trilinos
         -DENABLE_MPI=ON
         -DENABLE_PYTHON=ON
-        -DSCALAR_TYPES="double;float"
+        -DSCALAR_TYPES="double;float;complex_double;complex_float"
         -S ${{ github.workspace }}
 
     - name: Build

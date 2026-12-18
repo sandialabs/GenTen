@@ -41,6 +41,8 @@ function(add_genten_mpi_test test_name)
 endfunction()
 
 add_genten_test(Genten_Test_Array)
+add_genten_test(Genten_Test_Blas)
+add_genten_mpi_test(Genten_Test_Complex)
 add_genten_mpi_test(Genten_Test_CpAls)
 add_genten_test(Genten_Test_FacMatrix)
 add_genten_test(Genten_Test_HessVec)
