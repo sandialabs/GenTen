@@ -148,8 +148,13 @@ scatter (const bool bUseMatlabRNG,
   {
     const ttb_indx seed = cRMT.genrnd_int32();
     Kokkos::Random_XorShift64_Pool<ExecSpace> rand_pool(seed);
-    ttb_real min_val = 0.0;
-    ttb_real max_val = 1.0;
+    // For complex types, the real and imaginary parts are each in [0,1)
+    ttb_real min_val = ttb_real(0.0);
+    ttb_real max_val;
+    if constexpr (is_complex_v<ttb_real>)
+      max_val = ttb_real(1.0, 1.0);
+    else
+      max_val = ttb_real(1.0);
     Kokkos::fill_random(data, rand_pool, min_val, max_val);
   }
   else
@@ -159,12 +164,17 @@ scatter (const bool bUseMatlabRNG,
     auto d = create_mirror_view(data);
     for (ttb_indx i=0; i<nrows; ++i) {
       for (ttb_indx j=0; j<ncols; ++j) {
-        ttb_real  dNextRan;
-        if (bUseMatlabRNG)
-          dNextRan = cRMT.genMatlabMT();
+        auto next = [&]() {
+          return bUseMatlabRNG ? cRMT.genMatlabMT() : cRMT.genrnd_double();
+        };
+        // For complex types, draw the real part then the imaginary part
+        if constexpr (is_complex_v<ttb_real>) {
+          const double re = next();
+          const double im = next();
+          d(i,j) = ttb_real(re, im);
+        }
         else
-          dNextRan = cRMT.genrnd_double();
-        d(i,j) = dNextRan;
+          d(i,j) = next();
       }
     }
     deep_copy(data, d);
