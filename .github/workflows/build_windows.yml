@@ -74,7 +74,7 @@ jobs:
         mkdir openblas
         cd openblas
         curl -o openblas.zip -L --ssl-no-revoke --url https://sourceforge.net/projects/openblas/files/v0.3.29/OpenBLAS-0.3.29_x64.zip
-        unzip openblas.zip
+        Expand-Archive openblas.zip -DestinationPath .
 
     - name: Add OpenBLAS to path so Windows can find its DLLs
       shell: bash
@@ -90,6 +90,7 @@ jobs:
         -DKokkos_ENABLE_OPENMP=${{ matrix.openmp }}
         -DKokkos_ENABLE_SERIAL=${{ matrix.serial }}
         -DENABLE_PYTHON=ON
+        -DSCALAR_TYPES="double;float"
         -DLAPACK_LIBS=${{ github.workspace }}/openblas/lib/libopenblas.lib
         -S ${{ github.workspace }}
 

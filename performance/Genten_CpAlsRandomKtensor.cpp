@@ -58,6 +58,10 @@
 
 #include "Genten_MixedFormatOps.hpp"
 
+// Scalar type used by this (non-templated) file
+typedef Genten::DefaultScalarType ttb_real;
+
+
 using namespace std;
 
 template <typename Space>
@@ -65,10 +69,10 @@ int run_cpals(const Genten::IndxArray& cFacDims_host,
               ttb_indx  nMaxNonzeroes,
               Genten::AlgParams& algParams)
 {
-  typedef Genten::SptensorT<Space> Sptensor_type;
-  typedef Genten::SptensorT<Genten::DefaultHostExecutionSpace> Sptensor_host_type;
-  typedef Genten::KtensorT<Space> Ktensor_type;
-  typedef Genten::KtensorT<Genten::DefaultHostExecutionSpace> Ktensor_host_type;
+  typedef Genten::SptensorT<ttb_real,Space> Sptensor_type;
+  typedef Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> Sptensor_host_type;
+  typedef Genten::KtensorT<ttb_real,Space> Ktensor_type;
+  typedef Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace> Ktensor_host_type;
 
   Genten::IndxArrayT<Space> cFacDims =
     create_mirror_view( Space(), cFacDims_host );
@@ -128,14 +132,14 @@ int run_cpals(const Genten::IndxArray& cFacDims_host,
   deep_copy( cInitialGuess, cInitialGuess_host );
 
   // Fixup algorithmic choices
-  algParams.fixup<Space>(cout);
+  algParams.template fixup<ttb_real,Space>(cout);
 
   // Do a pass through the mttkrp to warm up and make sure the tensor
   // is copied to the device before generating any timings.  Use
   // Sptensor mttkrp and do this before createPermutation() so that
   // createPermutation() timings are not polluted by UVM transfers
   Ktensor_type  tmp (algParams.rank, cFacDims.size(), cFacDims);
-  Genten::SptensorT<Space>& cData_tmp = cData;
+  Genten::SptensorT<ttb_real,Space>& cData_tmp = cData;
   Genten::AlgParams ap = algParams;
   ap.mttkrp_method = Genten::MTTKRP_Method::Atomic;
   for (ttb_indx  n = 0; n < cFacDims.size(); n++)

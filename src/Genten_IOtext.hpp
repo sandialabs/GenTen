@@ -80,10 +80,12 @@ namespace Genten
    *  @param[in,out] X  Tensor resized and filled with data.
    *  @throws string    for any error.
    */
+  template <typename ttb_real>
   void import_tensor (std::istream& fIn,
-                      Genten::Tensor& X);
+                      Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace>& X);
+  template <typename ttb_real>
   void import_tensor (const std::string& fName,
-                      Genten::Tensor& X,
+                      Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace>& X,
                       const bool bCompressed = false);
 
   //! Write a Tensor to a text file, matching import_tensor().
@@ -95,8 +97,9 @@ namespace Genten
    *  @param[in] bCompressed     Write compressed output file if true
    *  @throws string             for any error.
    */
+  template <typename ttb_real>
   void export_tensor (const std::string& fName,
-                      const Genten::Tensor& X,
+                      const Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace>& X,
                       const bool bUseScientific = true,
                       const int nDecimalDigits = 15,
                       const bool bCompressed = false);
@@ -112,8 +115,9 @@ namespace Genten
    *  @param[in] nDecimalDigits  Number of digits after the decimal point.
    *  @throws string             for any error.
    */
+  template <typename ttb_real>
   void export_tensor (std::ostream& fOut,
-                      const Genten::Tensor& X,
+                      const Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace>& X,
                       const bool bUseScientific = true,
                       const int nDecimalDigits = 15);
 
@@ -123,8 +127,8 @@ namespace Genten
    *  @param[in] fOut  Output stream.
    *  @param[in] name  Optional name for the Tensor.
    */
-  template <typename ExecSpace>
-  void print_tensor (const Genten::TensorT<ExecSpace>& X,
+  template <typename ttb_real, typename ExecSpace>
+  void print_tensor (const Genten::TensorT<ttb_real,ExecSpace>& X,
                      std::ostream& fOut,
                      const std::string& name = "");
 
@@ -150,12 +154,14 @@ namespace Genten
    *  @param[in,out] X  Sptensor resized and filled with data.
    *  @throws string    for any error.
    */
+  template <typename ttb_real>
   void import_sptensor (std::istream& fIn,
-                        Genten::Sptensor& X,
+                        Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>& X,
                         const ttb_indx index_base = 0,
                         const bool verbose = false);
+  template <typename ttb_real>
   void import_sptensor (const std::string& fName,
-                        Genten::Sptensor& X,
+                        Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>& X,
                         const ttb_indx index_base = 0,
                         const bool bCompressed = false,
                         const bool verbose = false);
@@ -171,8 +177,9 @@ namespace Genten
    *  @param[in] bCompressed     Write compressed output file if true
    *  @throws string             for any error.
    */
+  template <typename ttb_real>
   void export_sptensor (const std::string& fName,
-                        const Genten::Sptensor& X,
+                        const Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>& X,
                         const bool bUseScientific = true,
                         const int nDecimalDigits = 15,
                         const bool bStartAtZero = true,
@@ -191,8 +198,9 @@ namespace Genten
    *                             false if at one.
    *  @throws string             for any error.
    */
+  template <typename ttb_real>
   void export_sptensor (std::ostream& fOut,
-                        const Genten::Sptensor& X,
+                        const Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>& X,
                         const bool bUseScientific = true,
                         const int nDecimalDigits = 15,
                         const bool bStartAtZero = true);
@@ -203,8 +211,8 @@ namespace Genten
    *  @param[in] fOut  Output stream.
    *  @param[in] name  Optional name for the Sptensor.
    */
-  template <typename ExecSpace>
-  void print_sptensor (const Genten::SptensorT<ExecSpace>& X,
+  template <typename ttb_real, typename ExecSpace>
+  void print_sptensor (const Genten::SptensorT<ttb_real,ExecSpace>& X,
                        std::ostream& fOut,
                        const std::string& name = "");
 
@@ -231,8 +239,9 @@ namespace Genten
    *  @param[in,out] X  Matrix resized and filled with data.
    *  @throws string    for any error.
    */
-  void import_matrix(const std::string    & fName,
-                     Genten::FacMatrix & X);
+  template <typename ttb_real>
+  void import_matrix (const std::string    & fName,
+                     Genten::FacMatrixT<ttb_real,Genten::DefaultHostExecutionSpace> & X);
 
   //! Read a factor matrix from an opened file stream, matching export_matrix().
   /*!
@@ -247,8 +256,9 @@ namespace Genten
    *  @param[in,out] X  Matrix resized and filled with data.
    *  @throws string    for any error.
    */
+  template <typename ttb_real>
   void import_matrix (std::ifstream  & fIn,
-                      Genten::FacMatrix & X);
+                      Genten::FacMatrixT<ttb_real,Genten::DefaultHostExecutionSpace> & X);
 
   //! Write a factor matrix to a text file, matching import_matrix().
   /*!
@@ -258,8 +268,9 @@ namespace Genten
    *  @param[in] X      Matrix to be exported.
    *  @throws string    for any error.
    */
+  template <typename ttb_real>
   void export_matrix (const std::string    & fName,
-                      const Genten::FacMatrix & X);
+                      const Genten::FacMatrixT<ttb_real,Genten::DefaultHostExecutionSpace> & X);
 
   //! Write a factor matrix to a text file, matching import_matrix().
   /*!
@@ -269,8 +280,9 @@ namespace Genten
    *  @param[in] nDecimalDigits  Number of digits after the decimal point.
    *  @throws string             for any error.
    */
+  template <typename ttb_real>
   void export_matrix (const std::string    & fName,
-                      const Genten::FacMatrix & X,
+                      const Genten::FacMatrixT<ttb_real,Genten::DefaultHostExecutionSpace> & X,
                       const bool           & bUseScientific,
                       const int            & nDecimalDigits);
 
@@ -285,8 +297,9 @@ namespace Genten
    *  @param[in] nDecimalDigits  Number of digits after the decimal point.
    *  @throws string             for any error.
    */
+  template <typename ttb_real>
   void export_matrix (      std::ofstream  & fOut,
-                            const Genten::FacMatrix & X,
+                            const Genten::FacMatrixT<ttb_real,Genten::DefaultHostExecutionSpace> & X,
                             const bool           & bUseScientific,
                             const int            & nDecimalDigits);
 
@@ -296,8 +309,8 @@ namespace Genten
    *  @param[in] fOut  Output stream.
    *  @param[in] name  Optional name for the matrix.
    */
-  template <typename ExecSpace>
-  void print_matrix (const Genten::FacMatrixT<ExecSpace>& X,
+  template <typename ttb_real, typename ExecSpace>
+  void print_matrix (const Genten::FacMatrixT<ttb_real,ExecSpace>& X,
                      std::ostream& fOut,
                      const std::string& name = "");
 
@@ -324,8 +337,9 @@ namespace Genten
    *  @param[in,out] X  Ktensor resized and filled with data.
    *  @throws string    for any error, including extra lines in the file.
    */
+  template <typename ttb_real>
   void import_ktensor (const std::string  & fName,
-                       Genten::Ktensor & X);
+                       Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace> & X);
 
   //! Read a Ktensor from a stream, matching export_ktensor().
   /*!
@@ -340,8 +354,9 @@ namespace Genten
    *  @param[in,out] X  Ktensor resized and filled with data.
    *  @throws string    for any error.
    */
+  template <typename ttb_real>
   void import_ktensor (std::ifstream & fIn,
-                       Genten::Ktensor  & X);
+                       Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace>  & X);
 
   //! Write a Ktensor to a text file, matching import_ktensor().
   /*!
@@ -351,8 +366,9 @@ namespace Genten
    *  @param[in] X      Ktensor to be exported.
    *  @throws string    for any error.
    */
+  template <typename ttb_real>
   void export_ktensor (const std::string  & fName,
-                       const Genten::Ktensor & X);
+                       const Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace> & X);
 
   //! Write a Ktensor to a text file, matching import_ktensor().
   /*!
@@ -362,8 +378,9 @@ namespace Genten
    *  @param[in] nDecimalDigits  Number of digits after the decimal point.
    *  @throws string             for any error.
    */
+  template <typename ttb_real>
   void export_ktensor (const std::string  & fName,
-                       const Genten::Ktensor & X,
+                       const Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace> & X,
                        const bool         & bUseScientific,
                        const int          & nDecimalDigits);
 
@@ -378,8 +395,9 @@ namespace Genten
    *  @param[in] nDecimalDigits  Number of digits after the decimal point.
    *  @throws string             for any error.
    */
+  template <typename ttb_real>
   void export_ktensor (      std::ofstream & fOut,
-                             const Genten::Ktensor  & X,
+                             const Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace>  & X,
                              const bool          & bUseScientific,
                              const int           & nDecimalDigits);
 
@@ -389,8 +407,8 @@ namespace Genten
    *  @param[in] fOut  Output stream.
    *  @param[in] name  Optional name for the Ktensor.
    */
-  template <typename ExecSpace>
-  void print_ktensor (const Genten::KtensorT<ExecSpace>& X,
+  template <typename ttb_real, typename ExecSpace>
+  void print_ktensor (const Genten::KtensorT<ttb_real,ExecSpace>& X,
                       std::ostream& fOut,
                       const std::string& name = "");
 
@@ -439,29 +457,29 @@ namespace Genten
    *  ---------------------------------------------------------------- */
 
   //! Print Sptensor
-  template <typename E>
-  std::ostream& operator << (std::ostream& os, const SptensorT<E>& X) {
+  template <typename E, typename ttb_real>
+  std::ostream& operator << (std::ostream& os, const SptensorT<ttb_real,E>& X) {
     print_sptensor(X, os);
     return os;
   }
 
   //! Print Tensor
-  template <typename E>
-  std::ostream& operator << (std::ostream& os, const TensorT<E>& X) {
+  template <typename E, typename ttb_real>
+  std::ostream& operator << (std::ostream& os, const TensorT<ttb_real,E>& X) {
     print_tensor(X, os);
     return os;
   }
 
   //! Print Ktensor
-  template <typename E>
-  std::ostream& operator << (std::ostream& os, const KtensorT<E>& X) {
+  template <typename E, typename ttb_real>
+  std::ostream& operator << (std::ostream& os, const KtensorT<ttb_real,E>& X) {
     print_ktensor(X, os);
     return os;
   }
 
   //! Print FacMatrix
-  template <typename E>
-  std::ostream& operator << (std::ostream& os, const FacMatrixT<E>& X) {
+  template <typename E, typename ttb_real>
+  std::ostream& operator << (std::ostream& os, const FacMatrixT<ttb_real,E>& X) {
     print_matrix(X, os);
     return os;
   }

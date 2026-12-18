@@ -7,9 +7,13 @@
 
 #include <pybind11/iostream.h>
 
+// Scalar type used by this (non-templated) file
+typedef Genten::DefaultScalarType ttb_real;
+
+
 namespace py = pybind11;
 namespace Genten {
-  using DTC = DistTensorContext<Genten::DefaultHostExecutionSpace>;
+  using DTC = DistTensorContext<ttb_real,Genten::DefaultHostExecutionSpace>;
   using TMap = Genten::tpetra_map_type<Genten::DefaultHostExecutionSpace>;
   using TMV = Genten::tpetra_multivector_type<Genten::DefaultHostExecutionSpace>;
   using IDMV = Tpetra::MultiVector<tpetra_go_type, tpetra_lo_type, tpetra_go_type, tpetra_node_type<Genten::DefaultHostExecutionSpace>>;

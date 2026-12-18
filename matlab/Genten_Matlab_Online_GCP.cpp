@@ -63,7 +63,7 @@ DLL_EXPORT_SYM void mexFunction(int nlhs, mxArray *plhs[],
     // Parse inputs
     auto args = mxBuildArgList(nrhs, 5, prhs);
     Genten::AlgParams algParams;
-    algParams.fixup<ExecSpace>(std::cout);
+    algParams.template fixup<ttb_real,ExecSpace>(std::cout);
     algParams.parse(args);
     if (Genten::check_and_print_unused_args(args, std::cout)) {
       algParams.print_help(std::cout);
@@ -77,7 +77,7 @@ DLL_EXPORT_SYM void mexFunction(int nlhs, mxArray *plhs[],
     if (!mxIsCell(tensors))
       Genten::error("First argument must be a cell array of tensors!");
     size_t num_mat = mxGetNumberOfElements(tensors);
-    std::vector<Genten::SptensorT<ExecSpace> > X(num_mat);
+    std::vector<Genten::SptensorT<ttb_real,ExecSpace> > X(num_mat);
     for (size_t i=0; i<num_mat; ++i) {
       mxArray *cell = mxGetCell(tensors, i);
       X[i] = mxGetSptensor<ExecSpace>(cell, algParams.debug);
@@ -88,17 +88,17 @@ DLL_EXPORT_SYM void mexFunction(int nlhs, mxArray *plhs[],
                 << " seconds" << std::endl;
 
     // Get initial guess
-    Genten::KtensorT<ExecSpace> u =
+    Genten::KtensorT<ttb_real,ExecSpace> u =
       mxGetKtensor<ExecSpace>(prhs[1], algParams.debug);
 
     // Get temporal and spatial solver parameters
     Genten::AlgParams temporalAlgParams = mxGetAlgParams(prhs[2]);
     Genten::AlgParams spatialAlgParams = mxGetAlgParams(prhs[3]);
-    temporalAlgParams.fixup<ExecSpace>(std::cout);
-    spatialAlgParams.fixup<ExecSpace>(std::cout);
+    temporalAlgParams.template fixup<ttb_real,ExecSpace>(std::cout);
+    spatialAlgParams.template fixup<ttb_real,ExecSpace>(std::cout);
 
     // Xinit
-    Genten::SptensorT<ExecSpace> Xinit =
+    Genten::SptensorT<ttb_real,ExecSpace> Xinit =
       mxGetSptensor<ExecSpace>(prhs[4], algParams.debug);
 
     // Create OnlineGCP object

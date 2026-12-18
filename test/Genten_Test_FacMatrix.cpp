@@ -49,61 +49,75 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace> struct TestFacMatrixT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestFacMatrixT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestFacMatrixT, genten_test_types);
 
-TEST(TestFacMatrix, EmptyConstructor) {
+template <typename Config> struct TestFacMatrix : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+};
+
+TYPED_TEST_SUITE(TestFacMatrix, genten_scalar_test_types);
+
+TYPED_TEST(TestFacMatrix, EmptyConstructor) {
+  GENTEN_TEST_TYPES;
   FacMatrix fm;
   ASSERT_EQ(fm.nRows(), 0);
   ASSERT_EQ(fm.nCols(), 0);
 }
 
-TEST(TestFacMatrix, SizeConstructor) {
+TYPED_TEST(TestFacMatrix, SizeConstructor) {
+  GENTEN_TEST_TYPES;
   FacMatrix fm(3, 2);
   ASSERT_EQ(fm.nRows(), 3);
   ASSERT_EQ(fm.nCols(), 2);
 }
 
-TEST(TestFacMatrix, DataConstructor) {
+TYPED_TEST(TestFacMatrix, DataConstructor) {
+  GENTEN_TEST_TYPES;
   ttb_real fm_data[]{1, 2, 3, 4, 5, 6, 7, 8, 9};
   FacMatrix fm(3, 3, fm_data);
   double val = 1;
   for (ttb_indx j = 0; j < fm.nRows(); ++j) {
     for (ttb_indx i = 0; i < fm.nCols(); ++i) {
-      ASSERT_FLOAT_EQ(fm.entry(i, j), val);
+      GENTEN_ASSERT_REAL_EQ(fm.entry(i, j), val);
       ++val;
     }
   }
 }
 
-TEST(TestFacMatrix, EntryConst) {
+TYPED_TEST(TestFacMatrix, EntryConst) {
+  GENTEN_TEST_TYPES;
   ttb_real fm_data[]{1, 2, 3, 4, 5, 6, 7, 8, 9};
   FacMatrix fm(3, 3, fm_data);
 
   FacMatrix fm_const(fm);
-  ASSERT_TRUE(fm_const.isEqual(fm, MACHINE_EPSILON));
+  ASSERT_TRUE(fm_const.isEqual(fm, std::numeric_limits<ttb_real>::epsilon()));
 }
 
-TEST(TestFacMatrix, Resize) {
+TYPED_TEST(TestFacMatrix, Resize) {
+  GENTEN_TEST_TYPES;
   FacMatrix fm;
   fm = FacMatrix(2, 2);
   ASSERT_EQ(fm.nRows(), 2);
   ASSERT_EQ(fm.nCols(), 2);
 }
 
-TEST(TestFacMatrix, AssignmentOperator) {
+TYPED_TEST(TestFacMatrix, AssignmentOperator) {
+  GENTEN_TEST_TYPES;
   FacMatrix fm(2, 2);
   fm = 5;
-  ASSERT_FLOAT_EQ(fm.entry(0, 0), 5);
-  ASSERT_FLOAT_EQ(fm.entry(0, 1), 5);
-  ASSERT_FLOAT_EQ(fm.entry(1, 0), 5);
-  ASSERT_FLOAT_EQ(fm.entry(1, 1), 5);
+  GENTEN_ASSERT_REAL_EQ(fm.entry(0, 0), 5);
+  GENTEN_ASSERT_REAL_EQ(fm.entry(0, 1), 5);
+  GENTEN_ASSERT_REAL_EQ(fm.entry(1, 0), 5);
+  GENTEN_ASSERT_REAL_EQ(fm.entry(1, 1), 5);
 }
 
-TEST(TestFacMatrix, Reset) {
+TYPED_TEST(TestFacMatrix, Reset) {
+  GENTEN_TEST_TYPES;
   FacMatrix fm(2, 2);
   fm = 5;
 
@@ -111,10 +125,11 @@ TEST(TestFacMatrix, Reset) {
   fm = 3;
   ASSERT_EQ(fm.nRows(), 1);
   ASSERT_EQ(fm.nCols(), 1);
-  ASSERT_FLOAT_EQ(fm.entry(0, 0), 3);
+  GENTEN_ASSERT_REAL_EQ(fm.entry(0, 0), 3);
 }
 
 TYPED_TEST(TestFacMatrixT, Gramian) {
+  GENTEN_TEST_TYPES;
   FacMatrix fm_b;
   FacMatrix fm_d;
   import_matrix("data/B_matrix.txt", fm_b);
@@ -123,8 +138,8 @@ TYPED_TEST(TestFacMatrixT, Gramian) {
   FacMatrix fm_e(fm_b.nCols(), fm_b.nCols());
 
   using exec_space = typename TestFixture::exec_space;
-  FacMatrixT<exec_space> fm_b_dev = create_mirror_view(exec_space(), fm_b);
-  FacMatrixT<exec_space> fm_e_dev = create_mirror_view(exec_space(), fm_e);
+  FacMatrixT<ttb_real,exec_space> fm_b_dev = create_mirror_view(exec_space(), fm_b);
+  FacMatrixT<ttb_real,exec_space> fm_e_dev = create_mirror_view(exec_space(), fm_e);
   deep_copy(fm_b_dev, fm_b);
   fm_e_dev.gramian(fm_b_dev, true);
   deep_copy(fm_e, fm_e_dev);
@@ -134,12 +149,13 @@ TYPED_TEST(TestFacMatrixT, Gramian) {
 
   for (ttb_indx j = 0; j < fm_e.nCols(); j++) {
     for (ttb_indx i = 0; i < fm_e.nRows(); i++) {
-      ASSERT_FLOAT_EQ(fm_e.entry(i, j), fm_d.entry(i, j));
+      GENTEN_ASSERT_REAL_EQ(fm_e.entry(i, j), fm_d.entry(i, j));
     }
   }
 }
 
 TYPED_TEST(TestFacMatrixT, Gemm) {
+  GENTEN_TEST_TYPES;
   // gemm (matrix-matrix multiply)
   constexpr ttb_real alpha = 1.5;
   constexpr ttb_real beta = 2.1;
@@ -150,9 +166,9 @@ TYPED_TEST(TestFacMatrixT, Gemm) {
   auto test_gemm = [=](const FacMatrix &fm_a, const FacMatrix &fm_b,
                        const FacMatrix &fm_c, const bool trans_a,
                        const bool trans_b, const std::string &label) {
-    FacMatrixT<exec_space> fm_a_dev = create_mirror_view(exec_space(), fm_a);
-    FacMatrixT<exec_space> fm_b_dev = create_mirror_view(exec_space(), fm_b);
-    FacMatrixT<exec_space> fm_c_dev = create_mirror_view(exec_space(), fm_c);
+    FacMatrixT<ttb_real,exec_space> fm_a_dev = create_mirror_view(exec_space(), fm_a);
+    FacMatrixT<ttb_real,exec_space> fm_b_dev = create_mirror_view(exec_space(), fm_b);
+    FacMatrixT<ttb_real,exec_space> fm_c_dev = create_mirror_view(exec_space(), fm_c);
     deep_copy(fm_a_dev, fm_a);
     deep_copy(fm_b_dev, fm_b);
     deep_copy(fm_c_dev, fm_c);
@@ -230,7 +246,8 @@ TYPED_TEST(TestFacMatrixT, Gemm) {
   }
 }
 
-TEST(TestFacMatrix, HadamardProductThrow) {
+TYPED_TEST(TestFacMatrix, HadamardProductThrow) {
+  GENTEN_TEST_TYPES;
   FacMatrix fm_b;
   import_matrix("data/B_matrix.txt", fm_b);
   FacMatrix fm_d;
@@ -240,18 +257,19 @@ TEST(TestFacMatrix, HadamardProductThrow) {
 }
 
 TYPED_TEST(TestFacMatrixT, HadamardProduct) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   FacMatrix fm_b;
   import_matrix("data/B_matrix.txt", fm_b);
 
-  FacMatrixT<exec_space> fm_b_dev = create_mirror_view(exec_space(), fm_b);
+  FacMatrixT<ttb_real,exec_space> fm_b_dev = create_mirror_view(exec_space(), fm_b);
   deep_copy(fm_b_dev, fm_b);
 
   FacMatrix fm_f(3, 2);
   fm_f = 2;
 
-  FacMatrixT<exec_space> fm_f_dev = create_mirror_view(exec_space(), fm_f);
+  FacMatrixT<ttb_real,exec_space> fm_f_dev = create_mirror_view(exec_space(), fm_f);
   deep_copy(fm_f_dev, fm_f);
   fm_f_dev.times(fm_b_dev);
   deep_copy(fm_f, fm_f_dev);
@@ -262,13 +280,14 @@ TYPED_TEST(TestFacMatrixT, HadamardProduct) {
   ttb_real val = 0.1;
   for (ttb_indx j = 0; j < fm_f.nCols(); j++) {
     for (ttb_indx i = 0; i < fm_f.nRows(); i++) {
-      ASSERT_FLOAT_EQ(fm_f.entry(i, j), 2 * val);
+      GENTEN_ASSERT_REAL_EQ(fm_f.entry(i, j), 2 * val);
       val += 0.1;
     }
   }
 }
 
-TEST(TestFacMatrix, Transpose) {
+TYPED_TEST(TestFacMatrix, Transpose) {
+  GENTEN_TEST_TYPES;
   FacMatrix fm_b;
   import_matrix("data/B_matrix.txt", fm_b);
 
@@ -279,19 +298,20 @@ TEST(TestFacMatrix, Transpose) {
 
   for (ttb_indx j = 0; j < fm.nCols(); j++) {
     for (ttb_indx i = 0; i < fm.nRows(); i++) {
-      ASSERT_FLOAT_EQ(fm.entry(i, j), fm_b.entry(j, i));
+      GENTEN_ASSERT_REAL_EQ(fm.entry(i, j), fm_b.entry(j, i));
     }
   }
 }
 
 TYPED_TEST(TestFacMatrixT, Oprod) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   ttb_real arr_data[]{0.1, 0.2, 0.3};
   const Array arr(3, arr_data);
   FacMatrix fm(arr.size(), arr.size());
-  FacMatrixT<exec_space> fm_dev = create_mirror_view(exec_space(), fm);
-  ArrayT<exec_space> arr_dev = create_mirror_view(exec_space(), arr);
+  FacMatrixT<ttb_real,exec_space> fm_dev = create_mirror_view(exec_space(), fm);
+  ArrayT<ttb_real,exec_space> arr_dev = create_mirror_view(exec_space(), arr);
   deep_copy(fm_dev, fm);
   deep_copy(arr_dev, arr);
   fm_dev.oprod(arr_dev);
@@ -301,12 +321,13 @@ TYPED_TEST(TestFacMatrixT, Oprod) {
   for (ttb_indx j = 0; j < fm.nCols(); j++) {
     for (ttb_indx i = 0; i < fm.nRows(); i++) {
       const ttb_real val = arr[i] * arr[j];
-      ASSERT_FLOAT_EQ(fm.entry(i, j), val);
+      GENTEN_ASSERT_REAL_EQ(fm.entry(i, j), val);
     }
   }
 }
 
 TYPED_TEST(TestFacMatrixT, LinearSolverDiagonalMatrix) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   FacMatrix fm_a(2, 2);
@@ -319,8 +340,8 @@ TYPED_TEST(TestFacMatrixT, LinearSolverDiagonalMatrix) {
   fm_b.entry(0, 0) = 3.0;
   fm_b.entry(0, 1) = 4.0;
 
-  FacMatrixT<exec_space> fm_a_dev = create_mirror_view(exec_space(), fm_a);
-  FacMatrixT<exec_space> fm_b_dev = create_mirror_view(exec_space(), fm_b);
+  FacMatrixT<ttb_real,exec_space> fm_a_dev = create_mirror_view(exec_space(), fm_a);
+  FacMatrixT<ttb_real,exec_space> fm_b_dev = create_mirror_view(exec_space(), fm_b);
   deep_copy(fm_a_dev, fm_a);
   deep_copy(fm_b_dev, fm_b);
 
@@ -332,10 +353,11 @@ TYPED_TEST(TestFacMatrixT, LinearSolverDiagonalMatrix) {
   fm_c.entry(0, 1) = 2.0;
 
   // Very slightly loosening of tolerance for GPU
-  ASSERT_TRUE(fm_c.isEqual(fm_b, MACHINE_EPSILON * 10.0));
+  ASSERT_TRUE(fm_c.isEqual(fm_b, std::numeric_limits<ttb_real>::epsilon() * 10.0));
 }
 
 TYPED_TEST(TestFacMatrixT, LinearSolverIndefiniteMatrix) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
   using host_exec_space = DefaultHostExecutionSpace;
 
@@ -361,19 +383,20 @@ TYPED_TEST(TestFacMatrixT, LinearSolverIndefiniteMatrix) {
   fm_c.entry(2, 0) = 5.0 / 3.0;
   fm_c.entry(2, 1) = -4.0 / 3.0;
 
-  FacMatrixT<exec_space> fm_a_dev = create_mirror_view(exec_space(), fm_a);
+  FacMatrixT<ttb_real,exec_space> fm_a_dev = create_mirror_view(exec_space(), fm_a);
   deep_copy(fm_a_dev, fm_a);
 
-  FacMatrixT<exec_space> fm_b1_dev(fm_b.nRows(), fm_b.nCols());
+  FacMatrixT<ttb_real,exec_space> fm_b1_dev(fm_b.nRows(), fm_b.nCols());
   deep_copy(fm_b1_dev, fm_b);
   fm_b1_dev.solveTransposeRHS(fm_a_dev, true);
   auto fm_b1 = create_mirror_view(host_exec_space(), fm_b1_dev);
   deep_copy(fm_b1, fm_b1_dev);
 
-  ASSERT_TRUE(fm_c.isEqual(fm_b1, 10.0 * MACHINE_EPSILON));
+  ASSERT_TRUE(fm_c.isEqual(fm_b1, 10.0 * std::numeric_limits<ttb_real>::epsilon()));
 }
 
 TYPED_TEST(TestFacMatrixT, LinearSolverSymetricIndefiniteMatrix) {
+  GENTEN_TEST_TYPES;
   // Symmetric, indefinite solver currently doesn't work on GPU (solver not
   // fully implemented in cuSOLVER)
   using exec_space = typename TestFixture::exec_space;
@@ -405,25 +428,26 @@ TYPED_TEST(TestFacMatrixT, LinearSolverSymetricIndefiniteMatrix) {
   fm_c.entry(2, 0) = 5.0 / 3.0;
   fm_c.entry(2, 1) = -4.0 / 3.0;
 
-  FacMatrixT<exec_space> fm_a_dev = create_mirror_view(exec_space(), fm_a);
+  FacMatrixT<ttb_real,exec_space> fm_a_dev = create_mirror_view(exec_space(), fm_a);
   deep_copy(fm_a_dev, fm_a);
 
-  FacMatrixT<exec_space> fm_b1_dev(fm_b.nRows(), fm_b.nCols());
+  FacMatrixT<ttb_real,exec_space> fm_b1_dev(fm_b.nRows(), fm_b.nCols());
   deep_copy(fm_b1_dev, fm_b);
   fm_b1_dev.solveTransposeRHS(fm_a_dev, false, Upper, true);
   auto fm_b1 = create_mirror_view(host_exec_space(), fm_b1_dev);
   deep_copy(fm_b1, fm_b1_dev);
-  ASSERT_TRUE(fm_c.isEqual(fm_b1, MACHINE_EPSILON));
+  ASSERT_TRUE(fm_c.isEqual(fm_b1, std::numeric_limits<ttb_real>::epsilon()));
 
-  FacMatrixT<exec_space> fm_b2_dev(fm_b.nRows(), fm_b.nCols());
+  FacMatrixT<ttb_real,exec_space> fm_b2_dev(fm_b.nRows(), fm_b.nCols());
   deep_copy(fm_b2_dev, fm_b);
   fm_b2_dev.solveTransposeRHS(fm_a_dev, false, Upper, false);
   auto fm_b2 = create_mirror_view(host_exec_space(), fm_b2_dev);
   deep_copy(fm_b2, fm_b2_dev);
-  ASSERT_TRUE(fm_c.isEqual(fm_b2, MACHINE_EPSILON));
+  ASSERT_TRUE(fm_c.isEqual(fm_b2, std::numeric_limits<ttb_real>::epsilon()));
 }
 
 TYPED_TEST(TestFacMatrixT, ColNorms) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   Array nrms(3), nrms_chk(3);
@@ -434,30 +458,31 @@ TYPED_TEST(TestFacMatrixT, ColNorms) {
   fm_a.entry(1, 0) = 4;
   fm_a.entry(1, 1) = 1;
 
-  FacMatrixT<exec_space> fm_a_dev = create_mirror_view(exec_space(), fm_a);
+  FacMatrixT<ttb_real,exec_space> fm_a_dev = create_mirror_view(exec_space(), fm_a);
   deep_copy(fm_a_dev, fm_a);
 
-  ArrayT<exec_space> nrms_dev = create_mirror_view(exec_space(), nrms);
+  ArrayT<ttb_real,exec_space> nrms_dev = create_mirror_view(exec_space(), nrms);
 
   fm_a_dev.colNorms(NormInf, nrms_dev, 0.0);
   deep_copy(nrms, nrms_dev);
   nrms_chk[0] = 4;
   nrms_chk[1] = 1;
   nrms_chk[2] = 0;
-  ASSERT_TRUE(nrms.isEqual(nrms_chk, MACHINE_EPSILON));
+  ASSERT_TRUE(nrms.isEqual(nrms_chk, std::numeric_limits<ttb_real>::epsilon()));
 
   fm_a_dev.colNorms(NormOne, nrms_dev, 0.0);
   deep_copy(nrms, nrms_dev);
   nrms_chk[0] = 7;
-  ASSERT_TRUE(nrms.isEqual(nrms_chk, MACHINE_EPSILON));
+  ASSERT_TRUE(nrms.isEqual(nrms_chk, std::numeric_limits<ttb_real>::epsilon()));
 
   fm_a_dev.colNorms(NormTwo, nrms_dev, 0.0);
   deep_copy(nrms, nrms_dev);
   nrms_chk[0] = 5;
-  ASSERT_TRUE(nrms.isEqual(nrms_chk, MACHINE_EPSILON));
+  ASSERT_TRUE(nrms.isEqual(nrms_chk, std::numeric_limits<ttb_real>::epsilon()));
 }
 
 TYPED_TEST(TestFacMatrixT, ColScale) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   Array weights(3);
@@ -470,29 +495,30 @@ TYPED_TEST(TestFacMatrixT, ColScale) {
   fm_a.entry(1, 0) = 4;
   fm_a.entry(1, 1) = 1;
 
-  FacMatrixT<exec_space> fm_a_dev = create_mirror_view(exec_space(), fm_a);
+  FacMatrixT<ttb_real,exec_space> fm_a_dev = create_mirror_view(exec_space(), fm_a);
   deep_copy(fm_a_dev, fm_a);
 
   FacMatrix fm_b(fm_a.nRows(), fm_a.nCols());
   deep_copy(fm_b, fm_a);
 
-  ArrayT<exec_space> weights_dev = create_mirror_view(exec_space(), weights);
+  ArrayT<ttb_real,exec_space> weights_dev = create_mirror_view(exec_space(), weights);
   deep_copy(weights_dev, weights);
   fm_a_dev.colScale(weights_dev, false);
   deep_copy(fm_a, fm_a_dev);
 
   for (ttb_indx i = 0; i < 3; i++) {
     for (ttb_indx j = 0; j < 3; j++) {
-      ASSERT_FLOAT_EQ(fm_a.entry(i, j), fm_b.entry(i, j) * weights[j]);
+      GENTEN_ASSERT_REAL_EQ(fm_a.entry(i, j), fm_b.entry(i, j) * weights[j]);
     }
   }
 
   fm_a_dev.colScale(weights_dev, true);
   deep_copy(fm_a, fm_a_dev);
-  ASSERT_TRUE(fm_a.isEqual(fm_b, MACHINE_EPSILON));
+  ASSERT_TRUE(fm_a.isEqual(fm_b, std::numeric_limits<ttb_real>::epsilon()));
 }
 
 TYPED_TEST(TestFacMatrixT, RowScale) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   FacMatrix fm_a(3, 3);
@@ -500,7 +526,7 @@ TYPED_TEST(TestFacMatrixT, RowScale) {
   fm_a.entry(1, 0) = 4;
   fm_a.entry(1, 1) = 1;
 
-  FacMatrixT<exec_space> fm_a_dev = create_mirror_view(exec_space(), fm_a);
+  FacMatrixT<ttb_real,exec_space> fm_a_dev = create_mirror_view(exec_space(), fm_a);
   deep_copy(fm_a_dev, fm_a);
 
   FacMatrix fm_b(fm_a.nRows(), fm_a.nCols());
@@ -511,7 +537,7 @@ TYPED_TEST(TestFacMatrixT, RowScale) {
   weights[1] = 2;
   weights[2] = 1;
 
-  ArrayT<exec_space> weights_dev = create_mirror_view(exec_space(), weights);
+  ArrayT<ttb_real,exec_space> weights_dev = create_mirror_view(exec_space(), weights);
   deep_copy(weights_dev, weights);
 
   fm_a_dev.rowScale(weights_dev, false);
@@ -519,16 +545,17 @@ TYPED_TEST(TestFacMatrixT, RowScale) {
 
   for (ttb_indx i = 0; i < 3; i++) {
     for (ttb_indx j = 0; j < 3; j++) {
-      ASSERT_FLOAT_EQ(fm_a.entry(i, j), fm_b.entry(i, j) * weights[i]);
+      GENTEN_ASSERT_REAL_EQ(fm_a.entry(i, j), fm_b.entry(i, j) * weights[i]);
     }
   }
 
   fm_a_dev.rowScale(weights_dev, true);
   deep_copy(fm_a, fm_a_dev);
-  ASSERT_TRUE(fm_a.isEqual(fm_b, MACHINE_EPSILON));
+  ASSERT_TRUE(fm_a.isEqual(fm_b, std::numeric_limits<ttb_real>::epsilon()));
 }
 
 TYPED_TEST(TestFacMatrixT, Permute) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   ttb_real pdata[]{1, 2, 3, 4, 5, 6, 7, 8, 9};
@@ -539,19 +566,20 @@ TYPED_TEST(TestFacMatrixT, Permute) {
   FacMatrix p(3, 3, pdata);
   FacMatrix p_new(3, 3, pdata_new);
 
-  FacMatrixT<exec_space> p_dev = create_mirror_view(exec_space(), p);
+  FacMatrixT<ttb_real,exec_space> p_dev = create_mirror_view(exec_space(), p);
   deep_copy(p_dev, p);
   p_dev.permute(ind);
   deep_copy(p, p_dev);
 
   for (ttb_indx i = 0; i < 3; i++) {
     for (ttb_indx j = 0; j < 3; j++) {
-      ASSERT_FLOAT_EQ(p.entry(i, j), p_new.entry(i, j));
+      GENTEN_ASSERT_REAL_EQ(p.entry(i, j), p_new.entry(i, j));
     }
   }
 }
 
 TYPED_TEST(TestFacMatrixT, Innerprod) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   const ttb_indx m = 50;
@@ -571,16 +599,16 @@ TYPED_TEST(TestFacMatrixT, Innerprod) {
     }
   }
 
-  FacMatrixT<exec_space> fm_a_dev = create_mirror_view(exec_space(), fm_a);
-  FacMatrixT<exec_space> fm_b_dev = create_mirror_view(exec_space(), fm_b);
-  ArrayT<exec_space> w_dev = create_mirror_view(exec_space(), w);
+  FacMatrixT<ttb_real,exec_space> fm_a_dev = create_mirror_view(exec_space(), fm_a);
+  FacMatrixT<ttb_real,exec_space> fm_b_dev = create_mirror_view(exec_space(), fm_b);
+  ArrayT<ttb_real,exec_space> w_dev = create_mirror_view(exec_space(), w);
 
   deep_copy(fm_a_dev, fm_a);
   deep_copy(fm_b_dev, fm_b);
   deep_copy(w_dev, w);
   ttb_real ip = fm_a_dev.innerprod(fm_b_dev, w_dev);
 
-  ASSERT_FLOAT_EQ(ip, ip_true);
+  GENTEN_ASSERT_REAL_EQ(ip, ip_true);
 }
 
 } // namespace UnitTests

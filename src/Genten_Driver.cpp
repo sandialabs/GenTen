@@ -75,9 +75,9 @@
 
 namespace Genten {
 
-template <typename ExecSpace>
-void print_environment(const SptensorT<ExecSpace>& x,
-                       const DistTensorContext<ExecSpace>& dtc,
+template <typename ttb_real, typename ExecSpace>
+void print_environment(const SptensorT<ttb_real,ExecSpace>& x,
+                       const DistTensorContext<ttb_real,ExecSpace>& dtc,
                        std::ostream& out)
 {
   const ttb_indx nd = x.ndims();
@@ -112,13 +112,15 @@ void print_environment(const SptensorT<ExecSpace>& x,
     out << "processes (" << dtc.nprocs() << " total)" << std::endl
         << "  Execution space: "
         << SpaceProperties<ExecSpace>::verbose_name()
+        << std::endl
+        << "  Scalar type: " << ScalarTypeTraits<ttb_real>::name
         << std::endl;
   }
 }
 
-template <typename ExecSpace>
-void print_environment(const TensorT<ExecSpace>& x,
-                       const DistTensorContext<ExecSpace>& dtc,
+template <typename ttb_real, typename ExecSpace>
+void print_environment(const TensorT<ttb_real,ExecSpace>& x,
+                       const DistTensorContext<ttb_real,ExecSpace>& dtc,
                        std::ostream& out)
 {
   const ttb_indx nd = x.ndims();
@@ -145,23 +147,25 @@ void print_environment(const TensorT<ExecSpace>& x,
     out << "processes (" << dtc.nprocs() << " total)" << std::endl
         << "  Execution space: "
         << SpaceProperties<ExecSpace>::verbose_name()
+        << std::endl
+        << "  Scalar type: " << ScalarTypeTraits<ttb_real>::name
         << std::endl;
   }
 }
 
-template<typename ExecSpace>
-KtensorT<ExecSpace>
-driver(const DistTensorContext<ExecSpace>& dtc,
-       SptensorT<ExecSpace>& x,
-       KtensorT<ExecSpace>& u_init,
+template <typename ttb_real, typename ExecSpace>
+KtensorT<ttb_real,ExecSpace>
+driver(const DistTensorContext<ttb_real,ExecSpace>& dtc,
+       SptensorT<ttb_real,ExecSpace>& x,
+       KtensorT<ttb_real,ExecSpace>& u_init,
        AlgParams& algParams,
        PerfHistory& history,
        std::ostream& out_in)
 {
   GENTEN_TIME_MONITOR("Genten driver");
 
-  typedef Genten::KtensorT<ExecSpace> Ktensor_type;
-  typedef Genten::KtensorT<Genten::DefaultHostExecutionSpace> Ktensor_host_type;
+  typedef Genten::KtensorT<ttb_real,ExecSpace> Ktensor_type;
+  typedef Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace> Ktensor_host_type;
 
   // Set parallel output stream
   const ProcessorMap* pmap = dtc.pmap_ptr().get();
@@ -186,7 +190,7 @@ driver(const DistTensorContext<ExecSpace>& dtc,
   }
 
   // Copy u_init into u
-  KtensorT<ExecSpace> u = clone(u_init);
+  KtensorT<ttb_real,ExecSpace> u = clone(u_init);
   deep_copy(u, u_init);
 
   if (algParams.debug) {
@@ -198,7 +202,7 @@ driver(const DistTensorContext<ExecSpace>& dtc,
 
   // Fixup algorithmic choices
   algParams.sparse = true;
-  algParams.fixup<ExecSpace>(out);
+  algParams.template fixup<ttb_real,ExecSpace>(out);
 
   // Set parallel maps
   x.setProcessorMap(pmap);
@@ -364,19 +368,19 @@ driver(const DistTensorContext<ExecSpace>& dtc,
   return u;
 }
 
-template<typename ExecSpace>
-KtensorT<ExecSpace>
-driver(const DistTensorContext<ExecSpace>& dtc,
-       TensorT<ExecSpace>& x,
-       KtensorT<ExecSpace>& u_init,
+template <typename ttb_real, typename ExecSpace>
+KtensorT<ttb_real,ExecSpace>
+driver(const DistTensorContext<ttb_real,ExecSpace>& dtc,
+       TensorT<ttb_real,ExecSpace>& x,
+       KtensorT<ttb_real,ExecSpace>& u_init,
        AlgParams& algParams,
        PerfHistory& history,
        std::ostream& out_in)
 {
   GENTEN_TIME_MONITOR("Genten driver");
 
-  typedef Genten::KtensorT<ExecSpace> Ktensor_type;
-  typedef Genten::KtensorT<Genten::DefaultHostExecutionSpace> Ktensor_host_type;
+  typedef Genten::KtensorT<ttb_real,ExecSpace> Ktensor_type;
+  typedef Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace> Ktensor_host_type;
 
   // Set parallel output stream
   const ProcessorMap* pmap = dtc.pmap_ptr().get();
@@ -400,7 +404,7 @@ driver(const DistTensorContext<ExecSpace>& dtc,
   }
 
   // Copy u_init into u
-  KtensorT<ExecSpace> u = clone(u_init);
+  KtensorT<ttb_real,ExecSpace> u = clone(u_init);
   deep_copy(u, u_init);
 
   if (algParams.debug) {
@@ -412,7 +416,7 @@ driver(const DistTensorContext<ExecSpace>& dtc,
 
   // Fixup algorithmic choices
   algParams.sparse = false;
-  algParams.fixup<ExecSpace>(out);
+  algParams.template fixup<ttb_real,ExecSpace>(out);
 
   // Set parallel maps
   x.setProcessorMap(pmap);
@@ -567,31 +571,31 @@ driver(const DistTensorContext<ExecSpace>& dtc,
 
 }
 
-#define INST_MACRO(SPACE)                                               \
-  template void print_environment<SPACE>(                               \
-    const SptensorT<SPACE>& x,                                          \
-    const DistTensorContext<SPACE>& dtc,                                \
+#define INST_MACRO(SCALAR,SPACE)                                               \
+  template void print_environment<SCALAR,SPACE>(                               \
+    const SptensorT<SCALAR,SPACE>& x,                                          \
+    const DistTensorContext<SCALAR,SPACE>& dtc,                                \
     std::ostream& out);                                                 \
                                                                         \
-  template void print_environment<SPACE>(                               \
-    const TensorT<SPACE>& x,                                            \
-    const DistTensorContext<SPACE>& dtc,                                \
+  template void print_environment<SCALAR,SPACE>(                               \
+    const TensorT<SCALAR,SPACE>& x,                                            \
+    const DistTensorContext<SCALAR,SPACE>& dtc,                                \
     std::ostream& out);                                                 \
                                                                         \
-  template KtensorT<SPACE>                                              \
-  driver<SPACE>(                                                        \
-    const DistTensorContext<SPACE>& dtc,                                \
-    SptensorT<SPACE>& x,                                                \
-    KtensorT<SPACE>& u_init,                                            \
+  template KtensorT<SCALAR,SPACE>                                              \
+  driver<SCALAR,SPACE>(                                                        \
+    const DistTensorContext<SCALAR,SPACE>& dtc,                                \
+    SptensorT<SCALAR,SPACE>& x,                                                \
+    KtensorT<SCALAR,SPACE>& u_init,                                            \
     AlgParams& algParams,                                               \
     PerfHistory& history,                                               \
     std::ostream& os);                                                  \
                                                                         \
-  template KtensorT<SPACE>                                              \
-  driver<SPACE>(                                                        \
-    const DistTensorContext<SPACE>& dtc,                                \
-    TensorT<SPACE>& x,                                                  \
-    KtensorT<SPACE>& u_init,                                            \
+  template KtensorT<SCALAR,SPACE>                                              \
+  driver<SCALAR,SPACE>(                                                        \
+    const DistTensorContext<SCALAR,SPACE>& dtc,                                \
+    TensorT<SCALAR,SPACE>& x,                                                  \
+    KtensorT<SCALAR,SPACE>& u_init,                                            \
     AlgParams& algParams,                                               \
     PerfHistory& history,                                               \
     std::ostream& os);

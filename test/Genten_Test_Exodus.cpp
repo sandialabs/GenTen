@@ -53,14 +53,16 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace> struct TestExodusT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestExodusT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestExodusT, genten_test_types);
 
 // create a small exodus file with the minimum required data and build a tensor out of it
 TYPED_TEST(TestExodusT, TensorFromExodus) {
+  GENTEN_TEST_TYPES;
 if(false){
   using exec_space = typename TestFixture::exec_space;
   using host_exec_space = DefaultHostExecutionSpace;
@@ -136,7 +138,7 @@ if(false){
   ptree exo_tree;
   exo_tree.add<std::string>("file-type","exodus");
   exo_tree.add<std::string>("format","dense");
-  TensorReader<host_exec_space> exo_reader(exo_filename, 0, false, exo_tree);
+  TensorReader<ttb_real,host_exec_space> exo_reader(exo_filename, 0, false, exo_tree);
   exo_reader.read();
   auto exo_tensor = exo_reader.getDenseTensor();
 
@@ -158,7 +160,7 @@ if(false){
   bin_tree.add<std::string>("format","dense");
   std::vector<int> dims = {4, 2, 2};
   bin_tree.add<std::vector<int>>("dims", dims);
-  TensorReader<host_exec_space> bin_reader(bin_filename, 0, false, bin_tree);
+  TensorReader<ttb_real,host_exec_space> bin_reader(bin_filename, 0, false, bin_tree);
   bin_reader.read();
   auto bin_tensor = bin_reader.getDenseTensor();
 
@@ -173,8 +175,8 @@ if(false){
       for(int inode = 0; inode < 4; inode++)
       {
 	index[0] = inode;
-	ASSERT_FLOAT_EQ(exo_tensor[index], vals[itime][ivar][inode]);
-	ASSERT_FLOAT_EQ(bin_tensor[index], vals[itime][ivar][inode]);
+	GENTEN_ASSERT_REAL_EQ(exo_tensor[index], vals[itime][ivar][inode]);
+	GENTEN_ASSERT_REAL_EQ(bin_tensor[index], vals[itime][ivar][inode]);
       }
     }
   }
@@ -184,6 +186,7 @@ if(false){
 // create a small exodus file with the minimum required data and build a tensor out of it
 #ifdef HAVE_TPETRA
 TYPED_TEST(TestExodusT, TensorFromExodusParallel) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
   using host_exec_space = DefaultHostExecutionSpace;
   int CPU_word_size = sizeof(double);
@@ -300,8 +303,8 @@ TYPED_TEST(TestExodusT, TensorFromExodusParallel) {
   exo_tree.add<bool>("parallel-read",true);
   std::vector<ttb_indx> global_dims;
   AlgParams params;
-  DistTensorContext<host_exec_space> exo_reader;
-  TensorT<host_exec_space> exo_tensor = std::get<1>(exo_reader.distributeTensor(base_filename+".exo",0,false,exo_tree,params));
+  DistTensorContext<ttb_real,host_exec_space> exo_reader;
+  TensorT<ttb_real,host_exec_space> exo_tensor = std::get<1>(exo_reader.distributeTensor(base_filename+".exo",0,false,exo_tree,params));
 
   // write a binary file with data equivalent to the exodus file
   std::string bin_filename = base_filename + ".bin";
@@ -325,8 +328,8 @@ TYPED_TEST(TestExodusT, TensorFromExodusParallel) {
   bin_tree.add<bool>("parallel-read",true);
   std::vector<int> dims = {6, 2, 2};
   bin_tree.add<std::vector<int>>("dims", dims);
-  DistTensorContext<host_exec_space> bin_reader;
-  TensorT<host_exec_space> bin_tensor = std::get<1>(bin_reader.distributeTensor(bin_filename,0,false,bin_tree,params));
+  DistTensorContext<ttb_real,host_exec_space> bin_reader;
+  TensorT<ttb_real,host_exec_space> bin_tensor = std::get<1>(bin_reader.distributeTensor(bin_filename,0,false,bin_tree,params));
 
   // check that the tensors have the correct values in them
   {
@@ -341,8 +344,8 @@ TYPED_TEST(TestExodusT, TensorFromExodusParallel) {
         {
 	  index[0] = inode;
 	  double val = all_vals[itime][ivar][inode+3*rank];
-	  ASSERT_FLOAT_EQ(exo_tensor[index], val);
-	  ASSERT_FLOAT_EQ(bin_tensor[index], val);
+	  GENTEN_ASSERT_REAL_EQ(exo_tensor[index], val);
+	  GENTEN_ASSERT_REAL_EQ(bin_tensor[index], val);
 	}
       }
     }

@@ -53,7 +53,7 @@
 #endif
 
 
-bool Genten::isRealValid (const ttb_real  d)
+bool Genten::isRealValid (const double  d)
 {
   //---- CMAKE IS NOT HELPFUL IN FINDING THESE FUNCTIONS, SO THEY
   //---- ARE SPECIFICALLY CODED FOR EACH PLATFORM.

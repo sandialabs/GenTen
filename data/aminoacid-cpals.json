@@ -35,6 +35,14 @@
         {
             "value": 5,
             "absolute-tolerance": 1
+        },
+        "float":
+        {
+            "iterations":
+            {
+                "value": 6,
+                "absolute-tolerance": 2
+            }
         }
     }
 }

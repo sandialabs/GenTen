@@ -52,8 +52,9 @@ namespace Genten {
 
     template <typename ExecSpace, typename Layout, typename loss_type>
     struct GCP_Grad_Tensor {
-      typedef TensorImpl<ExecSpace,Layout> tensor_type;
-      typedef KtensorImpl<ExecSpace> Ktensor_type;
+      typedef typename loss_type::value_type ttb_real;
+      typedef TensorImpl<ttb_real,ExecSpace,Layout> tensor_type;
+      typedef KtensorImpl<ttb_real,ExecSpace> Ktensor_type;
 
       const tensor_type XX;
       const Ktensor_type MM;
@@ -125,13 +126,13 @@ namespace Genten {
       }
     };
 
-    template <typename ExecSpace, typename loss_type>
-    void gcp_gradient(const TensorT<ExecSpace>& X,
-                      TensorT<ExecSpace>& Y,
-                      const KtensorT<ExecSpace>& M,
+    template <typename ExecSpace, typename loss_type, typename ttb_real>
+    void gcp_gradient(const TensorT<ttb_real,ExecSpace>& X,
+                      TensorT<ttb_real,ExecSpace>& Y,
+                      const KtensorT<ttb_real,ExecSpace>& M,
                       const ttb_real w,
                       const loss_type& f,
-                      const KtensorT<ExecSpace>& G,
+                      const KtensorT<ttb_real,ExecSpace>& G,
                       const AlgParams& algParams)
     {
       // Compute Y tensor
@@ -141,7 +142,7 @@ namespace Genten {
         if (X.has_left_impl()) {
           // Resize Y if necessary
           if (Y.numel() != X.numel())
-            Y = TensorT<ExecSpace>(X.size(),0.0,TensorLayout::Left);
+            Y = TensorT<ttb_real,ExecSpace>(X.size(),0.0,TensorLayout::Left);
 
           GCP_Grad_Tensor<ExecSpace,Impl::TensorLayoutLeft,loss_type> kernel(
             X.left_impl(),M.impl(),w,f,Y.left_impl());
@@ -150,7 +151,7 @@ namespace Genten {
         else {
           // Resize Y if necessary
           if (Y.numel() != X.numel())
-            Y = TensorT<ExecSpace>(X.size(),0.0,TensorLayout::Right);
+            Y = TensorT<ttb_real,ExecSpace>(X.size(),0.0,TensorLayout::Right);
 
           GCP_Grad_Tensor<ExecSpace,Impl::TensorLayoutRight,loss_type> kernel(
             X.right_impl(),M.impl(),w,f,Y.right_impl());

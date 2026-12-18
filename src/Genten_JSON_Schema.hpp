@@ -52,6 +52,104 @@ static nlohmann::json json_schema = R"(
   "title": "GenTen",
   "type": "object",
   "definitions": {
+      "testing": {
+          "description": "Regression testing parameters.  Tests given under a scalar type name, e.g., float, replace the default tests when GenTen is built with that default scalar type",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+              "float": {
+                  "$ref": "#/definitions/testing"
+              },
+              "double": {
+                  "$ref": "#/definitions/testing"
+              },
+              "final-fit": {
+                  "description": "Tests on the final fit",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                      "value" : {
+                          "type": "number",
+                          "minimum": 0.0,
+                          "maximum": 1.0
+                      },
+                      "relative-tolerance" : {
+                          "type": "number",
+                          "minimum": 0.0,
+                          "default": 0.0
+                      },
+                      "absolute-tolerance" : {
+                          "type": "number",
+                          "minimum": 0.0,
+                          "default": 0.0
+                      }
+                  }
+              },
+              "final-residual": {
+                  "description": "Tests on the final residual",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                      "value" : {
+                          "type": "number",
+                          "minimum": 0.0
+                      },
+                      "relative-tolerance" : {
+                          "type": "number",
+                          "minimum": 0.0,
+                          "default": 0.0
+                      },
+                      "absolute-tolerance" : {
+                          "type": "number",
+                          "minimum": 0.0,
+                          "default": 0.0
+                      }
+                  }
+              },
+              "final-gradient-norm": {
+                  "description": "Tests on the final gradient norm",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                      "value" : {
+                          "type": "number",
+                          "minimum": 0.0
+                      },
+                      "relative-tolerance" : {
+                          "type": "number",
+                          "minimum": 0.0,
+                          "default": 0.0
+                      },
+                      "absolute-tolerance" : {
+                          "type": "number",
+                          "default": 0.0,
+                          "minimum": 0.0
+                      }
+                  }
+              },
+              "iterations": {
+                  "description": "Tests on the number of iterations",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                      "value" : {
+                          "type": "integer",
+                          "minimum": 0
+                      },
+                      "relative-tolerance" : {
+                          "type": "integer",
+                          "minimum": 0,
+                          "default": 0
+                      },
+                      "absolute-tolerance" : {
+                          "type": "integer",
+                          "minimum": 0,
+                          "default": 0
+                      }
+                  }
+              }
+          }
+      },
       "mttkrp": {
           "description": "MTTKRP algorithmic parameters",
           "type": "object",
@@ -125,6 +223,11 @@ static nlohmann::json json_schema = R"(
       "exec-space": {
           "description": "Kokkos execution space to run on",
           "enum": ["cuda", "hip", "sycl", "openmp", "threads", "serial", "default"],
+          "default": "default"
+      },
+      "scalar-type": {
+          "description": "Scalar type to run with",
+          "enum": ["float", "double", "default"],
           "default": "default"
       },
       "proc-grid": {
@@ -1059,96 +1162,7 @@ static nlohmann::json json_schema = R"(
           }
       },
       "testing": {
-          "description": "Regression testing parameters",
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-              "final-fit": {
-                  "description": "Tests on the final fit",
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                      "value" : {
-                          "type": "number",
-                          "minimum": 0.0,
-                          "maximum": 1.0
-                      },
-                      "relative-tolerance" : {
-                          "type": "number",
-                          "minimum": 0.0,
-                          "default": 0.0
-                      },
-                      "absolute-tolerance" : {
-                          "type": "number",
-                          "minimum": 0.0,
-                          "default": 0.0
-                      }
-                  }
-              },
-              "final-residual": {
-                  "description": "Tests on the final residual",
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                      "value" : {
-                          "type": "number",
-                          "minimum": 0.0
-                      },
-                      "relative-tolerance" : {
-                          "type": "number",
-                          "minimum": 0.0,
-                          "default": 0.0
-                      },
-                      "absolute-tolerance" : {
-                          "type": "number",
-                          "minimum": 0.0,
-                          "default": 0.0
-                      }
-                  }
-              },
-              "final-gradient-norm": {
-                  "description": "Tests on the final gradient norm",
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                      "value" : {
-                          "type": "number",
-                          "minimum": 0.0
-                      },
-                      "relative-tolerance" : {
-                          "type": "number",
-                          "minimum": 0.0,
-                          "default": 0.0
-                      },
-                      "absolute-tolerance" : {
-                          "type": "number",
-                          "default": 0.0,
-                          "minimum": 0.0
-                      }
-                  }
-              },
-              "iterations": {
-                  "description": "Tests on the number of iterations",
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                      "value" : {
-                          "type": "integer",
-                          "minimum": 0
-                      },
-                      "relative-tolerance" : {
-                          "type": "integer",
-                          "minimum": 0,
-                          "default": 0
-                      },
-                      "absolute-tolerance" : {
-                          "type": "integer",
-                          "minimum": 0,
-                          "default": 0
-                      }
-                  }
-              }
-          }
+          "$ref": "#/definitions/testing"
       }
   }
 }

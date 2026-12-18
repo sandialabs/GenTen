@@ -59,15 +59,16 @@
 namespace Genten {
 
   template <typename ExecSpace, typename LossFunction>
-  class StratifiedSampler : public Sampler<SptensorT<ExecSpace>,LossFunction> {
+  class StratifiedSampler : public Sampler<SptensorT<typename LossFunction::value_type,ExecSpace>,LossFunction> {
   public:
+    typedef typename LossFunction::value_type ttb_real;
 
-    typedef Sampler<SptensorT<ExecSpace>,LossFunction> base_type;
+    typedef Sampler<SptensorT<ttb_real,ExecSpace>,LossFunction> base_type;
     typedef typename base_type::pool_type pool_type;
     typedef typename base_type::map_type map_type;
 
-    StratifiedSampler(const SptensorT<ExecSpace>& X_,
-                      const KtensorT<ExecSpace>& u,
+    StratifiedSampler(const SptensorT<ttb_real,ExecSpace>& X_,
+                      const KtensorT<ttb_real,ExecSpace>& u,
                       const AlgParams& algParams_) :
       X(X_), algParams(algParams_), uh(u.ncomponents(),u.ndims())
     {
@@ -239,20 +240,20 @@ namespace Genten {
           << std::endl;
     }
 
-    virtual void sampleTensorF(const KtensorT<ExecSpace>& u,
+    virtual void sampleTensorF(const KtensorT<ttb_real,ExecSpace>& u,
                                const LossFunction& loss_func) override
     {
       if (algParams.dist_update_method == Dist_Update_Method::Tpetra) {
         if (algParams.hash)
           Impl::stratified_sample_tensor_tpetra(
-            X, Impl::HashSearcher<ExecSpace>(this->X.impl(), hash_map),
+            X, Impl::HashSearcher<ttb_real,ExecSpace>(this->X.impl(), hash_map),
             num_samples_nonzeros_value, num_samples_zeros_value,
             weight_nonzeros_value, weight_zeros_value,
             u, Impl::StratifiedGradient<LossFunction>(loss_func), false,
             Yf, wf, u_overlap_F, rand_pool, algParams);
         else
           Impl::stratified_sample_tensor_tpetra(
-            X, Impl::SortSearcher<ExecSpace>(this->X.impl()),
+            X, Impl::SortSearcher<ttb_real,ExecSpace>(this->X.impl()),
             num_samples_nonzeros_value, num_samples_zeros_value,
             weight_nonzeros_value, weight_zeros_value,
             u, Impl::StratifiedGradient<LossFunction>(loss_func), false,
@@ -262,14 +263,14 @@ namespace Genten {
                algParams.dist_update_method == Dist_Update_Method::TwoSided) {
         if (algParams.hash)
           Impl::stratified_sample_tensor_onesided(
-            X, Impl::HashSearcher<ExecSpace>(this->X.impl(), hash_map),
+            X, Impl::HashSearcher<ttb_real,ExecSpace>(this->X.impl(), hash_map),
             num_samples_nonzeros_value, num_samples_zeros_value,
             weight_nonzeros_value, weight_zeros_value,
             u, Impl::StratifiedGradient<LossFunction>(loss_func), false,
             Yf, wf, *dku_F, u_overlap_F, rand_pool, algParams);
         else
           Impl::stratified_sample_tensor_onesided(
-            X, Impl::SortSearcher<ExecSpace>(this->X.impl()),
+            X, Impl::SortSearcher<ttb_real,ExecSpace>(this->X.impl()),
             num_samples_nonzeros_value, num_samples_zeros_value,
             weight_nonzeros_value, weight_zeros_value,
             u, Impl::StratifiedGradient<LossFunction>(loss_func), false,
@@ -279,14 +280,14 @@ namespace Genten {
         dku_F->doImport(u_overlap_F, u);
         if (algParams.hash)
           Impl::stratified_sample_tensor(
-            X, Impl::HashSearcher<ExecSpace>(this->X.impl(), hash_map),
+            X, Impl::HashSearcher<ttb_real,ExecSpace>(this->X.impl(), hash_map),
             num_samples_nonzeros_value, num_samples_zeros_value,
             weight_nonzeros_value, weight_zeros_value,
             u_overlap_F, Impl::StratifiedGradient<LossFunction>(loss_func),
             false, Yf, wf, rand_pool, algParams);
         else
           Impl::stratified_sample_tensor(
-            X, Impl::SortSearcher<ExecSpace>(this->X.impl()),
+            X, Impl::SortSearcher<ttb_real,ExecSpace>(this->X.impl()),
             num_samples_nonzeros_value, num_samples_zeros_value,
             weight_nonzeros_value, weight_zeros_value,
             u_overlap_F, Impl::StratifiedGradient<LossFunction>(loss_func),
@@ -298,21 +299,21 @@ namespace Genten {
         dku_F->updateTensor(Yf);
     }
 
-    virtual void sampleTensorG(const KtensorT<ExecSpace>& u,
-                               const StreamingHistory<ExecSpace>& hist,
+    virtual void sampleTensorG(const KtensorT<ttb_real,ExecSpace>& u,
+                               const StreamingHistory<ttb_real,ExecSpace>& hist,
                                const LossFunction& loss_func) override
     {
       if (algParams.dist_update_method == Dist_Update_Method::Tpetra) {
         if (algParams.hash)
           Impl::stratified_sample_tensor_tpetra(
-            X, Impl::HashSearcher<ExecSpace>(this->X.impl(), hash_map),
+            X, Impl::HashSearcher<ttb_real,ExecSpace>(this->X.impl(), hash_map),
             num_samples_nonzeros_grad, num_samples_zeros_grad,
             weight_nonzeros_grad, weight_zeros_grad,
             u, Impl::StratifiedGradient<LossFunction>(loss_func), true,
             Yg, wg, u_overlap_G, rand_pool, algParams);
         else
           Impl::stratified_sample_tensor_tpetra(
-            X, Impl::SortSearcher<ExecSpace>(this->X.impl()),
+            X, Impl::SortSearcher<ttb_real,ExecSpace>(this->X.impl()),
             num_samples_nonzeros_grad, num_samples_zeros_grad,
             weight_nonzeros_grad, weight_zeros_grad,
             u, Impl::StratifiedGradient<LossFunction>(loss_func), true,
@@ -322,14 +323,14 @@ namespace Genten {
                algParams.dist_update_method == Dist_Update_Method::TwoSided) {
         if (algParams.hash)
           Impl::stratified_sample_tensor_onesided(
-            X, Impl::HashSearcher<ExecSpace>(this->X.impl(), hash_map),
+            X, Impl::HashSearcher<ttb_real,ExecSpace>(this->X.impl(), hash_map),
             num_samples_nonzeros_grad, num_samples_zeros_grad,
             weight_nonzeros_grad, weight_zeros_grad,
             u, Impl::StratifiedGradient<LossFunction>(loss_func), true,
             Yg, wg, *dku_G, u_overlap_G, rand_pool, algParams);
         else
           Impl::stratified_sample_tensor_onesided(
-            X, Impl::SortSearcher<ExecSpace>(this->X.impl()),
+            X, Impl::SortSearcher<ttb_real,ExecSpace>(this->X.impl()),
             num_samples_nonzeros_grad, num_samples_zeros_grad,
             weight_nonzeros_grad, weight_zeros_grad,
             u, Impl::StratifiedGradient<LossFunction>(loss_func), true,
@@ -339,14 +340,14 @@ namespace Genten {
         dku_G->doImport(u_overlap_G, u);
         if (algParams.hash)
           Impl::stratified_sample_tensor(
-            X, Impl::HashSearcher<ExecSpace>(this->X.impl(), hash_map),
+            X, Impl::HashSearcher<ttb_real,ExecSpace>(this->X.impl(), hash_map),
             num_samples_nonzeros_grad, num_samples_zeros_grad,
             weight_nonzeros_grad, weight_zeros_grad,
             u_overlap_G, Impl::StratifiedGradient<LossFunction>(loss_func),
             true, Yg, wg, rand_pool, algParams);
         else
           Impl::stratified_sample_tensor(
-            X, Impl::SortSearcher<ExecSpace>(this->X.impl()),
+            X, Impl::SortSearcher<ttb_real,ExecSpace>(this->X.impl()),
             num_samples_nonzeros_grad, num_samples_zeros_grad,
             weight_nonzeros_grad, weight_zeros_grad,
             u_overlap_G, Impl::StratifiedGradient<LossFunction>(loss_func),
@@ -374,7 +375,7 @@ namespace Genten {
         dku_G->updateTensor(Yg);
     }
 
-    virtual void prepareGradient(const KtensorT<ExecSpace>& gt) override
+    virtual void prepareGradient(const KtensorT<ttb_real,ExecSpace>& gt) override
     {
       if (algParams.mttkrp_method == MTTKRP_Method::Perm &&
           algParams.mttkrp_all_method == MTTKRP_All_Method::Iterated) {
@@ -386,8 +387,8 @@ namespace Genten {
         gt_overlap = dku_G->createOverlapKtensor(gt);
     }
 
-    virtual void value(const KtensorT<ExecSpace>& u,
-                       const StreamingHistory<ExecSpace>& hist,
+    virtual void value(const KtensorT<ttb_real,ExecSpace>& u,
+                       const StreamingHistory<ttb_real,ExecSpace>& hist,
                        const ttb_real penalty,
                        const LossFunction& loss_func,
                        ttb_real& fest, ttb_real& ften) override
@@ -412,12 +413,12 @@ namespace Genten {
       }
     }
 
-    virtual void gradient(const KtensorT<ExecSpace>& ut,
-                          const StreamingHistory<ExecSpace>& hist,
+    virtual void gradient(const KtensorT<ttb_real,ExecSpace>& ut,
+                          const StreamingHistory<ttb_real,ExecSpace>& hist,
                           const ttb_real penalty,
                           const LossFunction& loss_func,
-                          KokkosVector<ExecSpace>& g,
-                          const KtensorT<ExecSpace>& gt,
+                          KokkosVector<ttb_real,ExecSpace>& g,
+                          const KtensorT<ttb_real,ExecSpace>& gt,
                           const ttb_indx mode_beg,
                           const ttb_indx mode_end,
                           SystemTimer& timer,
@@ -466,12 +467,12 @@ namespace Genten {
 
   protected:
 
-    SptensorT<ExecSpace> X;
-    SptensorT<ExecSpace> Yf;
-    SptensorT<ExecSpace> Yg;
-    SptensorT<ExecSpace> Yh;
-    ArrayT<ExecSpace> wf;
-    ArrayT<ExecSpace> wg;
+    SptensorT<ttb_real,ExecSpace> X;
+    SptensorT<ttb_real,ExecSpace> Yf;
+    SptensorT<ttb_real,ExecSpace> Yg;
+    SptensorT<ttb_real,ExecSpace> Yh;
+    ArrayT<ttb_real,ExecSpace> wf;
+    ArrayT<ttb_real,ExecSpace> wg;
     pool_type rand_pool;
     AlgParams algParams;
     ttb_indx num_samples_nonzeros_value;
@@ -488,12 +489,12 @@ namespace Genten {
     ttb_real weight_zeros_grad;
     ttb_real nz_percent;
     map_type hash_map;
-    KtensorT<ExecSpace> uh;
-    KtensorT<ExecSpace> u_overlap_F;
-    KtensorT<ExecSpace> u_overlap_G;
-    KtensorT<ExecSpace> gt_overlap;
-    DistKtensorUpdate<ExecSpace> *dku_F;
-    DistKtensorUpdate<ExecSpace> *dku_G;
+    KtensorT<ttb_real,ExecSpace> uh;
+    KtensorT<ttb_real,ExecSpace> u_overlap_F;
+    KtensorT<ttb_real,ExecSpace> u_overlap_G;
+    KtensorT<ttb_real,ExecSpace> gt_overlap;
+    DistKtensorUpdate<ttb_real,ExecSpace> *dku_F;
+    DistKtensorUpdate<ttb_real,ExecSpace> *dku_G;
   };
 
 }

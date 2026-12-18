@@ -275,24 +275,25 @@ public:
 
 }
 
-template <typename ExecSpace> class SptensorT;
+template <typename ttb_real, typename ExecSpace> class SptensorT;
 
 /* The Genten::Tensor class stores dense tensors. These are stored as
  * flat arrays using the Genten::Array class.
  */
 
-template <typename ExecSpace> class TensorT;
-typedef TensorT<DefaultHostExecutionSpace> Tensor;
+template <typename ttb_real, typename ExecSpace> class TensorT;
+typedef TensorT<DefaultScalarType,DefaultHostExecutionSpace> Tensor;
 
-template <typename ExecSpace, typename Layout>
+template <typename ttb_real, typename ExecSpace, typename Layout>
 class TensorImpl
 {
 
 public:
 
   typedef ExecSpace exec_space;
-  typedef typename ArrayT<ExecSpace>::host_mirror_space host_mirror_space;
-  typedef TensorImpl<host_mirror_space,Layout> HostMirror;
+  typedef ttb_real value_type;
+  typedef typename ArrayT<ttb_real,ExecSpace>::host_mirror_space host_mirror_space;
+  typedef TensorImpl<ttb_real,host_mirror_space,Layout> HostMirror;
   typedef Layout layout_type;
 
   // Empty construtor.
@@ -310,13 +311,13 @@ public:
     upper_bound(siz.clone()) {
     siz_host = create_mirror_view(siz);
     deep_copy(siz_host, siz);
-    values = ArrayT<ExecSpace>(siz_host.prod(), val);
+    values = ArrayT<ttb_real,ExecSpace>(siz_host.prod(), val);
     cumprd = setCumprod();
   }
 
   // Construct tensor with given size and values
   TensorImpl(const IndxArrayT<ExecSpace>& sz,
-             const ArrayT<ExecSpace>& vals) :
+             const ArrayT<ttb_real,ExecSpace>& vals) :
     siz(sz), values(vals),
     lower_bound(sz.size(),ttb_indx(0)),
     upper_bound(siz.clone()) {
@@ -327,7 +328,7 @@ public:
 
   // Construct tensor with given size and values
   TensorImpl(const IndxArrayT<ExecSpace>& sz,
-             const ArrayT<ExecSpace>& vals,
+             const ArrayT<ttb_real,ExecSpace>& vals,
              const IndxArrayT<ExecSpace>& l,
              const IndxArrayT<ExecSpace>& u) :
     siz(sz), values(vals),
@@ -339,10 +340,10 @@ public:
   }
 
   // Construct tensor for Sptensor
-  TensorImpl(const SptensorT<ExecSpace>& src);
+  TensorImpl(const SptensorT<ttb_real,ExecSpace>& src);
 
   // Construct tensor for Ktensor
-  TensorImpl(const KtensorT<ExecSpace>& src);
+  TensorImpl(const KtensorT<ttb_real,ExecSpace>& src);
 
   // Destructor.
   KOKKOS_DEFAULTED_FUNCTION
@@ -443,7 +444,7 @@ public:
 
   // Return const reference to values array
   KOKKOS_INLINE_FUNCTION
-  const ArrayT<ExecSpace>& getValues() const { return values; }
+  const ArrayT<ttb_real,ExecSpace>& getValues() const { return values; }
 
   KOKKOS_INLINE_FUNCTION
   ttb_indx lowerBound(const unsigned n) const {
@@ -468,7 +469,7 @@ protected:
 
   // Entries of the tensor
   // TBD describe storage order via ind2sub and sub2ind
-  ArrayT<ExecSpace> values;
+  ArrayT<ttb_real,ExecSpace> values;
 
   // Lower and upper bounds of tensor global indices
   IndxArrayT<ExecSpace> lower_bound;
@@ -503,17 +504,18 @@ enum class TensorLayout {
   Right
 };
 
-template <typename ExecSpace>
-class TensorT : public DistTensor<ExecSpace>
+template <typename ttb_real, typename ExecSpace>
+class TensorT : public DistTensor<ttb_real,ExecSpace>
 {
 public:
 
-  using left_impl_type = TensorImpl<ExecSpace,Impl::TensorLayoutLeft>;
-  using right_impl_type = TensorImpl<ExecSpace,Impl::TensorLayoutRight>;
-  using dist_type = DistTensor<ExecSpace>;
+  using left_impl_type = TensorImpl<ttb_real,ExecSpace,Impl::TensorLayoutLeft>;
+  using right_impl_type = TensorImpl<ttb_real,ExecSpace,Impl::TensorLayoutRight>;
+  using dist_type = DistTensor<ttb_real,ExecSpace>;
   using exec_space = typename left_impl_type::exec_space;
+  using value_type = ttb_real;
   using host_mirror_space = typename left_impl_type::host_mirror_space;
-  using HostMirror = TensorT<host_mirror_space>;
+  using HostMirror = TensorT<ttb_real,host_mirror_space>;
 
   TensorT(TensorLayout layout = TensorLayout::Left) :
     dist_type(), layout_(layout) {}
@@ -527,7 +529,7 @@ public:
     else
       right_impl_ = right_impl_type(sz,val);
   }
-  TensorT(const IndxArrayT<ExecSpace>& sz, const ArrayT<ExecSpace>& vals,
+  TensorT(const IndxArrayT<ExecSpace>& sz, const ArrayT<ttb_real,ExecSpace>& vals,
           TensorLayout layout = TensorLayout::Left) :
     dist_type(sz.size()), layout_(layout)
   {
@@ -536,7 +538,7 @@ public:
     else
       right_impl_ = right_impl_type(sz,vals);
   }
-  TensorT(const IndxArrayT<ExecSpace>& sz, const ArrayT<ExecSpace>& vals,
+  TensorT(const IndxArrayT<ExecSpace>& sz, const ArrayT<ttb_real,ExecSpace>& vals,
           const IndxArrayT<ExecSpace>& l, const IndxArrayT<ExecSpace>& u,
           TensorLayout layout = TensorLayout::Left) :
     dist_type(sz.size()), layout_(layout)
@@ -546,7 +548,7 @@ public:
     else
       right_impl_ = right_impl_type(sz,vals,l,u);
   }
-  TensorT(const SptensorT<ExecSpace>& src,
+  TensorT(const SptensorT<ttb_real,ExecSpace>& src,
           TensorLayout layout = TensorLayout::Left) :
     dist_type(src.ndims()), layout_(layout)
   {
@@ -555,7 +557,7 @@ public:
     else
       right_impl_ = right_impl_type(src);
   }
-  TensorT(const KtensorT<ExecSpace>& src,
+  TensorT(const KtensorT<ttb_real,ExecSpace>& src,
           TensorLayout layout = TensorLayout::Left) :
     dist_type(src.ndims()), layout_(layout)
   {
@@ -653,7 +655,7 @@ public:
   ttb_real norm() const {
     return layout_ == TensorLayout::Left ? left_impl_.norm() : right_impl_.norm();
   }
-  const ArrayT<ExecSpace>& getValues() const {
+  const ArrayT<ttb_real,ExecSpace>& getValues() const {
     return layout_ == TensorLayout::Left ? left_impl_.getValues() : right_impl_.getValues();
   }
 
@@ -722,7 +724,7 @@ public:
     return std::any_cast<T>(extra_data);
   }
   template <typename E>
-  void copy_extra_data(const TensorT<E>& x) {
+  void copy_extra_data(const TensorT<ttb_real,E>& x) {
     // only copy extra data if this and x point to the same data
     if (this->getValues().ptr() == x.getValues().ptr())
       extra_data = x.extra_data;
@@ -731,10 +733,10 @@ public:
   // DistTensor methods
   virtual bool isSparse() const override { return false; }
   virtual bool isDense() const override { return true; }
-  virtual SptensorT<ExecSpace> getSptensor() const override {
-    return SptensorT<ExecSpace>();
+  virtual SptensorT<ttb_real,ExecSpace> getSptensor() const override {
+    return SptensorT<ttb_real,ExecSpace>();
   }
-  virtual TensorT<ExecSpace> getTensor() const override { return *this; }
+  virtual TensorT<ttb_real,ExecSpace> getTensor() const override { return *this; }
 
 protected:
 
@@ -743,15 +745,15 @@ protected:
   right_impl_type right_impl_;
 
   std::any extra_data;
-  template <typename E> friend class TensorT;
+  template <typename T, typename E> friend class TensorT;
 
 };
 
-template <typename ExecSpace>
-typename TensorT<ExecSpace>::HostMirror
-create_mirror_view(const TensorT<ExecSpace>& a)
+template <typename ttb_real, typename ExecSpace>
+typename TensorT<ttb_real,ExecSpace>::HostMirror
+create_mirror_view(const TensorT<ttb_real,ExecSpace>& a)
 {
-  typedef typename TensorT<ExecSpace>::HostMirror HostMirror;
+  typedef typename TensorT<ttb_real,ExecSpace>::HostMirror HostMirror;
   HostMirror hm( create_mirror_view(a.size()),
                  create_mirror_view(a.getValues()),
                  a.getLayout() );
@@ -759,11 +761,11 @@ create_mirror_view(const TensorT<ExecSpace>& a)
   return hm;
 }
 
-template <typename Space, typename ExecSpace>
-TensorT<Space>
-create_mirror_view(const Space& s, const TensorT<ExecSpace>& a)
+template <typename ttb_real, typename Space, typename ExecSpace>
+TensorT<ttb_real,Space>
+create_mirror_view(const Space& s, const TensorT<ttb_real,ExecSpace>& a)
 {
-  TensorT<Space> t( create_mirror_view(s, a.size()),
+  TensorT<ttb_real,Space> t( create_mirror_view(s, a.size()),
                     create_mirror_view(s, a.getValues()),
                     create_mirror_view(s, a.getLowerBounds()),
                     create_mirror_view(s, a.getUpperBounds()),
@@ -772,8 +774,8 @@ create_mirror_view(const Space& s, const TensorT<ExecSpace>& a)
   return t;
 }
 
-template <typename E1, typename E2>
-void deep_copy(TensorT<E1>& dst, const TensorT<E2>& src)
+template <typename ttb_real, typename E1, typename E2>
+void deep_copy(TensorT<ttb_real,E1>& dst, const TensorT<ttb_real,E2>& src)
 {
   deep_copy( dst.size(), src.size() );
   deep_copy( dst.size_host(), src.size_host() );

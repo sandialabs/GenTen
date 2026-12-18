@@ -64,8 +64,8 @@ namespace Genten {
    *                        how many will be in the result.
    *                        Output contains resulting factorization Ktensor.
    */
-  template<typename TensorT, typename ExecSpace>
-  void cp_opt_lbfgsb(const TensorT& x, KtensorT<ExecSpace>& u,
+  template <typename TensorT, typename ExecSpace, typename ttb_real>
+  void cp_opt_lbfgsb(const TensorT& x, KtensorT<ttb_real,ExecSpace>& u,
                      const AlgParams& algParams,
                      PerfHistory& history);
 

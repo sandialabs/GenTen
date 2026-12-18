@@ -55,14 +55,16 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace>
+template <typename Config>
 struct TestMixedFormatsT : public ::testing::Test {
-  using exec_space = ExecSpace;
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestMixedFormatsT, genten_test_types);
 
 TYPED_TEST(TestMixedFormatsT, SptensorTensorKtensorInnerprod) {
+  GENTEN_TEST_TYPES;
   DistContext::Barrier();
 
   using exec_space = typename TestFixture::exec_space;
@@ -75,7 +77,7 @@ TYPED_TEST(TestMixedFormatsT, SptensorTensorKtensorInnerprod) {
   dims[0] = 4;
   dims[1] = 2;
   dims[2] = 3;
-  SptensorT<host_exec_space> a(dims, 4);
+  SptensorT<ttb_real,host_exec_space> a(dims, 4);
   a.subscript(0, 0) = 2;
   a.subscript(0, 1) = 0;
   a.subscript(0, 2) = 0;
@@ -93,13 +95,13 @@ TYPED_TEST(TestMixedFormatsT, SptensorTensorKtensorInnerprod) {
   a.subscript(3, 2) = 2;
   a.value(3) = 4.0;
 
-  Genten::DistTensorContext<exec_space> dtc;
-  SptensorT<exec_space> a_dev = dtc.distributeTensor(a);
+  Genten::DistTensorContext<ttb_real,exec_space> dtc;
+  SptensorT<ttb_real,exec_space> a_dev = dtc.distributeTensor(a);
   const ProcessorMap *pmap = dtc.pmap_ptr().get();
   a_dev.setProcessorMap(pmap);
 
   INFO_MSG("Creating a (dense) Tensor for innerprod test");
-  TensorT<exec_space> t_dev(a_dev);
+  TensorT<ttb_real,exec_space> t_dev(a_dev);
 
   INFO_MSG("Creating a Ktensor of matching shape");
   dims = IndxArray(3);
@@ -107,7 +109,7 @@ TYPED_TEST(TestMixedFormatsT, SptensorTensorKtensorInnerprod) {
   dims[1] = 2;
   dims[2] = 3;
   ttb_indx nc = 2;
-  KtensorT<host_exec_space> oKtens(nc, 3, dims);
+  KtensorT<ttb_real,host_exec_space> oKtens(nc, 3, dims);
 
   // The sparse tensor has 4 nonzeroes.  Populate the Ktensor so that two
   // of its nonzeroes match, testing different weights.
@@ -126,12 +128,12 @@ TYPED_TEST(TestMixedFormatsT, SptensorTensorKtensorInnerprod) {
   oKtens[1].entry(0, 1) = 0.3;
   oKtens[2].entry(2, 1) = 0.3;
 
-  KtensorT<exec_space> oKtens_dev = dtc.exportFromRoot(oKtens);
+  KtensorT<ttb_real,exec_space> oKtens_dev = dtc.exportFromRoot(oKtens);
   oKtens_dev.setProcessorMap(pmap);
 
-  DistKtensorUpdate<exec_space> *dku =
+  DistKtensorUpdate<ttb_real,exec_space> *dku =
     createKtensorUpdate(a_dev, oKtens_dev, algParams);
-  KtensorT<exec_space> oKtens_dev_overlap =
+  KtensorT<ttb_real,exec_space> oKtens_dev_overlap =
     dku->createOverlapKtensor(oKtens_dev);
   dku->doImport(oKtens_dev_overlap, oKtens_dev);
 
@@ -144,7 +146,7 @@ TYPED_TEST(TestMixedFormatsT, SptensorTensorKtensorInnerprod) {
   Array altLambda(2);
   altLambda[0] = 3.0;
   altLambda[1] = 1.0;
-  ArrayT<exec_space> altLambda_dev =
+  ArrayT<ttb_real,exec_space> altLambda_dev =
       create_mirror_view(exec_space(), altLambda);
   deep_copy(altLambda_dev, altLambda);
   d = innerprod(a_dev, oKtens_dev_overlap, altLambda_dev);
@@ -156,6 +158,7 @@ TYPED_TEST(TestMixedFormatsT, SptensorTensorKtensorInnerprod) {
 }
 
 TYPED_TEST(TestMixedFormatsT, SptensorKtensorTimesDivide) {
+  GENTEN_TEST_TYPES;
   DistContext::Barrier();
 
   using host_exec_space = DefaultHostExecutionSpace;
@@ -165,7 +168,7 @@ TYPED_TEST(TestMixedFormatsT, SptensorKtensorTimesDivide) {
   dims[0] = 3;
   dims[1] = 4;
   dims[2] = 2;
-  SptensorT<host_exec_space> a(dims, 3);
+  SptensorT<ttb_real,host_exec_space> a(dims, 3);
   a.subscript(0, 0) = 1;
   a.subscript(0, 1) = 0;
   a.subscript(0, 2) = 0;
@@ -186,7 +189,7 @@ TYPED_TEST(TestMixedFormatsT, SptensorKtensorTimesDivide) {
   dims[1] = 4;
   dims[2] = 2;
   ttb_indx nc = 2;
-  KtensorT<host_exec_space> oKtens(nc, 3, dims);
+  KtensorT<ttb_real,host_exec_space> oKtens(nc, 3, dims);
   oKtens.setWeights(1.0);
   GENTEN_TRUE(oKtens.isConsistent(), "Ktensor resized consistently");
 
@@ -210,7 +213,7 @@ TYPED_TEST(TestMixedFormatsT, SptensorKtensorTimesDivide) {
   // test");
 
   // Test times().
-  SptensorT<host_exec_space> oTest(a.size(), a.nnz());
+  SptensorT<ttb_real,host_exec_space> oTest(a.size(), a.nnz());
   oTest.times(oKtens, a);
   GENTEN_FLOAT_EQ(oTest.value(0), (3 * 7 * 15 + 4 * 8 * 16),
                   "times() element 0 OK");
@@ -226,9 +229,10 @@ TYPED_TEST(TestMixedFormatsT, SptensorKtensorTimesDivide) {
   GENTEN_FLOAT_EQ(oTest.value(2), 1.0, "divide() element 2 OK");
 }
 
-template <typename exec_space>
+template <typename ttb_real, typename exec_space>
 void RunTensorKtensorMTTKRP(const TensorLayout layout, const char *label)
 {
+  GENTEN_TEST_HOST_TYPES;
   DistContext::Barrier();
 
   using host_exec_space = DefaultHostExecutionSpace;
@@ -255,14 +259,14 @@ void RunTensorKtensorMTTKRP(const TensorLayout layout, const char *label)
   dims[0] = 2;
   dims[1] = 3;
   dims[2] = 4;
-  TensorT<host_exec_space> t2(dims, 0.0, layout);
+  TensorT<ttb_real,host_exec_space> t2(dims, 0.0, layout);
   t2(0, 0, 0) = 1.0;
-  TensorT<exec_space> t2_dev = create_mirror_view(exec_space(), t2);
+  TensorT<ttb_real,exec_space> t2_dev = create_mirror_view(exec_space(), t2);
   deep_copy(t2_dev, t2);
 
   INFO_MSG("Resizing Ktensor of matching shape");
   ttb_indx nc = 5;
-  KtensorT<host_exec_space> oKtens(nc, 3, dims);
+  KtensorT<ttb_real,host_exec_space> oKtens(nc, 3, dims);
   oKtens.setWeights(1.0);
   GENTEN_TRUE(oKtens.isConsistent(), "Ktensor resized consistently");
 
@@ -278,7 +282,7 @@ void RunTensorKtensorMTTKRP(const TensorLayout layout, const char *label)
     oKtens[2](2, j) = 17.0*(j+1);
     oKtens[2](3, j) = 18.0*(j+1);
   }
-  KtensorT<exec_space> oKtens_dev = create_mirror_view(exec_space(), oKtens);
+  KtensorT<ttb_real,exec_space> oKtens_dev = create_mirror_view(exec_space(), oKtens);
   deep_copy(oKtens_dev, oKtens);
 
   Genten::AlgParams algParams;
@@ -286,7 +290,7 @@ void RunTensorKtensorMTTKRP(const TensorLayout layout, const char *label)
 
   // Matricizing on index 0 has result 12*15 = 180.
   FacMatrix oFM(t2.size(0), oKtens.ncomponents());
-  FacMatrixT<exec_space> oFM_dev = create_mirror_view(exec_space(), oFM);
+  FacMatrixT<ttb_real,exec_space> oFM_dev = create_mirror_view(exec_space(), oFM);
   deep_copy(oFM_dev, oFM);
   mttkrp(t2_dev, oKtens_dev, 0, oFM_dev, algParams);
   deep_copy(oFM, oFM_dev);
@@ -296,8 +300,8 @@ void RunTensorKtensorMTTKRP(const TensorLayout layout, const char *label)
   INFO_MSG("mttkrp result shape correct for index [0]");
 
   for (ttb_indx j=0; j<nc; ++j) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, j), 180.0*(j+1)*(j+1));
-    ASSERT_FLOAT_EQ(oFM.entry(1, j), 0.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, j), 180.0*(j+1)*(j+1));
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(1, j), 0.0);
   }
   INFO_MSG("mttkrp result values correct for index [0]");
 
@@ -318,8 +322,8 @@ void RunTensorKtensorMTTKRP(const TensorLayout layout, const char *label)
   INFO_MSG("mttkrp result shape correct for index [1]");
 
   for (ttb_indx j=0; j<nc; ++j) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, j), 150.0*(j+1)*(j+1));
-    ASSERT_FLOAT_EQ(oFM.entry(1, j), 0.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, j), 150.0*(j+1)*(j+1));
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(1, j), 0.0);
   }
   INFO_MSG("mttkrp result values correct for index [1]");
 
@@ -335,8 +339,8 @@ void RunTensorKtensorMTTKRP(const TensorLayout layout, const char *label)
   INFO_MSG("mttkrp result shape correct for index [2]");
 
   for (ttb_indx j=0; j<nc; ++j) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, j), 120.0*(j+1)*(j+1));
-    ASSERT_FLOAT_EQ(oFM.entry(1, j), 0.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, j), 120.0*(j+1)*(j+1));
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(1, j), 0.0);
   }
   INFO_MSG("mttkrp result values correct for index [2]");
 
@@ -350,8 +354,8 @@ void RunTensorKtensorMTTKRP(const TensorLayout layout, const char *label)
   deep_copy(oFM, oFM_dev);
 
   for (ttb_indx j=0; j<nc; ++j) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, j), 180.0*(j+1)*(j+1));
-    ASSERT_FLOAT_EQ(oFM.entry(1, j), 252.0*(j+1)*(j+1));
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, j), 180.0*(j+1)*(j+1));
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(1, j), 252.0*(j+1)*(j+1));
   }
   INFO_MSG("mttkrp result values correct for index [0], 2 sparse nnz");
 
@@ -362,8 +366,8 @@ void RunTensorKtensorMTTKRP(const TensorLayout layout, const char *label)
   deep_copy(oFM, oFM_dev);
 
   for (ttb_indx j=0; j<nc; ++j) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, j), 150.0*(j+1)*(j+1));
-    ASSERT_FLOAT_EQ(oFM.entry(2, j), 198.0*(j+1)*(j+1));
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, j), 150.0*(j+1)*(j+1));
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(2, j), 198.0*(j+1)*(j+1));
   }
   INFO_MSG("mttkrp result values correct for index [1], 2 sparse nnz");
 
@@ -374,34 +378,36 @@ void RunTensorKtensorMTTKRP(const TensorLayout layout, const char *label)
   deep_copy(oFM, oFM_dev);
 
   for (ttb_indx j=0; j<nc; ++j) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, j), 120.0*(j+1)*(j+1));
-    ASSERT_FLOAT_EQ(oFM.entry(3, j), 154.0*(j+1)*(j+1));
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, j), 120.0*(j+1)*(j+1));
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(3, j), 154.0*(j+1)*(j+1));
   }
   INFO_MSG("mttkrp result values correct for index [3], 2 sparse nnz");
 }
 
 TYPED_TEST(TestMixedFormatsT, TensorKtensorMTTKRP) {
+  GENTEN_TEST_TYPES;
    using exec_space = typename TestFixture::exec_space;
 
-   RunTensorKtensorMTTKRP<exec_space>(TensorLayout::Left, "TensorLayout::Left");
-   RunTensorKtensorMTTKRP<exec_space>(TensorLayout::Right, "TensorLayout::Right");
+   RunTensorKtensorMTTKRP<ttb_real,exec_space>(TensorLayout::Left, "TensorLayout::Left");
+   RunTensorKtensorMTTKRP<ttb_real,exec_space>(TensorLayout::Right, "TensorLayout::Right");
 }
 
 TYPED_TEST(TestMixedFormatsT, TensorPermAminoAcid) {
+  GENTEN_TEST_TYPES;
    using exec_space = typename TestFixture::exec_space;
    DistContext::Barrier();
 
   // Read layout-left amino acid tensor
   Tensor Xlh;
   import_tensor("./data/aminoacid_data_dense.txt", Xlh);
-  TensorT<exec_space> Xl = create_mirror_view(exec_space(), Xlh);
+  TensorT<ttb_real,exec_space> Xl = create_mirror_view(exec_space(), Xlh);
   deep_copy(Xl, Xlh);
 
   // Create matching ktensor
   //const ttb_indx nc = 5;
   const ttb_indx nc = 3;
   const ttb_indx nd = Xl.ndims();
-  KtensorT<exec_space> u(nc, nd, Xl.size());
+  KtensorT<ttb_real,exec_space> u(nc, nd, Xl.size());
   auto uh = create_mirror_view(u);
   RandomMT rng(12345);
   uh.setMatricesScatter(true, false, rng);
@@ -409,7 +415,7 @@ TYPED_TEST(TestMixedFormatsT, TensorPermAminoAcid) {
   deep_copy(u, uh);
 
   // Test Perm MTTKRP algorithm for layout-left matches Row-based algorithm
-  KtensorT<exec_space> vr(nc, nd, Xl.size()), vp(nc, nd, Xl.size());
+  KtensorT<ttb_real,exec_space> vr(nc, nd, Xl.size()), vp(nc, nd, Xl.size());
   auto vrh = create_mirror_view(vr);
   auto vph = create_mirror_view(vp);
   AlgParams algParams;
@@ -425,11 +431,11 @@ TYPED_TEST(TestMixedFormatsT, TensorPermAminoAcid) {
 
     for (ttb_indx i=0; i<Xl.size(n); ++i)
       for (ttb_indx j=0; j<nc; ++j)
-        ASSERT_FLOAT_EQ(vrh[n](i,j), vph[n](i,j));
+        GENTEN_ASSERT_REAL_EQ_N(vrh[n](i,j), vph[n](i,j), Xl.numel()/Xl.size(n));
   }
 
   // Test Perm MTTKRP algorithm for layout-right matches Row-based algorithm
-  TensorT<exec_space> Xr = Xl.switch_layout(TensorLayout::Right);
+  TensorT<ttb_real,exec_space> Xr = Xl.switch_layout(TensorLayout::Right);
   INFO_MSG("mttkrp result correct for Perm algorihtm with LayoutRight tensor");
   vr.setMatrices(0.0);
   vp.setMatrices(0.0);
@@ -443,25 +449,26 @@ TYPED_TEST(TestMixedFormatsT, TensorPermAminoAcid) {
 
     for (ttb_indx i=0; i<Xl.size(n); ++i)
       for (ttb_indx j=0; j<nc; ++j)
-        ASSERT_FLOAT_EQ(vrh[n](i,j), vph[n](i,j));
+        GENTEN_ASSERT_REAL_EQ_N(vrh[n](i,j), vph[n](i,j), Xl.numel()/Xl.size(n));
   }
 }
 
 TYPED_TEST(TestMixedFormatsT, TensorPhanAminoAcid) {
+  GENTEN_TEST_TYPES;
    using exec_space = typename TestFixture::exec_space;
    DistContext::Barrier();
 
   // Read layout-left amino acid tensor
   Tensor Xlh;
   import_tensor("./data/aminoacid_data_dense.txt", Xlh);
-  TensorT<exec_space> Xl = create_mirror_view(exec_space(), Xlh);
+  TensorT<ttb_real,exec_space> Xl = create_mirror_view(exec_space(), Xlh);
   deep_copy(Xl, Xlh);
 
   // Create matching ktensor
   //const ttb_indx nc = 5;
   const ttb_indx nc = 3;
   const ttb_indx nd = Xl.ndims();
-  KtensorT<exec_space> u(nc, nd, Xl.size());
+  KtensorT<ttb_real,exec_space> u(nc, nd, Xl.size());
   auto uh = create_mirror_view(u);
   RandomMT rng(12345);
   uh.setMatricesScatter(true, false, rng);
@@ -469,7 +476,7 @@ TYPED_TEST(TestMixedFormatsT, TensorPhanAminoAcid) {
   deep_copy(u, uh);
 
   // Test Phan MTTKRP algorithm for layout-left matches Row-based algorithm
-  KtensorT<exec_space> vr(nc, nd, Xl.size()), vp(nc, nd, Xl.size());
+  KtensorT<ttb_real,exec_space> vr(nc, nd, Xl.size()), vp(nc, nd, Xl.size());
   auto vrh = create_mirror_view(vr);
   auto vph = create_mirror_view(vp);
   AlgParams algParams;
@@ -484,11 +491,11 @@ TYPED_TEST(TestMixedFormatsT, TensorPhanAminoAcid) {
 
     for (ttb_indx i=0; i<Xl.size(n); ++i)
       for (ttb_indx j=0; j<nc; ++j)
-        ASSERT_FLOAT_EQ(vrh[n](i,j), vph[n](i,j));
+        GENTEN_ASSERT_REAL_EQ_N(vrh[n](i,j), vph[n](i,j), Xl.numel()/Xl.size(n));
   }
 
   // Test Phan MTTKRP algorithm for layout-right matches Row-based algorithm
-  TensorT<exec_space> Xr = Xl.switch_layout(TensorLayout::Right);
+  TensorT<ttb_real,exec_space> Xr = Xl.switch_layout(TensorLayout::Right);
   INFO_MSG("mttkrp result correct for Phan algorihtm with LayoutRight tensor");
   vr.setMatrices(0.0);
   vp.setMatrices(0.0);
@@ -502,34 +509,35 @@ TYPED_TEST(TestMixedFormatsT, TensorPhanAminoAcid) {
 
     for (ttb_indx i=0; i<Xl.size(n); ++i)
       for (ttb_indx j=0; j<nc; ++j)
-        ASSERT_FLOAT_EQ(vrh[n](i,j), vph[n](i,j));
+        GENTEN_ASSERT_REAL_EQ_N(vrh[n](i,j), vph[n](i,j), Xl.numel()/Xl.size(n));
   }
 }
 
 TYPED_TEST(TestMixedFormatsT, LayoutRightTensorAminoAcid) {
+  GENTEN_TEST_TYPES;
    using exec_space = typename TestFixture::exec_space;
    DistContext::Barrier();
 
   // Read layout-left amino acid tensor
   Tensor Xlh;
   import_tensor("./data/aminoacid_data_dense.txt", Xlh);
-  TensorT<exec_space> Xl = create_mirror_view(exec_space(), Xlh);
+  TensorT<ttb_real,exec_space> Xl = create_mirror_view(exec_space(), Xlh);
   deep_copy(Xl, Xlh);
 
   // Create layout-right version
-  TensorT<exec_space> Xr = Xl.switch_layout(TensorLayout::Right);
+  TensorT<ttb_real,exec_space> Xr = Xl.switch_layout(TensorLayout::Right);
 
   // Create matching ktensor
   const ttb_indx nc = 5;
   const ttb_indx nd = Xl.ndims();
-  KtensorT<exec_space> u(nc, nd, Xl.size());
+  KtensorT<ttb_real,exec_space> u(nc, nd, Xl.size());
   auto uh = create_mirror_view(u);
   uh.setMatricesRand();
   uh.setWeights(1.0);
   deep_copy(u, uh);
 
   // Test MTTKRP for layout-right matches layout-left
-  KtensorT<exec_space> vl(nc, nd, Xl.size()), vr(nc, nd, Xl.size());
+  KtensorT<ttb_real,exec_space> vl(nc, nd, Xl.size()), vr(nc, nd, Xl.size());
   auto vlh = create_mirror_view(vl);
   auto vrh = create_mirror_view(vr);
   INFO_MSG("mttkrp result correct for LayoutRight tensor");
@@ -541,25 +549,26 @@ TYPED_TEST(TestMixedFormatsT, LayoutRightTensorAminoAcid) {
 
     for (ttb_indx i=0; i<Xl.size(n); ++i)
       for (ttb_indx j=0; j<nc; ++j)
-        ASSERT_FLOAT_EQ(vlh[n](i,j), vrh[n](i,j));
+        GENTEN_ASSERT_REAL_EQ_N(vlh[n](i,j), vrh[n](i,j), Xl.numel()/Xl.size(n));
   }
 
   // Test inner product for layout-right matches layout-left
   const ttb_real ipl = innerprod(Xl, u);
   const ttb_real ipr = innerprod(Xr, u);
   INFO_MSG("innerprod result correct for LayoutRight tensor");
-  ASSERT_FLOAT_EQ(ipl, ipr);
+  GENTEN_ASSERT_REAL_EQ_N(ipl, ipr, Xl.numel()*nc);
 
   // Test norm
   const ttb_real nrml = Xl.norm();
   const ttb_real nrmr = Xr.norm();
   INFO_MSG("norm result correct for LayoutRight tensor");
-  ASSERT_FLOAT_EQ(nrml, nrmr);
+  GENTEN_ASSERT_REAL_EQ_N(nrml, nrmr, Xl.numel());
 }
 
-template <typename exec_space>
+template <typename ttb_real, typename exec_space>
 void RunMTTKRPTypeTest(MTTKRP_Method::type mttkrp_method,
                        const std::string &label) {
+  GENTEN_TEST_HOST_TYPES;
   DistContext::Barrier();
 
   using host_exec_space = DefaultHostExecutionSpace;
@@ -587,7 +596,7 @@ void RunMTTKRPTypeTest(MTTKRP_Method::type mttkrp_method,
   dims[0] = 2;
   dims[1] = 3;
   dims[2] = 4;
-  SptensorT<host_exec_space> a(dims, 2);
+  SptensorT<ttb_real,host_exec_space> a(dims, 2);
   a.subscript(0, 0) = 0;
   a.subscript(0, 1) = 0;
   a.subscript(0, 2) = 0;
@@ -617,29 +626,29 @@ void RunMTTKRPTypeTest(MTTKRP_Method::type mttkrp_method,
   oKtens[2].entry(3, 0) = 18.0;
 
   // Copy a and oKtens to device
-  Genten::DistTensorContext<exec_space> dtc;
-  SptensorT<exec_space> a_dev_dist = dtc.distributeTensor(a);
+  Genten::DistTensorContext<ttb_real,exec_space> dtc;
+  SptensorT<ttb_real,exec_space> a_dev_dist = dtc.distributeTensor(a);
   const ProcessorMap *pmap = dtc.pmap_ptr().get();
   a_dev_dist.setProcessorMap(pmap);
   if (mttkrp_method == MTTKRP_Method::Perm) {
     a_dev_dist.createPermutation();
   }
 
-  KtensorT<exec_space> oKtens_dev_dist = dtc.exportFromRoot(oKtens);
+  KtensorT<ttb_real,exec_space> oKtens_dev_dist = dtc.exportFromRoot(oKtens);
   oKtens_dev_dist.setProcessorMap(pmap);
 
   FacMatrix oFM;
-  KtensorT<exec_space> res_dev_dist = Genten::clone(oKtens_dev_dist);
+  KtensorT<ttb_real,exec_space> res_dev_dist = Genten::clone(oKtens_dev_dist);
 
   AlgParams algParams;
   algParams.mttkrp_method = mttkrp_method;
   algParams.mttkrp_duplicated_threshold = 1.0e6; // Ensure duplicated is used
 
-  DistKtensorUpdate<exec_space> *dku =
+  DistKtensorUpdate<ttb_real,exec_space> *dku =
     createKtensorUpdate(a_dev_dist, oKtens_dev_dist, algParams);
-  KtensorT<exec_space> oKtens_dev_overlap =
+  KtensorT<ttb_real,exec_space> oKtens_dev_overlap =
     dku->createOverlapKtensor(oKtens_dev_dist);
-   KtensorT<exec_space> res_dev_overlap =
+   KtensorT<ttb_real,exec_space> res_dev_overlap =
     dku->createOverlapKtensor(res_dev_dist);
   dku->doImport(oKtens_dev_overlap, oKtens_dev_dist);
 
@@ -653,8 +662,8 @@ void RunMTTKRPTypeTest(MTTKRP_Method::type mttkrp_method,
   INFO_MSG("mttkrp result shape correct for index [0]");
 
   if (dtc.gridRank() == 0) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, 0), 180.0);
-    ASSERT_FLOAT_EQ(oFM.entry(1, 0), 0.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, 0), 180.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(1, 0), 0.0);
     INFO_MSG("mttkrp result values correct for index [0]");
   }
 
@@ -673,8 +682,8 @@ void RunMTTKRPTypeTest(MTTKRP_Method::type mttkrp_method,
   INFO_MSG("mttkrp result shape correct for index [1]");
 
   if (dtc.gridRank() == 0) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, 0), 150.0);
-    ASSERT_FLOAT_EQ(oFM.entry(1, 0), 0.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, 0), 150.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(1, 0), 0.0);
     INFO_MSG("mttkrp result values correct for index [1]");
   }
 
@@ -688,8 +697,8 @@ void RunMTTKRPTypeTest(MTTKRP_Method::type mttkrp_method,
   INFO_MSG("mttkrp result shape correct for index [2]");
 
   if (dtc.gridRank() == 0) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, 0), 120.0);
-    ASSERT_FLOAT_EQ(oFM.entry(1, 0), 0.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, 0), 120.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(1, 0), 0.0);
     INFO_MSG("mttkrp result values correct for index [2]");
   }
 
@@ -719,8 +728,8 @@ void RunMTTKRPTypeTest(MTTKRP_Method::type mttkrp_method,
   oFM = dtc.template importToRoot<DefaultHostExecutionSpace>(0, res_dev_dist[0]);
 
   if (dtc.gridRank() == 0) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, 0), 180.0);
-    ASSERT_FLOAT_EQ(oFM.entry(1, 0), 252.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, 0), 180.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(1, 0), 252.0);
     INFO_MSG("mttkrp result values correct for index [0], 2 sparse nnz");
   }
 
@@ -729,8 +738,8 @@ void RunMTTKRPTypeTest(MTTKRP_Method::type mttkrp_method,
   oFM = dtc.template importToRoot<DefaultHostExecutionSpace>(1, res_dev_dist[1]);
 
   if (dtc.gridRank() == 0) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, 0), 150.0);
-    ASSERT_FLOAT_EQ(oFM.entry(2, 0), 198.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, 0), 150.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(2, 0), 198.0);
     INFO_MSG("mttkrp result values correct for index [0], 2 sparse nnz");
   }
 
@@ -739,8 +748,8 @@ void RunMTTKRPTypeTest(MTTKRP_Method::type mttkrp_method,
   oFM = dtc.template importToRoot<DefaultHostExecutionSpace>(2, res_dev_dist[2]);
 
   if (dtc.gridRank() == 0) {
-    ASSERT_FLOAT_EQ(oFM.entry(0, 0), 120.0);
-    ASSERT_FLOAT_EQ(oFM.entry(3, 0), 154.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(0, 0), 120.0);
+    GENTEN_ASSERT_REAL_EQ(oFM.entry(3, 0), 154.0);
     INFO_MSG("mttkrp result values correct for index [0], 2 sparse nnz");
   }
 
@@ -748,6 +757,7 @@ void RunMTTKRPTypeTest(MTTKRP_Method::type mttkrp_method,
 }
 
 TYPED_TEST(TestMixedFormatsT, MTTKRP_Type) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   struct TestCase {
@@ -768,14 +778,15 @@ TYPED_TEST(TestMixedFormatsT, MTTKRP_Type) {
 
   for (const auto &tc : test_cases) {
     if (tc.run) {
-      RunMTTKRPTypeTest<exec_space>(tc.mttkrp_method, tc.label);
+      RunMTTKRPTypeTest<ttb_real,exec_space>(tc.mttkrp_method, tc.label);
     }
   }
 }
 
-template <typename exec_space>
+template <typename ttb_real, typename exec_space>
 void RunMTTKRAllTypeTest(MTTKRP_All_Method::type mttkrp_method,
                          const std::string &label) {
+  GENTEN_TEST_HOST_TYPES;
   DistContext::Barrier();
 
   using host_exec_space = DefaultHostExecutionSpace;
@@ -803,7 +814,7 @@ void RunMTTKRAllTypeTest(MTTKRP_All_Method::type mttkrp_method,
   dims[0] = 2;
   dims[1] = 3;
   dims[2] = 4;
-  SptensorT<host_exec_space> a(dims, 2);
+  SptensorT<ttb_real,host_exec_space> a(dims, 2);
   a.subscript(0, 0) = 0;
   a.subscript(0, 1) = 0;
   a.subscript(0, 2) = 0;
@@ -833,28 +844,28 @@ void RunMTTKRAllTypeTest(MTTKRP_All_Method::type mttkrp_method,
   oKtens[2].entry(3, 0) = 18.0;
 
   // Copy a and oKtens to device
-  Genten::DistTensorContext<exec_space> dtc;
-  SptensorT<exec_space> a_dev_dist = dtc.distributeTensor(a);
+  Genten::DistTensorContext<ttb_real,exec_space> dtc;
+  SptensorT<ttb_real,exec_space> a_dev_dist = dtc.distributeTensor(a);
   const ProcessorMap *pmap = dtc.pmap_ptr().get();
   a_dev_dist.setProcessorMap(pmap);
 
-  KtensorT<exec_space> oKtens_dev_dist = dtc.exportFromRoot(oKtens);
+  KtensorT<ttb_real,exec_space> oKtens_dev_dist = dtc.exportFromRoot(oKtens);
   oKtens_dev_dist.setProcessorMap(pmap);
 
   Ktensor v(nc, nd, dims);
   v.setWeights(1.0);
-  KtensorT<exec_space> v_dev_dist = dtc.exportFromRoot(v);
+  KtensorT<ttb_real,exec_space> v_dev_dist = dtc.exportFromRoot(v);
   v_dev_dist.setProcessorMap(pmap);
 
   AlgParams algParams;
   algParams.mttkrp_all_method = mttkrp_method;
   algParams.mttkrp_method = Genten::MTTKRP_Method::Atomic;
 
-  DistKtensorUpdate<exec_space> *dku =
+  DistKtensorUpdate<ttb_real,exec_space> *dku =
     createKtensorUpdate(a_dev_dist, oKtens_dev_dist, algParams);
-  KtensorT<exec_space> oKtens_dev_overlap =
+  KtensorT<ttb_real,exec_space> oKtens_dev_overlap =
     dku->createOverlapKtensor(oKtens_dev_dist);
-   KtensorT<exec_space> v_dev_overlap =
+   KtensorT<ttb_real,exec_space> v_dev_overlap =
     dku->createOverlapKtensor(v_dev_dist);
   dku->doImport(oKtens_dev_overlap, oKtens_dev_dist);
 
@@ -870,24 +881,24 @@ void RunMTTKRAllTypeTest(MTTKRP_All_Method::type mttkrp_method,
     ASSERT_EQ(v[0].nCols(), 1);
     INFO_MSG("mttkrp result shape correct for index [0]");
 
-    ASSERT_FLOAT_EQ(v[0].entry(0, 0), 180.0);
-    ASSERT_FLOAT_EQ(v[0].entry(1, 0), 0.0);
+    GENTEN_ASSERT_REAL_EQ(v[0].entry(0, 0), 180.0);
+    GENTEN_ASSERT_REAL_EQ(v[0].entry(1, 0), 0.0);
     INFO_MSG("mttkrp result values correct for index [0]");
 
     ASSERT_EQ(v[1].nRows(), 3);
     ASSERT_EQ(v[1].nCols(), 1);
     INFO_MSG("mttkrp result shape correct for index [1]");
 
-    ASSERT_FLOAT_EQ(v[1].entry(0, 0), 150.0);
-    ASSERT_FLOAT_EQ(v[1].entry(1, 0), 0.0);
+    GENTEN_ASSERT_REAL_EQ(v[1].entry(0, 0), 150.0);
+    GENTEN_ASSERT_REAL_EQ(v[1].entry(1, 0), 0.0);
     INFO_MSG("mttkrp result values correct for index [1]");
 
     ASSERT_EQ(v[2].nRows(), 4);
     ASSERT_EQ(v[2].nCols(), 1);
     INFO_MSG("mttkrp result shape correct for index [2]");
 
-    ASSERT_FLOAT_EQ(v[2].entry(0, 0), 120.0);
-    ASSERT_FLOAT_EQ(v[2].entry(1, 0), 0.0);
+    GENTEN_ASSERT_REAL_EQ(v[2].entry(0, 0), 120.0);
+    GENTEN_ASSERT_REAL_EQ(v[2].entry(1, 0), 0.0);
     INFO_MSG("mttkrp result values correct for index [2]");
   }
 
@@ -914,16 +925,16 @@ void RunMTTKRAllTypeTest(MTTKRP_All_Method::type mttkrp_method,
   v = dtc.template importToRoot<DefaultHostExecutionSpace>(v_dev_dist);
 
   if (DistContext::rank() == 0) {
-    ASSERT_FLOAT_EQ(v[0].entry(0, 0), 180.0);
-    ASSERT_FLOAT_EQ(v[0].entry(1, 0), 252.0);
+    GENTEN_ASSERT_REAL_EQ(v[0].entry(0, 0), 180.0);
+    GENTEN_ASSERT_REAL_EQ(v[0].entry(1, 0), 252.0);
     INFO_MSG("mttkrp result values correct for index [0], 2 sparse nnz");
 
-    ASSERT_FLOAT_EQ(v[1].entry(0, 0), 150.0);
-    ASSERT_FLOAT_EQ(v[1].entry(2, 0), 198.0);
+    GENTEN_ASSERT_REAL_EQ(v[1].entry(0, 0), 150.0);
+    GENTEN_ASSERT_REAL_EQ(v[1].entry(2, 0), 198.0);
     INFO_MSG("mttkrp result values correct for index [0], 2 sparse nnz");
 
-    ASSERT_FLOAT_EQ(v[2].entry(0, 0), 120.0);
-    ASSERT_FLOAT_EQ(v[2].entry(3, 0), 154.0);
+    GENTEN_ASSERT_REAL_EQ(v[2].entry(0, 0), 120.0);
+    GENTEN_ASSERT_REAL_EQ(v[2].entry(3, 0), 154.0);
     INFO_MSG("mttkrp result values correct for index [0], 2 sparse nnz");
   }
 
@@ -931,6 +942,7 @@ void RunMTTKRAllTypeTest(MTTKRP_All_Method::type mttkrp_method,
 }
 
 TYPED_TEST(TestMixedFormatsT, MTTKRP_All_Type) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   struct TestCase {
@@ -950,7 +962,7 @@ TYPED_TEST(TestMixedFormatsT, MTTKRP_All_Type) {
 
   for (const auto &tc : test_cases) {
     if (tc.run) {
-      RunMTTKRAllTypeTest<exec_space>(tc.mttkrp_method, tc.label);
+      RunMTTKRAllTypeTest<ttb_real,exec_space>(tc.mttkrp_method, tc.label);
     }
   }
 }

@@ -67,12 +67,12 @@ namespace Genten {
 namespace Impl {
 
 // MTTKRP kernel for Sptensor
-template <int Dupl, int Cont, unsigned FBS, unsigned VS, typename ExecSpace>
+template <int Dupl, int Cont, unsigned FBS, unsigned VS, typename ExecSpace, typename ttb_real>
 void
-mttkrp_kernel(const SptensorImpl<ExecSpace>& X,
-              const KtensorImpl<ExecSpace>& u,
+mttkrp_kernel(const SptensorImpl<ttb_real,ExecSpace>& X,
+              const KtensorImpl<ttb_real,ExecSpace>& u,
               const unsigned n,
-              const FacMatrixT<ExecSpace>& v,
+              const FacMatrixT<ttb_real,ExecSpace>& v,
               const AlgParams& algParams,
               const bool zero_v)
 {
@@ -170,12 +170,12 @@ mttkrp_kernel(const SptensorImpl<ExecSpace>& X,
 }
 
 // MTTKRP kernel for Sptensor_perm
-template <unsigned FBS, unsigned VS, typename ExecSpace>
+template <unsigned FBS, unsigned VS, typename ExecSpace, typename ttb_real>
 void
-mttkrp_kernel_perm(const SptensorImpl<ExecSpace>& X,
-                   const KtensorImpl<ExecSpace>& u,
+mttkrp_kernel_perm(const SptensorImpl<ttb_real,ExecSpace>& X,
+                   const KtensorImpl<ttb_real,ExecSpace>& u,
                    const unsigned n,
-                   const FacMatrixT<ExecSpace>& v,
+                   const FacMatrixT<ttb_real,ExecSpace>& v,
                    const AlgParams& algParams,
                    const bool zero_v)
 {
@@ -273,19 +273,19 @@ mttkrp_kernel_perm(const SptensorImpl<ExecSpace>& X,
   });
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 struct MTTKRP_Kernel {
-  const SptensorImpl<ExecSpace> X;
-  const KtensorImpl<ExecSpace> u;
+  const SptensorImpl<ttb_real,ExecSpace> X;
+  const KtensorImpl<ttb_real,ExecSpace> u;
   const ttb_indx n;
-  const FacMatrixT<ExecSpace> v;
+  const FacMatrixT<ttb_real,ExecSpace> v;
   const AlgParams algParams;
   const bool zero_v;
 
-  MTTKRP_Kernel(const SptensorImpl<ExecSpace>& X_,
-                const KtensorImpl<ExecSpace>& u_,
+  MTTKRP_Kernel(const SptensorImpl<ttb_real,ExecSpace>& X_,
+                const KtensorImpl<ttb_real,ExecSpace>& u_,
                 const ttb_indx n_,
-                const FacMatrixT<ExecSpace>& v_,
+                const FacMatrixT<ttb_real,ExecSpace>& v_,
                 const AlgParams& algParams_,
                 const bool zero_v_) :
     X(X_), u(u_), n(n_), v(v_), algParams(algParams_), zero_v(zero_v_) {}
@@ -342,19 +342,19 @@ struct MTTKRP_Kernel {
 
 // MTTKRP kernel for Sptensor for all modes simultaneously
 // Because of problems with ScatterView, doesn't work on the GPU
-template <int Dupl, int Cont, typename ExecSpace>
+template <typename ttb_real, int Dupl, int Cont, typename ExecSpace>
 struct MTTKRP_All_Kernel {
-  const SptensorImpl<ExecSpace> XX;
-  const KtensorImpl<ExecSpace> uu;
-  const KtensorImpl<ExecSpace> vv;
+  const SptensorImpl<ttb_real,ExecSpace> XX;
+  const KtensorImpl<ttb_real,ExecSpace> uu;
+  const KtensorImpl<ttb_real,ExecSpace> vv;
   const ttb_indx mode_beg;
   const ttb_indx mode_end;
   const AlgParams algParams;
   const bool zero_v;
 
-  MTTKRP_All_Kernel(const SptensorImpl<ExecSpace>& X_,
-                    const KtensorImpl<ExecSpace>& u_,
-                    const KtensorImpl<ExecSpace>& v_,
+  MTTKRP_All_Kernel(const SptensorImpl<ttb_real,ExecSpace>& X_,
+                    const KtensorImpl<ttb_real,ExecSpace>& u_,
+                    const KtensorImpl<ttb_real,ExecSpace>& v_,
                     const ttb_indx mode_beg_,
                     const ttb_indx mode_end_,
                     const AlgParams& algParams_,
@@ -364,9 +364,9 @@ struct MTTKRP_All_Kernel {
 
   template <unsigned FBS, unsigned VS>
   void run() const {
-    const SptensorImpl<ExecSpace> X = XX;
-    const KtensorImpl<ExecSpace> u = uu;
-    const KtensorImpl<ExecSpace> v = vv;
+    const SptensorImpl<ttb_real,ExecSpace> X = XX;
+    const KtensorImpl<ttb_real,ExecSpace> u = uu;
+    const KtensorImpl<ttb_real,ExecSpace> v = vv;
     /*const*/ unsigned mb = mode_beg;
     /*const*/ unsigned me = mode_end;
     /*const*/ unsigned nm = me-mb;
@@ -481,21 +481,21 @@ struct MTTKRP_All_Kernel {
 #if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) || defined(KOKKOS_ENABLE_SYCL)
 // Specialization for Cuda, HIP or SYCL that always uses atomics and doesn't call
 // mttkrp_all_kernel, which won't run on the GPU
-template <int Dupl, int Cont>
-struct MTTKRP_All_Kernel<Dupl, Cont, Kokkos_GPU_Space> {
+template <typename ttb_real, int Dupl, int Cont>
+struct MTTKRP_All_Kernel<ttb_real,Dupl, Cont, Kokkos_GPU_Space> {
   typedef Kokkos_GPU_Space ExecSpace;
 
-  const SptensorImpl<ExecSpace> XX;
-  const KtensorImpl<ExecSpace> uu;
-  const KtensorImpl<ExecSpace> vv;
+  const SptensorImpl<ttb_real,ExecSpace> XX;
+  const KtensorImpl<ttb_real,ExecSpace> uu;
+  const KtensorImpl<ttb_real,ExecSpace> vv;
   const ttb_indx mode_beg;
   const ttb_indx mode_end;
   const AlgParams algParams;
   const bool zero_v;
 
-  MTTKRP_All_Kernel(const SptensorImpl<ExecSpace>& X_,
-                    const KtensorImpl<ExecSpace>& u_,
-                    const KtensorImpl<ExecSpace>& v_,
+  MTTKRP_All_Kernel(const SptensorImpl<ttb_real,ExecSpace>& X_,
+                    const KtensorImpl<ttb_real,ExecSpace>& u_,
+                    const KtensorImpl<ttb_real,ExecSpace>& v_,
                     const ttb_indx mode_beg_,
                     const ttb_indx mode_end_,
                     const AlgParams& algParams_,
@@ -505,9 +505,9 @@ struct MTTKRP_All_Kernel<Dupl, Cont, Kokkos_GPU_Space> {
 
   template <unsigned FBS, unsigned VS>
   void run() const {
-    const SptensorImpl<ExecSpace> X = XX;
-    const KtensorImpl<ExecSpace> u = uu;
-    const KtensorImpl<ExecSpace> v = vv;
+    const SptensorImpl<ttb_real,ExecSpace> X = XX;
+    const KtensorImpl<ttb_real,ExecSpace> u = uu;
+    const KtensorImpl<ttb_real,ExecSpace> v = vv;
     /*const*/ unsigned mb = mode_beg;
     /*const*/ unsigned me = mode_end;
     /*const*/ unsigned nm = me-mb;
@@ -582,18 +582,18 @@ struct MTTKRP_All_Kernel<Dupl, Cont, Kokkos_GPU_Space> {
 };
 #endif
 
-template <typename ExecSpace, unsigned FacBlockSize,
+template <typename ttb_real, typename ExecSpace, unsigned FacBlockSize,
           unsigned TeamSize, unsigned VectorSize>
 struct MTTKRP_OrigKokkosKernelBlock {
   typedef Kokkos::TeamPolicy <ExecSpace> Policy;
   typedef typename Policy::member_type TeamMember;
   typedef Kokkos::View< ttb_real**, Kokkos::LayoutRight, typename ExecSpace::scratch_memory_space , Kokkos::MemoryUnmanaged > TmpScratchSpace;
 
-  const SptensorImpl<ExecSpace>& X;
-  const KtensorImpl<ExecSpace>& u;
+  const SptensorImpl<ttb_real,ExecSpace>& X;
+  const KtensorImpl<ttb_real,ExecSpace>& u;
   const unsigned n;
   const unsigned nd;
-  const FacMatrixT<ExecSpace>& v;
+  const FacMatrixT<ttb_real,ExecSpace>& v;
   const ttb_indx i;
 
   const TeamMember& team;
@@ -612,10 +612,10 @@ struct MTTKRP_OrigKokkosKernelBlock {
   }
 
   KOKKOS_INLINE_FUNCTION
-  MTTKRP_OrigKokkosKernelBlock(const SptensorImpl<ExecSpace>& X_,
-                               const KtensorImpl<ExecSpace>& u_,
+  MTTKRP_OrigKokkosKernelBlock(const SptensorImpl<ttb_real,ExecSpace>& X_,
+                               const KtensorImpl<ttb_real,ExecSpace>& u_,
                                const unsigned n_,
-                               const FacMatrixT<ExecSpace>& v_,
+                               const FacMatrixT<ttb_real,ExecSpace>& v_,
                                const ttb_indx i_,
                                const TeamMember& team_) :
     X(X_), u(u_), n(n_), nd(u.ndims()), v(v_), i(i_),
@@ -664,11 +664,11 @@ struct MTTKRP_OrigKokkosKernelBlock {
   }
 };
 
-template <typename ExecSpace, unsigned FacBlockSize>
-void orig_kokkos_mttkrp_kernel(const SptensorImpl<ExecSpace>& X,
-                               const KtensorImpl<ExecSpace>& u,
+template <typename ExecSpace, unsigned FacBlockSize, typename ttb_real>
+void orig_kokkos_mttkrp_kernel(const SptensorImpl<ttb_real,ExecSpace>& X,
+                               const KtensorImpl<ttb_real,ExecSpace>& u,
                                const ttb_indx n,
-                               const FacMatrixT<ExecSpace>& v)
+                               const FacMatrixT<ttb_real,ExecSpace>& v)
 {
   // Compute team and vector sizes, depending on the architecture
   const bool is_gpu = Genten::is_gpu_space<ExecSpace>::value;
@@ -678,7 +678,7 @@ void orig_kokkos_mttkrp_kernel(const SptensorImpl<ExecSpace>& X,
   const unsigned nc = u.ncomponents();
   const ttb_indx nnz = X.nnz();
 
-  typedef MTTKRP_OrigKokkosKernelBlock<ExecSpace, FacBlockSize, TeamSize, VectorSize> Kernel;
+  typedef MTTKRP_OrigKokkosKernelBlock<ttb_real,ExecSpace, FacBlockSize, TeamSize, VectorSize> Kernel;
   typedef typename Kernel::TeamMember TeamMember;
 
   Kokkos::parallel_for("Genten::mttkrp_kernel",
@@ -703,11 +703,11 @@ void orig_kokkos_mttkrp_kernel(const SptensorImpl<ExecSpace>& X,
   return;
 }
 
-template <typename ExecSpace>
-void orig_kokkos_mttkrp(const SptensorImpl<ExecSpace>& X,
-                        const KtensorImpl<ExecSpace>& u,
+template <typename ttb_real, typename ExecSpace>
+void orig_kokkos_mttkrp(const SptensorImpl<ttb_real,ExecSpace>& X,
+                        const KtensorImpl<ttb_real,ExecSpace>& u,
                         const ttb_indx n,
-                        const FacMatrixT<ExecSpace>& v,
+                        const FacMatrixT<ttb_real,ExecSpace>& v,
                         const bool zero_v)
 {
   const ttb_indx nc = u.ncomponents();     // Number of components
@@ -751,11 +751,11 @@ void orig_kokkos_mttkrp(const SptensorImpl<ExecSpace>& X,
 
 }
 
-template <typename ExecSpace>
-void mttkrp(const SptensorT<ExecSpace>& X,
-            const KtensorT<ExecSpace>& u,
+template <typename ttb_real, typename ExecSpace>
+void mttkrp(const SptensorT<ttb_real,ExecSpace>& X,
+            const KtensorT<ttb_real,ExecSpace>& u,
             const ttb_indx n,
-            const FacMatrixT<ExecSpace>& v,
+            const FacMatrixT<ttb_real,ExecSpace>& v,
             const AlgParams& algParams,
             const bool zero_v)
 {
@@ -781,15 +781,15 @@ void mttkrp(const SptensorT<ExecSpace>& X,
     Impl::orig_kokkos_mttkrp(X.impl(),u.impl(),n,v,zero_v);
   }
   else {
-    Impl::MTTKRP_Kernel<ExecSpace> kernel(X.impl(),u.impl(),n,v,algParams,zero_v);
+    Impl::MTTKRP_Kernel<ttb_real,ExecSpace> kernel(X.impl(),u.impl(),n,v,algParams,zero_v);
     Impl::run_row_simd_kernel(kernel, nc);
   }
 }
 
-template <typename ExecSpace>
-void mttkrp_all(const SptensorT<ExecSpace>& X,
-                const KtensorT<ExecSpace>& u,
-                const KtensorT<ExecSpace>& v,
+template <typename ttb_real, typename ExecSpace>
+void mttkrp_all(const SptensorT<ttb_real,ExecSpace>& X,
+                const KtensorT<ttb_real,ExecSpace>& u,
+                const KtensorT<ttb_real,ExecSpace>& v,
                 const ttb_indx mode_beg,
                 const ttb_indx mode_end,
                 const AlgParams& algParams,
@@ -834,15 +834,15 @@ void mttkrp_all(const SptensorT<ExecSpace>& X,
       mttkrp(X, u, n, v[n-mode_beg], algParams, zero_v);
   }
   else if (method == MTTKRP_All_Method::Single) {
-    Impl::MTTKRP_All_Kernel<ScatterNonDuplicated,ScatterNonAtomic,ExecSpace> kernel(X.impl(),u.impl(),v.impl(),mode_beg,mode_end,algParams, zero_v);
+    Impl::MTTKRP_All_Kernel<ttb_real,ScatterNonDuplicated,ScatterNonAtomic,ExecSpace> kernel(X.impl(),u.impl(),v.impl(),mode_beg,mode_end,algParams, zero_v);
     Impl::run_row_simd_kernel(kernel, nc);
   }
   else if (method == MTTKRP_All_Method::Atomic) {
-    Impl::MTTKRP_All_Kernel<ScatterNonDuplicated,ScatterAtomic,ExecSpace> kernel(X.impl(),u.impl(),v.impl(),mode_beg,mode_end,algParams, zero_v);
+    Impl::MTTKRP_All_Kernel<ttb_real,ScatterNonDuplicated,ScatterAtomic,ExecSpace> kernel(X.impl(),u.impl(),v.impl(),mode_beg,mode_end,algParams, zero_v);
     Impl::run_row_simd_kernel(kernel, nc);
   }
   else if (method == MTTKRP_All_Method::Duplicated) {
-    Impl::MTTKRP_All_Kernel<ScatterDuplicated,ScatterNonAtomic,ExecSpace> kernel(X.impl(),u.impl(),v.impl(),mode_beg,mode_end,algParams, zero_v);
+    Impl::MTTKRP_All_Kernel<ttb_real,ScatterDuplicated,ScatterNonAtomic,ExecSpace> kernel(X.impl(),u.impl(),v.impl(),mode_beg,mode_end,algParams, zero_v);
     Impl::run_row_simd_kernel(kernel, nc);
   }
   else

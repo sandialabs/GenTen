@@ -66,7 +66,7 @@
 namespace Genten {
 namespace Impl {
 
-template <typename ExecSpace,
+template <typename ttb_real, typename ExecSpace,
           unsigned RowBlockSize, unsigned FacBlockSize,
           unsigned TeamSize, unsigned VectorSize>
 struct InnerProductKernel {
@@ -75,9 +75,9 @@ struct InnerProductKernel {
   typedef typename Policy::member_type TeamMember;
   typedef Kokkos::View< ttb_real**, Kokkos::LayoutRight, typename ExecSpace::scratch_memory_space , Kokkos::MemoryUnmanaged > TmpScratchSpace;
 
-  const Genten::SptensorImpl<ExecSpace>& s;
-  const Genten::KtensorImpl<ExecSpace>& u;
-  const Genten::ArrayT<ExecSpace>& lambda;
+  const Genten::SptensorImpl<ttb_real,ExecSpace>& s;
+  const Genten::KtensorImpl<ttb_real,ExecSpace>& u;
+  const Genten::ArrayT<ttb_real,ExecSpace>& lambda;
   const ttb_indx nnz;
   const unsigned nd;
 
@@ -95,9 +95,9 @@ struct InnerProductKernel {
   }
 
   KOKKOS_INLINE_FUNCTION
-  InnerProductKernel(const Genten::SptensorImpl<ExecSpace>& s_,
-                     const Genten::KtensorImpl<ExecSpace>& u_,
-                     const Genten::ArrayT<ExecSpace>& lambda_,
+  InnerProductKernel(const Genten::SptensorImpl<ttb_real,ExecSpace>& s_,
+                     const Genten::KtensorImpl<ttb_real,ExecSpace>& u_,
+                     const Genten::ArrayT<ttb_real,ExecSpace>& lambda_,
                      const TeamMember& team_) :
     s(s_), u(u_), lambda(lambda_),
     nnz(s.nnz()), nd(u.ndims()),
@@ -168,16 +168,16 @@ struct InnerProductKernel {
 // Specialization of InnerProductKernel to TeamSize == VectorSize == 1
 // (for, e.g., KNL).  Overall this is about 10% faster on KNL.  We could use a
 // RangePolicy here, but the TeamPolicy seems to be about 25% faster on KNL.
-template <typename ExecSpace,
+template <typename ttb_real, typename ExecSpace,
           unsigned RowBlockSize, unsigned FacBlockSize>
-struct InnerProductKernel<ExecSpace,RowBlockSize,FacBlockSize,1,1> {
+struct InnerProductKernel<ttb_real,ExecSpace,RowBlockSize,FacBlockSize,1,1> {
 
   typedef Kokkos::TeamPolicy<ExecSpace> Policy;
   typedef typename Policy::member_type TeamMember;
 
-  const Genten::SptensorImpl<ExecSpace>& s;
-  const Genten::KtensorImpl<ExecSpace>& u;
-  const Genten::ArrayT<ExecSpace>& lambda;
+  const Genten::SptensorImpl<ttb_real,ExecSpace>& s;
+  const Genten::KtensorImpl<ttb_real,ExecSpace>& u;
+  const Genten::ArrayT<ttb_real,ExecSpace>& lambda;
   const ttb_indx nnz;
   const unsigned nd;
   const ttb_indx i_block;
@@ -192,9 +192,9 @@ struct InnerProductKernel<ExecSpace,RowBlockSize,FacBlockSize,1,1> {
   }
 
   KOKKOS_INLINE_FUNCTION
-  InnerProductKernel(const Genten::SptensorImpl<ExecSpace>& s_,
-                     const Genten::KtensorImpl<ExecSpace>& u_,
-                     const Genten::ArrayT<ExecSpace>& lambda_,
+  InnerProductKernel(const Genten::SptensorImpl<ttb_real,ExecSpace>& s_,
+                     const Genten::KtensorImpl<ttb_real,ExecSpace>& u_,
+                     const Genten::ArrayT<ttb_real,ExecSpace>& lambda_,
                      const TeamMember& team_) :
     s(s_), u(u_), lambda(lambda_), nnz(s.nnz()), nd(u.ndims()),
     i_block(team_.league_rank()*RowBlockSize)
@@ -236,10 +236,10 @@ struct InnerProductKernel<ExecSpace,RowBlockSize,FacBlockSize,1,1> {
   }
 };
 
-template <typename ExecSpace, unsigned FacBlockSize>
-ttb_real innerprod_kernel(const Genten::SptensorImpl<ExecSpace>& s,
-                          const Genten::KtensorImpl<ExecSpace>& u,
-                          const Genten::ArrayT<ExecSpace>& lambda)
+template <typename ExecSpace, unsigned FacBlockSize, typename ttb_real>
+ttb_real innerprod_kernel(const Genten::SptensorImpl<ttb_real,ExecSpace>& s,
+                          const Genten::KtensorImpl<ttb_real,ExecSpace>& u,
+                          const Genten::ArrayT<ttb_real,ExecSpace>& lambda)
 {
   // Compute team and vector sizes, depending on the architecture
   const bool is_gpu = Genten::is_gpu_space<ExecSpace>::value;
@@ -251,7 +251,7 @@ ttb_real innerprod_kernel(const Genten::SptensorImpl<ExecSpace>& s,
   const unsigned RowBlockSize =
     is_gpu ? TeamSize : 32;
 
-  typedef InnerProductKernel<ExecSpace,RowBlockSize,FacBlockSize,TeamSize,VectorSize> Kernel;
+  typedef InnerProductKernel<ttb_real,ExecSpace,RowBlockSize,FacBlockSize,TeamSize,VectorSize> Kernel;
   typedef typename Kernel::TeamMember TeamMember;
 
   // Do the inner product
@@ -279,10 +279,10 @@ ttb_real innerprod_kernel(const Genten::SptensorImpl<ExecSpace>& s,
 }
 }
 
-template <typename ExecSpace>
-ttb_real Genten::innerprod(const Genten::SptensorT<ExecSpace>& s,
-                           const Genten::KtensorT<ExecSpace>& u,
-                           const Genten::ArrayT<ExecSpace>& lambda)
+template <typename ttb_real, typename ExecSpace>
+ttb_real Genten::innerprod(const Genten::SptensorT<ttb_real,ExecSpace>& s,
+                           const Genten::KtensorT<ttb_real,ExecSpace>& u,
+                           const Genten::ArrayT<ttb_real,ExecSpace>& lambda)
 {
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::innerprod");
@@ -325,10 +325,10 @@ ttb_real Genten::innerprod(const Genten::SptensorT<ExecSpace>& s,
 namespace Genten {
 namespace Impl {
 
-  template <typename ExecSpace, typename Layout>
-  ttb_real innerprod_impl(const TensorImpl<ExecSpace,Layout>& x,
-                          const KtensorImpl<ExecSpace>& u,
-                          const ArrayT<ExecSpace>& lambda)
+  template <typename ExecSpace, typename Layout, typename ttb_real>
+  ttb_real innerprod_impl(const TensorImpl<ttb_real,ExecSpace,Layout>& x,
+                          const KtensorImpl<ttb_real,ExecSpace>& u,
+                          const ArrayT<ttb_real,ExecSpace>& lambda)
 {
   typedef Kokkos::TeamPolicy<ExecSpace> Policy;
   typedef typename Policy::member_type TeamMember;
@@ -410,10 +410,10 @@ namespace Impl {
 }
 }
 
-template <typename ExecSpace>
-ttb_real Genten::innerprod(const Genten::TensorT<ExecSpace>& x,
-                           const Genten::KtensorT<ExecSpace>& u,
-                           const Genten::ArrayT<ExecSpace>& lambda)
+template <typename ttb_real, typename ExecSpace>
+ttb_real Genten::innerprod(const Genten::TensorT<ttb_real,ExecSpace>& x,
+                           const Genten::KtensorT<ttb_real,ExecSpace>& u,
+                           const Genten::ArrayT<ttb_real,ExecSpace>& lambda)
 {
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::innerprod");
@@ -431,28 +431,28 @@ ttb_real Genten::innerprod(const Genten::TensorT<ExecSpace>& x,
 namespace Genten {
 namespace Impl {
 
-template <typename ExecSpace, typename Layout>
+template <typename ttb_real, typename ExecSpace, typename Layout>
 struct MTTKRP_Dense_Row_Kernel {
-  const TensorImpl<ExecSpace,Layout> XX;
-  const KtensorImpl<ExecSpace> uu;
+  const TensorImpl<ttb_real,ExecSpace,Layout> XX;
+  const KtensorImpl<ttb_real,ExecSpace> uu;
   const ttb_indx nn;
-  const FacMatrixT<ExecSpace> vv;
+  const FacMatrixT<ttb_real,ExecSpace> vv;
   const AlgParams algParams;
 
-  MTTKRP_Dense_Row_Kernel(const TensorImpl<ExecSpace,Layout>& X_,
-                          const KtensorImpl<ExecSpace>& u_,
+  MTTKRP_Dense_Row_Kernel(const TensorImpl<ttb_real,ExecSpace,Layout>& X_,
+                          const KtensorImpl<ttb_real,ExecSpace>& u_,
                           const ttb_indx n_,
-                          const FacMatrixT<ExecSpace>& v_,
+                          const FacMatrixT<ttb_real,ExecSpace>& v_,
                           const AlgParams& algParams_) :
     XX(X_), uu(u_), nn(n_), vv(v_), algParams(algParams_) {}
 
   template <unsigned FBS, unsigned VS>
   void run() const
   {
-    const TensorImpl<ExecSpace,Layout> X = XX;
-    const KtensorImpl<ExecSpace> u = uu;
+    const TensorImpl<ttb_real,ExecSpace,Layout> X = XX;
+    const KtensorImpl<ttb_real,ExecSpace> u = uu;
     const ttb_indx n = nn;
-    const FacMatrixT<ExecSpace> v = vv;
+    const FacMatrixT<ttb_real,ExecSpace> v = vv;
 
     typedef Kokkos::TeamPolicy<ExecSpace> Policy;
     typedef typename Policy::member_type TeamMember;
@@ -492,7 +492,7 @@ struct MTTKRP_Dense_Row_Kernel {
         // Work around internal-compiler errors in recent Intel compilers
         unsigned nd_ = nd;
         unsigned n_ = n;
-        TensorImpl<ExecSpace,Layout> X_ = X;
+        TensorImpl<ttb_real,ExecSpace,Layout> X_ = X;
 
         // Initialize our subscript array for row i of mode n
         Kokkos::single(Kokkos::PerThread(team), [&]()
@@ -539,15 +539,15 @@ struct MTTKRP_Dense_Row_Kernel {
 
 };
 
-template <typename ExecSpace>
-void mttkrp_phan(const Genten::TensorImpl<ExecSpace,Impl::TensorLayoutLeft>& X,
-                 const Genten::KtensorT<ExecSpace>& u,
+template <typename ttb_real, typename ExecSpace>
+void mttkrp_phan(const Genten::TensorImpl<ttb_real,ExecSpace,Impl::TensorLayoutLeft>& X,
+                 const Genten::KtensorT<ttb_real,ExecSpace>& u,
                  const ttb_indx n,
-                 const Genten::FacMatrixT<ExecSpace>& v,
+                 const Genten::FacMatrixT<ttb_real,ExecSpace>& v,
                  const Genten::AlgParams& algParams,
                  const bool zero_v)
 {
-  using fac_mat = FacMatrixT<ExecSpace>;
+  using fac_mat = FacMatrixT<ttb_real,ExecSpace>;
   using matricization_view_type =
     Kokkos::View<ttb_real**, Kokkos::LayoutLeft, ExecSpace>;
 
@@ -625,15 +625,15 @@ void mttkrp_phan(const Genten::TensorImpl<ExecSpace,Impl::TensorLayoutLeft>& X,
   }
 }
 
-template <typename ExecSpace>
-void mttkrp_phan(const Genten::TensorImpl<ExecSpace,Impl::TensorLayoutRight>& X,
-                 const Genten::KtensorT<ExecSpace>& u,
+template <typename ttb_real, typename ExecSpace>
+void mttkrp_phan(const Genten::TensorImpl<ttb_real,ExecSpace,Impl::TensorLayoutRight>& X,
+                 const Genten::KtensorT<ttb_real,ExecSpace>& u,
                  const ttb_indx n,
-                 const Genten::FacMatrixT<ExecSpace>& v,
+                 const Genten::FacMatrixT<ttb_real,ExecSpace>& v,
                  const Genten::AlgParams& algParams,
                  const bool zero_v)
 {
-  using fac_mat = FacMatrixT<ExecSpace>;
+  using fac_mat = FacMatrixT<ttb_real,ExecSpace>;
   using matricization_view_type =
     Kokkos::View<ttb_real**, Kokkos::LayoutLeft, ExecSpace>;
 
@@ -716,28 +716,28 @@ void mttkrp_phan(const Genten::TensorImpl<ExecSpace,Impl::TensorLayoutRight>& X,
   }
 }
 
-template <typename ExecSpace, typename Layout>
+template <typename ttb_real, typename ExecSpace, typename Layout>
 struct MTTKRP_Dense_Perm_Kernel {
-  const TensorImpl<ExecSpace,Layout> XX;
-  const KtensorImpl<ExecSpace> uu;
+  const TensorImpl<ttb_real,ExecSpace,Layout> XX;
+  const KtensorImpl<ttb_real,ExecSpace> uu;
   const ttb_indx nn;
-  const FacMatrixT<ExecSpace> vv;
+  const FacMatrixT<ttb_real,ExecSpace> vv;
   const AlgParams algParams;
 
-  MTTKRP_Dense_Perm_Kernel(const TensorImpl<ExecSpace,Layout>& X_,
-                          const KtensorImpl<ExecSpace>& u_,
+  MTTKRP_Dense_Perm_Kernel(const TensorImpl<ttb_real,ExecSpace,Layout>& X_,
+                          const KtensorImpl<ttb_real,ExecSpace>& u_,
                           const ttb_indx n_,
-                          const FacMatrixT<ExecSpace>& v_,
+                          const FacMatrixT<ttb_real,ExecSpace>& v_,
                           const AlgParams& algParams_) :
     XX(X_), uu(u_), nn(n_), vv(v_), algParams(algParams_) {}
 
   template <unsigned FBS, unsigned VS>
   void run() const
   {
-    const TensorImpl<ExecSpace,Layout> X = XX;
-    const KtensorImpl<ExecSpace> u = uu;
+    const TensorImpl<ttb_real,ExecSpace,Layout> X = XX;
+    const KtensorImpl<ttb_real,ExecSpace> u = uu;
     const ttb_indx n = nn;
-    const FacMatrixT<ExecSpace> v = vv;
+    const FacMatrixT<ttb_real,ExecSpace> v = vv;
 
     /*const*/ ttb_indx nd = u.ndims();
     /*const*/ ttb_indx nc = u.ncomponents();
@@ -878,11 +878,11 @@ struct MTTKRP_Dense_Perm_Kernel {
 } // namespace Genten
 } // namespace Impl
 
-template <typename ExecSpace>
-void Genten::mttkrp(const Genten::TensorT<ExecSpace>& X,
-                    const Genten::KtensorT<ExecSpace>& u,
+template <typename ttb_real, typename ExecSpace>
+void Genten::mttkrp(const Genten::TensorT<ttb_real,ExecSpace>& X,
+                    const Genten::KtensorT<ttb_real,ExecSpace>& u,
                     const ttb_indx n,
-                    const Genten::FacMatrixT<ExecSpace>& v,
+                    const Genten::FacMatrixT<ttb_real,ExecSpace>& v,
                     const Genten::AlgParams& algParams,
                     const bool zero_v)
 {
@@ -910,12 +910,12 @@ void Genten::mttkrp(const Genten::TensorT<ExecSpace>& X,
       v = ttb_real(0.0);
 
     if (X.has_left_impl()) {
-      Genten::Impl::MTTKRP_Dense_Row_Kernel<ExecSpace,Impl::TensorLayoutLeft> kernel(
+      Genten::Impl::MTTKRP_Dense_Row_Kernel<ttb_real,ExecSpace,Impl::TensorLayoutLeft> kernel(
         X.left_impl(),u.impl(),n,v,algParams);
       Genten::Impl::run_row_simd_kernel(kernel, nc);
     }
     else {
-      Genten::Impl::MTTKRP_Dense_Row_Kernel<ExecSpace,Impl::TensorLayoutRight> kernel(
+      Genten::Impl::MTTKRP_Dense_Row_Kernel<ttb_real,ExecSpace,Impl::TensorLayoutRight> kernel(
         X.right_impl(),u.impl(),n,v,algParams);
       Genten::Impl::run_row_simd_kernel(kernel, nc);
     }
@@ -929,7 +929,7 @@ void Genten::mttkrp(const Genten::TensorT<ExecSpace>& X,
       // modes reversed, so call the LayoutLeft algorithm mapping n -> nd-n-1
       // and reversing the modes.
 
-      // KtensorT<ExecSpace> ul(nc, nd);
+      // KtensorT<ttb_real,ExecSpace> ul(nc, nd);
       // IndxArray szh(nd);
       // for (ttb_indx i=0; i<nd; ++i) {
       //   szh[i] = X.size(nd-i-1);
@@ -938,7 +938,7 @@ void Genten::mttkrp(const Genten::TensorT<ExecSpace>& X,
       // ul.setWeights(u.weights());
       // IndxArrayT<ExecSpace> sz = create_mirror_view(ExecSpace(), szh);
       // deep_copy(sz, szh);
-      // TensorImpl<ExecSpace,Impl::TensorLayoutLeft> Xl(sz, X.getValues());
+      // TensorImpl<ttb_real,ExecSpace,Impl::TensorLayoutLeft> Xl(sz, X.getValues());
       // Impl::mttkrp_phan(Xl, ul, nd-n-1, v, algParams, zero_v);
     }
   }
@@ -947,12 +947,12 @@ void Genten::mttkrp(const Genten::TensorT<ExecSpace>& X,
       v = ttb_real(0.0);
 
     if (X.has_left_impl()) {
-      Genten::Impl::MTTKRP_Dense_Perm_Kernel<ExecSpace,Impl::TensorLayoutLeft> kernel(
+      Genten::Impl::MTTKRP_Dense_Perm_Kernel<ttb_real,ExecSpace,Impl::TensorLayoutLeft> kernel(
         X.left_impl(),u.impl(),n,v,algParams);
       Genten::Impl::run_row_simd_kernel(kernel, nc);
     }
     else {
-      Genten::Impl::MTTKRP_Dense_Perm_Kernel<ExecSpace,Impl::TensorLayoutRight> kernel(
+      Genten::Impl::MTTKRP_Dense_Perm_Kernel<ttb_real,ExecSpace,Impl::TensorLayoutRight> kernel(
         X.right_impl(),u.impl(),n,v,algParams);
       Genten::Impl::run_row_simd_kernel(kernel, nc);
     }
@@ -963,37 +963,37 @@ void Genten::mttkrp(const Genten::TensorT<ExecSpace>& X,
                   std::string(MTTKRP_Method::names[algParams.mttkrp_method]));
 }
 
-#define INST_MACRO(SPACE)                                               \
+#define INST_MACRO(SCALAR,SPACE)                                               \
   template                                                              \
-  ttb_real innerprod<>(const Genten::SptensorT<SPACE>& s,               \
-                       const Genten::KtensorT<SPACE>& u,                \
-                       const Genten::ArrayT<SPACE>& lambda);            \
+  SCALAR innerprod<>(const Genten::SptensorT<SCALAR,SPACE>& s,               \
+                       const Genten::KtensorT<SCALAR,SPACE>& u,                \
+                       const Genten::ArrayT<SCALAR,SPACE>& lambda);            \
                                                                         \
   template                                                              \
-  ttb_real innerprod<>(const Genten::TensorT<SPACE>& s,                 \
-                       const Genten::KtensorT<SPACE>& u,                \
-                       const Genten::ArrayT<SPACE>& lambda);            \
+  SCALAR innerprod<>(const Genten::TensorT<SCALAR,SPACE>& s,                 \
+                       const Genten::KtensorT<SCALAR,SPACE>& u,                \
+                       const Genten::ArrayT<SCALAR,SPACE>& lambda);            \
                                                                         \
   template                                                              \
-  void mttkrp<>(const Genten::SptensorT<SPACE>& X,                      \
-                const Genten::KtensorT<SPACE>& u,                       \
+  void mttkrp<>(const Genten::SptensorT<SCALAR,SPACE>& X,                      \
+                const Genten::KtensorT<SCALAR,SPACE>& u,                       \
                 const ttb_indx n,                                       \
-                const Genten::FacMatrixT<SPACE>& v,                     \
+                const Genten::FacMatrixT<SCALAR,SPACE>& v,                     \
                 const AlgParams& algParams,                             \
                 const bool zero_v);                                     \
                                                                         \
   template                                                              \
-  void mttkrp<>(const Genten::TensorT<SPACE>& X,                        \
-                const Genten::KtensorT<SPACE>& u,                       \
+  void mttkrp<>(const Genten::TensorT<SCALAR,SPACE>& X,                        \
+                const Genten::KtensorT<SCALAR,SPACE>& u,                       \
                 const ttb_indx n,                                       \
-                const Genten::FacMatrixT<SPACE>& v,                     \
+                const Genten::FacMatrixT<SCALAR,SPACE>& v,                     \
                 const AlgParams& algParams,                             \
                 const bool zero_v);                                     \
                                                                         \
   template                                                              \
-  void mttkrp_all<>(const Genten::SptensorT<SPACE>& X,                  \
-                    const Genten::KtensorT<SPACE>& u,                   \
-                    const Genten::KtensorT<SPACE>& v,                   \
+  void mttkrp_all<>(const Genten::SptensorT<SCALAR,SPACE>& X,                  \
+                    const Genten::KtensorT<SCALAR,SPACE>& u,                   \
+                    const Genten::KtensorT<SCALAR,SPACE>& v,                   \
                     const ttb_indx mode_beg,                            \
                     const ttb_indx mode_end,                            \
                     const AlgParams& algParams,                         \

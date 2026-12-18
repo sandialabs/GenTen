@@ -62,17 +62,19 @@ namespace Genten {
 
   //! Implementation of ROL::Objective for CP problem
   template <typename Tensor>
-  class CP_RolObjective : public ROL::Objective<ttb_real> {
+  class CP_RolObjective : public ROL::Objective<typename Tensor::value_type> {
 
   public:
 
+    typedef typename Tensor::value_type ttb_real;
+
     typedef Tensor tensor_type;
     typedef typename tensor_type::exec_space exec_space;
-    typedef KtensorT<exec_space> ktensor_type;
+    typedef KtensorT<ttb_real,exec_space> ktensor_type;
 #if USE_KTENSOR_VECTOR
-    typedef RolKtensorVector<exec_space> vector_type;
+    typedef RolKtensorVector<ttb_real,exec_space> vector_type;
 #else
-    typedef RolKokkosVector<exec_space> vector_type;
+    typedef RolKokkosVector<ttb_real,exec_space> vector_type;
 #endif
 
     CP_RolObjective(const tensor_type& x, const ktensor_type& m,
@@ -220,7 +222,7 @@ namespace Genten {
   // Compute value of the objective function:
   //      0.5 * ||X-M||^2 = 0.5* (||X||^2 + ||M||^2) - <X,M>
   template <typename Tensor>
-  ttb_real
+  typename CP_RolObjective<Tensor>::ttb_real
   CP_RolObjective<Tensor>::
   value(const ROL::Vector<ttb_real>& xx, ttb_real& tol)
   {

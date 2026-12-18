@@ -48,12 +48,20 @@
 namespace Genten {
 namespace UnitTests {
 
-TEST(TestSptensor, EmptyConstructor) {
+template <typename Config> struct TestSptensor : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+};
+
+TYPED_TEST_SUITE(TestSptensor, genten_scalar_test_types);
+
+TYPED_TEST(TestSptensor, EmptyConstructor) {
+  GENTEN_TEST_TYPES;
   Sptensor st;
   ASSERT_EQ(st.nnz(), 0);
 }
 
-TEST(TestSptensor, LengthConstructor) {
+TYPED_TEST(TestSptensor, LengthConstructor) {
+  GENTEN_TEST_TYPES;
   IndxArray dims;
   Sptensor st_a(dims, 0);
   ASSERT_EQ(st_a.nnz(), 0);
@@ -65,7 +73,7 @@ TEST(TestSptensor, LengthConstructor) {
   Sptensor st_b(dims, 5);
   ASSERT_EQ(st_b.nnz(), 5);
 
-  Genten::DistTensorContext<DefaultHostExecutionSpace> dtc;
+  Genten::DistTensorContext<ttb_real,DefaultHostExecutionSpace> dtc;
   Sptensor st_distributed = dtc.distributeTensor(st_b);
 
   const ProcessorMap *pmap = dtc.pmap_ptr().get();
@@ -73,21 +81,22 @@ TEST(TestSptensor, LengthConstructor) {
 
   ASSERT_EQ(st_distributed.global_nnz(), 5);
   ASSERT_EQ(st_distributed.global_numel(), 3 * 4 * 5);
-  ASSERT_FLOAT_EQ(st_distributed.global_numel_float(), 3 * 4 * 5);
+  GENTEN_ASSERT_REAL_EQ(st_distributed.global_numel_float(), 3 * 4 * 5);
   if (DistContext::nranks() > 1) {
     ASSERT_NE(st_distributed.global_numel(), st_distributed.numel());
   }
 }
 
-TEST(TestSptensor, DataConstructorFromMatlab) {
+TYPED_TEST(TestSptensor, DataConstructorFromMatlab) {
+  GENTEN_TEST_TYPES;
   // nnz = 5, size = [5 2 4]
   // vls = [ 0 1 2 3 4 ]
   // sbs = [[1 1 1], [2 2 2], [3 1 3], [4 2 4], [5 1 1]]
 
   ttb_indx nd = 3, nz = 5;
-  ttb_real sz[3]{5, 2, 4};
+  double sz[3]{5, 2, 4};
   ttb_real *vls = (ttb_real *)malloc(5 * sizeof(ttb_real));
-  ttb_real *sbs = (ttb_real *)malloc(15 * sizeof(ttb_real));
+  double *sbs = (double *)malloc(15 * sizeof(double));
   for (int i = 0; i < 5; i++) {
     vls[i] = i;
     sbs[i] = i % 5 + 1;
@@ -111,7 +120,8 @@ TEST(TestSptensor, DataConstructorFromMatlab) {
   free(sbs);
 }
 
-TEST(TestSptensor, SearchUnsorted) {
+TYPED_TEST(TestSptensor, SearchUnsorted) {
+  GENTEN_TEST_TYPES;
   IndxArray dims = IndxArray(3);
   dims[0] = 2;
   dims[1] = 3;
@@ -188,7 +198,8 @@ TEST(TestSptensor, SearchUnsorted) {
   ASSERT_EQ(st.index(3, 0, 0), 10);
 }
 
-TEST(TestSptensor, SearchSorted) {
+TYPED_TEST(TestSptensor, SearchSorted) {
+  GENTEN_TEST_TYPES;
   IndxArray dims = IndxArray(3);
   dims[0] = 2;
   dims[1] = 3;
@@ -266,13 +277,15 @@ TEST(TestSptensor, SearchSorted) {
   ASSERT_EQ(st.index(3, 0, 0), 10);
 }
 
-template <typename ExecSpace> struct TestSpTensorT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestSpTensorT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestSpTensorT, genten_test_types);
 
 TYPED_TEST(TestSpTensorT, SpTensorFromKruskalTensor) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
   using host_exec_space = DefaultHostExecutionSpace;
 
@@ -281,8 +294,8 @@ TYPED_TEST(TestSpTensorT, SpTensorFromKruskalTensor) {
   dims[0] = 2;
   dims[1] = 2;
   dims[2] = 2;
-  KtensorT<host_exec_space> kt(2, 3, dims);
-  FacMatrixT<host_exec_space> A(2,2);
+  KtensorT<ttb_real,host_exec_space> kt(2, 3, dims);
+  FacMatrixT<ttb_real,host_exec_space> A(2,2);
   A.entry(0,0) = 1.0;
   A.entry(0,1) = 0.0;
   A.entry(1,0) = 0.0;
@@ -291,35 +304,36 @@ TYPED_TEST(TestSpTensorT, SpTensorFromKruskalTensor) {
   deep_copy(kt[1],A);
   deep_copy(kt[2],A);
   kt.weights() = 1.0;
-  KtensorT<exec_space> kt_dev = create_mirror_view(exec_space(), kt);
+  KtensorT<ttb_real,exec_space> kt_dev = create_mirror_view(exec_space(), kt);
   deep_copy(kt_dev, kt);
 
   // Create sparse reconstruction and check values (ordering of nonzeros is not deterministic)
-  SptensorT<exec_space> x_dev(kt_dev);
-  SptensorT<host_exec_space> x = create_mirror_view(host_exec_space(), x_dev);
+  SptensorT<ttb_real,exec_space> x_dev(kt_dev);
+  SptensorT<ttb_real,host_exec_space> x = create_mirror_view(host_exec_space(), x_dev);
   deep_copy(x,x_dev);
   ASSERT_EQ(x.nnz(),2);
   ASSERT_TRUE((x.subscript(0,0) == 0 && x.subscript(0,1) == 0 &&  x.subscript(0,2) == 0 &&
                x.subscript(1,0) == 1 && x.subscript(1,1) == 1 &&  x.subscript(1,2) == 1) ||
               (x.subscript(0,0) == 1 && x.subscript(0,1) == 1 &&  x.subscript(0,2) == 1 &&
                x.subscript(1,0) == 0 && x.subscript(1,1) == 0 &&  x.subscript(1,2) == 0));
-  ASSERT_FLOAT_EQ(x.value(0),1.0);
-  ASSERT_FLOAT_EQ(x.value(1),1.0);
+  GENTEN_ASSERT_REAL_EQ(x.value(0),1.0);
+  GENTEN_ASSERT_REAL_EQ(x.value(1),1.0);
 
   // Create second sparse reconstruction using sparsity pattern from x and check values
-  SptensorT<exec_space> x_dev2(x_dev, kt_dev);
-  SptensorT<host_exec_space> x2 = create_mirror_view(host_exec_space(), x_dev2);
+  SptensorT<ttb_real,exec_space> x_dev2(x_dev, kt_dev);
+  SptensorT<ttb_real,host_exec_space> x2 = create_mirror_view(host_exec_space(), x_dev2);
   deep_copy(x2,x_dev2);
   ASSERT_EQ(x2.nnz(),2);
   ASSERT_TRUE((x2.subscript(0,0) == 0 && x2.subscript(0,1) == 0 &&  x2.subscript(0,2) == 0 &&
                x2.subscript(1,0) == 1 && x2.subscript(1,1) == 1 &&  x2.subscript(1,2) == 1) ||
               (x2.subscript(0,0) == 1 && x2.subscript(0,1) == 1 &&  x2.subscript(0,2) == 1 &&
                x2.subscript(1,0) == 0 && x2.subscript(1,1) == 0 &&  x2.subscript(1,2) == 0));
-  ASSERT_FLOAT_EQ(x2.value(0),1.0);
-  ASSERT_FLOAT_EQ(x2.value(1),1.0);
+  GENTEN_ASSERT_REAL_EQ(x2.value(0),1.0);
+  GENTEN_ASSERT_REAL_EQ(x2.value(1),1.0);
 }
 
 TYPED_TEST(TestSpTensorT, SpTensorImportToRoot) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
   using host_exec_space = DefaultHostExecutionSpace;
 
@@ -351,8 +365,8 @@ TYPED_TEST(TestSpTensorT, SpTensorImportToRoot) {
     INFO_MSG(message.c_str()); 
 
     // Distribute the sparse tensor
-    DistTensorContext<exec_space> dtc;
-    SptensorT<exec_space> Xd = dtc.distributeTensor(X, algParams);
+    DistTensorContext<ttb_real,exec_space> dtc;
+    SptensorT<ttb_real,exec_space> Xd = dtc.distributeTensor(X, algParams);
 
     // Import the tensor back to root
     Sptensor Xi = dtc.template importToRoot<host_exec_space>(Xd);
@@ -364,7 +378,7 @@ TYPED_TEST(TestSpTensorT, SpTensorImportToRoot) {
       for (ttb_indx i=0; i<nz; ++i) {
         const ttb_indx ind = Xi.index(X.getSubscripts(i));
         ASSERT_TRUE(ind < nz); // ind >= nz means indices were not found
-        ASSERT_FLOAT_EQ(Xi.value(ind),X.value(i));
+        GENTEN_ASSERT_REAL_EQ(Xi.value(ind),X.value(i));
       }
     }
   }

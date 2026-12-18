@@ -48,8 +48,9 @@ namespace Genten {
 
     template <typename ExecSpace, typename loss_type>
     struct GCP_Grad_Sptensor {
-      typedef SptensorT<ExecSpace> tensor_type;
-      typedef KtensorT<ExecSpace> Ktensor_type;
+      typedef typename loss_type::value_type ttb_real;
+      typedef SptensorT<ttb_real,ExecSpace> tensor_type;
+      typedef KtensorT<ttb_real,ExecSpace> Ktensor_type;
 
       const tensor_type XX;
       const Ktensor_type MM;
@@ -109,13 +110,13 @@ namespace Genten {
       }
     };
 
-    template <typename ExecSpace, typename loss_type>
-    void gcp_gradient(const SptensorT<ExecSpace>& X,
-                      const SptensorT<ExecSpace>& Y,
-                      const KtensorT<ExecSpace>& M,
+    template <typename ExecSpace, typename loss_type, typename ttb_real>
+    void gcp_gradient(const SptensorT<ttb_real,ExecSpace>& X,
+                      const SptensorT<ttb_real,ExecSpace>& Y,
+                      const KtensorT<ttb_real,ExecSpace>& M,
                       const ttb_real w,
                       const loss_type& f,
-                      const KtensorT<ExecSpace>& G,
+                      const KtensorT<ttb_real,ExecSpace>& G,
                       const AlgParams& algParams)
     {
       // Compute Y tensor
@@ -136,8 +137,8 @@ namespace Genten {
 
   }
 
-  template <typename ExecSpace>
-  PCP_Model< SptensorT<ExecSpace> >::
+  template <typename ttb_real, typename ExecSpace>
+  PCP_Model< SptensorT<ttb_real,ExecSpace> >::
   PCP_Model(const tensor_type& x,
             const ktensor_type& M,
             const AlgParams& algParms) :
@@ -148,13 +149,13 @@ namespace Genten {
 
     col_sums.resize(nd);
     for (ttb_indx i=0; i<nd; ++i)
-      col_sums[i] = ArrayT<exec_space>(nc);
+      col_sums[i] = ArrayT<ttb_real,exec_space>(nc);
 
     // Create Y for gradient, same subscripts and permutation arrays but different values
     ttb_indx nnz = X.nnz();
     auto vals = typename tensor_type::vals_view_type("PCP_Model::gradient::values", nnz);
     Y = tensor_type(X.size(), vals, X.getSubscripts(), X.getPerm(), X.isSorted());
-    w = ArrayT<exec_space>(nnz, 1.0);
+    w = ArrayT<ttb_real,exec_space>(nnz, 1.0);
 
     dku = createKtensorUpdate(x, M, algParams);
     M_overlap = dku->createOverlapKtensor(M);
@@ -168,16 +169,16 @@ namespace Genten {
     }
   }
 
-  template <typename ExecSpace>
-  PCP_Model< SptensorT<ExecSpace> >::
+  template <typename ttb_real, typename ExecSpace>
+  PCP_Model< SptensorT<ttb_real,ExecSpace> >::
   ~PCP_Model()
   {
     delete dku;
   }
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   void
-  PCP_Model< SptensorT<ExecSpace> >::
+  PCP_Model< SptensorT<ttb_real,ExecSpace> >::
   update(const ktensor_type& M)
   {
     // Compute column sums for each factor matrix
@@ -190,9 +191,9 @@ namespace Genten {
     dku->doImport(M_overlap, M);
   }
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   ttb_real
-  PCP_Model< SptensorT<ExecSpace> >::
+  PCP_Model< SptensorT<ttb_real,ExecSpace> >::
   value(const ktensor_type& M) const
   {
     // This computes the modified Poisson loss on the nonzeros of X, which is the true loss minus the model contribution term
@@ -201,28 +202,28 @@ namespace Genten {
     // Now add in the model contribution term for nonzeros and zeros
     const ttb_indx nd = M.ndims();
     const ttb_indx nc = M.ncomponents();
-    ArrayT<exec_space> s(nc);
+    ArrayT<ttb_real,exec_space> s(nc);
     deep_copy(s, M.weights());
     for (ttb_indx i=0; i<nd; ++i)
       s.times(col_sums[i]);
     return F+s.sum();
   }
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   void
-  PCP_Model< SptensorT<ExecSpace> >::
+  PCP_Model< SptensorT<ttb_real,ExecSpace> >::
   gradient(ktensor_type& G, const ktensor_type& M) const
   {
     // Compute gradient contribution for nonzeros with modified Poisson loss not including the 1's
     if (dku->overlapAliasesArg())
       G_overlap = dku->createOverlapKtensor(G);
-    Impl::gcp_gradient(X, Y, M_overlap, 1.0, f, G_overlap, algParams);
+    Impl::gcp_gradient(X, Y, M_overlap, ttb_real(1.0), f, G_overlap, algParams);
     dku->doExport(G, G_overlap);
 
     // Now add in the 1's for all entries
     const ttb_indx nd = M.ndims();
     const ttb_indx nc = M.ncomponents();
-    ArrayT<exec_space> s(nc);
+    ArrayT<ttb_real,exec_space> s(nc);
     for (ttb_indx i=0; i<nd; ++i) {
       deep_copy(s, M.weights());
       for (ttb_indx j=0; j<nd; ++j) {
@@ -234,9 +235,9 @@ namespace Genten {
     }
   }
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   ttb_real
-  PCP_Model< SptensorT<ExecSpace> >::
+  PCP_Model< SptensorT<ttb_real,ExecSpace> >::
   value_and_gradient(ktensor_type& G, const ktensor_type& M) const
   {
     ttb_real F = value(M);
@@ -244,9 +245,9 @@ namespace Genten {
     return F;
   }
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   void
-  PCP_Model< SptensorT<ExecSpace> >::
+  PCP_Model< SptensorT<ttb_real,ExecSpace> >::
   hess_vec(ktensor_type& U, const ktensor_type& M, const ktensor_type& V)
   {
     const ttb_indx nd = M.ndims();
@@ -256,7 +257,7 @@ namespace Genten {
       const ttb_real h = 1.0e-7;
       const ttb_indx nc = M.ncomponents();
 
-      KtensorT<exec_space> Mp(nc, nd, X.size(), M.getProcessorMap()),
+      KtensorT<ttb_real,exec_space> Mp(nc, nd, X.size(), M.getProcessorMap()),
         Up(nc, nd, X.size(), U.getProcessorMap());
       Mp.setWeights(1.0);
       U.setWeights(1.0);
@@ -277,9 +278,9 @@ namespace Genten {
       Genten::error("Unknown Hessian method");
   }
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   void
-  PCP_Model< SptensorT<ExecSpace> >::
+  PCP_Model< SptensorT<ttb_real,ExecSpace> >::
   prec_vec(ktensor_type& U, const ktensor_type& M, const ktensor_type& V)
   {
     if (algParams.hess_vec_prec_method == Hess_Vec_Prec_Method::None)
@@ -290,5 +291,5 @@ namespace Genten {
 
 }
 
-#define INST_MACRO(SPACE) template class Genten::PCP_Model< Genten::SptensorT<SPACE> >;
+#define INST_MACRO(SCALAR,SPACE) template class Genten::PCP_Model< Genten::SptensorT<SCALAR,SPACE> >;
 GENTEN_INST(INST_MACRO)

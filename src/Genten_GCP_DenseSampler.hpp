@@ -53,17 +53,18 @@ namespace Genten {
   template <typename TensorType, typename LossFunction>
   class DenseSampler : public Sampler<TensorType,LossFunction> {
   public:
+    typedef typename TensorType::value_type ttb_real;
 
     typedef Sampler<TensorType,LossFunction> base_type;
     typedef typename TensorType::exec_space exec_space;
     typedef typename base_type::pool_type pool_type;
 
     DenseSampler(const TensorType& X_,
-                 const KtensorT<exec_space>& u,
+                 const KtensorT<ttb_real,exec_space>& u,
                  const AlgParams& algParams_) :
       X(X_), algParams(algParams_), uh(u.ncomponents(),u.ndims())
     {
-      if (!std::is_same<LossFunction, GaussianLossFunction>::value)
+      if (!std::is_same<LossFunction, GaussianLossFunction<ttb_real> >::value)
         Genten::error("Dense sampler only implemented for Gaussian loss!");
 
       dku = createKtensorUpdate(X, u, algParams);
@@ -93,25 +94,25 @@ namespace Genten {
           << std::endl;
     }
 
-    virtual void sampleTensorF(const KtensorT<exec_space>& u,
+    virtual void sampleTensorF(const KtensorT<ttb_real,exec_space>& u,
                                const LossFunction& loss_func) override
     {
     }
 
-    virtual void sampleTensorG(const KtensorT<exec_space>& u,
-                               const StreamingHistory<exec_space>& hist,
+    virtual void sampleTensorG(const KtensorT<ttb_real,exec_space>& u,
+                               const StreamingHistory<ttb_real,exec_space>& hist,
                                const LossFunction& loss_func) override
     {
     }
 
-    virtual void prepareGradient(const KtensorT<exec_space>& g) override
+    virtual void prepareGradient(const KtensorT<ttb_real,exec_space>& g) override
     {
       if (g_overlap.isEmpty())
         g_overlap = dku->createOverlapKtensor(g);
     }
 
-    virtual void value(const KtensorT<exec_space>& u,
-                       const StreamingHistory<exec_space>& hist,
+    virtual void value(const KtensorT<ttb_real,exec_space>& u,
+                       const StreamingHistory<ttb_real,exec_space>& hist,
                        const ttb_real penalty,
                        const LossFunction& loss_func,
                        ttb_real& fest, ttb_real& ften) override
@@ -136,12 +137,12 @@ namespace Genten {
       }
     }
 
-    virtual void gradient(const KtensorT<exec_space>& ut,
-                          const StreamingHistory<exec_space>& hist,
+    virtual void gradient(const KtensorT<ttb_real,exec_space>& ut,
+                          const StreamingHistory<ttb_real,exec_space>& hist,
                           const ttb_real penalty,
                           const LossFunction& loss_func,
-                          KokkosVector<exec_space>& g,
-                          const KtensorT<exec_space>& gt,
+                          KokkosVector<ttb_real,exec_space>& g,
+                          const KtensorT<ttb_real,exec_space>& gt,
                           const ttb_indx mode_beg,
                           const ttb_indx mode_end,
                           SystemTimer& timer,
@@ -171,8 +172,8 @@ namespace Genten {
       const ttb_indx nd = ut.ndims();
       const ttb_indx nc = ut.ncomponents();
       const bool full = true; // Needs to be full for later gemm
-      FacMatrixT<exec_space> A(nc,nc);  // To do:  reuse (needs ut in cons.)
-      FacMatrixT<exec_space> tmp(nc,nc);
+      FacMatrixT<ttb_real,exec_space> A(nc,nc);  // To do:  reuse (needs ut in cons.)
+      FacMatrixT<ttb_real,exec_space> tmp(nc,nc);
       for (ttb_indx m=mode_beg; m<mode_end; ++m) {
         A.oprod(ut.weights());
         for (ttb_indx n=0; n<nd; ++n) {
@@ -199,12 +200,12 @@ namespace Genten {
 
     TensorType X;
     AlgParams algParams;
-    KtensorT<exec_space> uh;
-    std::vector< FacMatrixT<exec_space> > Z1, Z2;
-    FacMatrixT<exec_space> tmp, ZZ1, ZZ2;
-    KtensorT<exec_space> u_overlap;
-    KtensorT<exec_space> g_overlap;
-    DistKtensorUpdate<exec_space> *dku;
+    KtensorT<ttb_real,exec_space> uh;
+    std::vector< FacMatrixT<ttb_real,exec_space> > Z1, Z2;
+    FacMatrixT<ttb_real,exec_space> tmp, ZZ1, ZZ2;
+    KtensorT<ttb_real,exec_space> u_overlap;
+    KtensorT<ttb_real,exec_space> g_overlap;
+    DistKtensorUpdate<ttb_real,exec_space> *dku;
   };
 
 }

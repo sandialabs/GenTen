@@ -56,23 +56,25 @@
 #include <caliper/cali.h>
 #endif
 
-template <typename ExecSpace>
-Genten::ArrayT<ExecSpace>::
-ArrayT(ttb_indx n, bool parallel):
+template <typename ttb_real, typename ExecSpace>
+template <typename BoolType,
+          typename std::enable_if<std::is_same<BoolType,bool>::value,int>::type>
+Genten::ArrayT<ttb_real,ExecSpace>::
+ArrayT(ttb_indx n, BoolType parallel):
   data("Genten::ArrayT::data", n)
 {
 }
 
-template <typename ExecSpace>
-Genten::ArrayT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+Genten::ArrayT<ttb_real,ExecSpace>::
 ArrayT(ttb_indx n, ttb_real val):
   data("Genten::ArrayT::data", n)
 {
   deep_copy(data, val);
 }
 
-template <typename ExecSpace>
-Genten::ArrayT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+Genten::ArrayT<ttb_real,ExecSpace>::
 ArrayT(ttb_indx n, ttb_real * d, ttb_bool shdw):
   data()
 {
@@ -89,8 +91,8 @@ ArrayT(ttb_indx n, ttb_real * d, ttb_bool shdw):
   }
 }
 
-template <typename ExecSpace>
-Genten::ArrayT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+Genten::ArrayT<ttb_real,ExecSpace>::
 ArrayT(ttb_indx n, const ttb_real * d):
   data()
 {
@@ -100,8 +102,8 @@ ArrayT(ttb_indx n, const ttb_real * d):
   deep_copy(data, d_view);
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
 copyFrom(ttb_indx n, const ttb_real * src) const
 {
   if (n != data.extent(0))
@@ -119,8 +121,8 @@ copyFrom(ttb_indx n, const ttb_real * src) const
   });
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
 copyTo(ttb_indx n, ttb_real * dest) const
 {
   if (n != data.extent(0))
@@ -131,30 +133,30 @@ copyTo(ttb_indx n, ttb_real * dest) const
   deep_copy(dest_view, data);
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
 operator=(ttb_real val) const
 {
   deep_copy(data, val);
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
 operator=(ttb_real val)
 {
   deep_copy(data, val);
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
 rand() const
 {
   RandomMT cRNG(0);
   scatter(false, false, cRNG);
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
 scatter (const bool bUseMatlabRNG,
          const bool bUseParallelRNG,
          RandomMT &  cRMT) const
@@ -185,9 +187,9 @@ scatter (const bool bUseMatlabRNG,
   return;
 }
 
-template <typename ExecSpace>
-bool Genten::ArrayT<ExecSpace>::
-operator==(const Genten::ArrayT<ExecSpace> & a) const
+template <typename ttb_real, typename ExecSpace>
+bool Genten::ArrayT<ttb_real,ExecSpace>::
+operator==(const Genten::ArrayT<ttb_real,ExecSpace> & a) const
 {
   // Check for equal sizes.
   const ttb_indx sz = data.extent(0);
@@ -211,8 +213,8 @@ operator==(const Genten::ArrayT<ExecSpace> & a) const
   return value == 0;
 }
 
-template <typename ExecSpace>
-ttb_real Genten::ArrayT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+ttb_real Genten::ArrayT<ttb_real,ExecSpace>::
 norm(Genten::NormType ntype) const
 {
 #ifdef HAVE_CALIPER
@@ -270,8 +272,8 @@ norm(Genten::NormType ntype) const
   return(nrm);
 }
 
-template <typename ExecSpace>
-ttb_indx Genten::ArrayT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+ttb_indx Genten::ArrayT<ttb_real,ExecSpace>::
 nnz() const
 {
   const ttb_indx sz = data.extent(0);
@@ -289,9 +291,9 @@ nnz() const
   return value;
 }
 
-template <typename ExecSpace>
-ttb_real Genten::ArrayT<ExecSpace>::
-dot(const Genten::ArrayT<ExecSpace> & y) const
+template <typename ttb_real, typename ExecSpace>
+ttb_real Genten::ArrayT<ttb_real,ExecSpace>::
+dot(const Genten::ArrayT<ttb_real,ExecSpace> & y) const
 {
   const ttb_indx sz = data.extent(0);
   if (sz != y.data.extent(0))
@@ -312,9 +314,9 @@ dot(const Genten::ArrayT<ExecSpace> & y) const
   return value;
 }
 
-template <typename ExecSpace>
-bool Genten::ArrayT<ExecSpace>::
-isEqual(const Genten::ArrayT<ExecSpace> & y, ttb_real tol) const
+template <typename ttb_real, typename ExecSpace>
+bool Genten::ArrayT<ttb_real,ExecSpace>::
+isEqual(const Genten::ArrayT<ttb_real,ExecSpace> & y, ttb_real tol) const
 {
   // Check for equal sizes.
   const ttb_indx sz = data.extent(0);
@@ -338,8 +340,8 @@ isEqual(const Genten::ArrayT<ExecSpace> & y, ttb_real tol) const
   return value == 0;
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
 times(ttb_real a) const
 {
   const ttb_indx sz = data.extent(0);
@@ -352,9 +354,9 @@ times(ttb_real a) const
   });
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
-times(ttb_real a, const Genten::ArrayT<ExecSpace> & y) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
+times(ttb_real a, const Genten::ArrayT<ttb_real,ExecSpace> & y) const
 {
   const ttb_indx sz = data.extent(0);
   gt_assert(sz == y.data.extent(0));
@@ -368,8 +370,8 @@ times(ttb_real a, const Genten::ArrayT<ExecSpace> & y) const
   });
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
 invert(ttb_real a) const
 {
   const ttb_indx sz = data.extent(0);
@@ -382,9 +384,9 @@ invert(ttb_real a) const
   });
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
-invert(ttb_real a, const Genten::ArrayT<ExecSpace> & y) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
+invert(ttb_real a, const Genten::ArrayT<ttb_real,ExecSpace> & y) const
 {
   const ttb_indx sz = data.extent(0);
   gt_assert(sz == y.data.extent(0));
@@ -398,8 +400,8 @@ invert(ttb_real a, const Genten::ArrayT<ExecSpace> & y) const
   });
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
 power(ttb_real a) const
 {
   view_type d = data;
@@ -418,9 +420,9 @@ power(ttb_real a) const
   });
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
-power(ttb_real a, const Genten::ArrayT<ExecSpace> & y) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
+power(ttb_real a, const Genten::ArrayT<ttb_real,ExecSpace> & y) const
 {
   const ttb_indx sz = data.extent(0);
   gt_assert(sz == y.data.extent(0));
@@ -440,8 +442,8 @@ power(ttb_real a, const Genten::ArrayT<ExecSpace> & y) const
   });
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
 shift(ttb_real a) const
 {
   const ttb_indx sz = data.extent(0);
@@ -454,9 +456,9 @@ shift(ttb_real a) const
   });
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
-shift(ttb_real a, const Genten::ArrayT<ExecSpace> & y) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
+shift(ttb_real a, const Genten::ArrayT<ttb_real,ExecSpace> & y) const
 {
   const ttb_indx sz = data.extent(0);
   gt_assert(sz == y.data.extent(0));
@@ -470,9 +472,9 @@ shift(ttb_real a, const Genten::ArrayT<ExecSpace> & y) const
   });
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
-update(const ttb_real a, const Genten::ArrayT<ExecSpace> & y,
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
+update(const ttb_real a, const Genten::ArrayT<ttb_real,ExecSpace> & y,
        const ttb_real b) const
 {
   const ttb_indx sz = data.extent(0);
@@ -487,9 +489,9 @@ update(const ttb_real a, const Genten::ArrayT<ExecSpace> & y,
  });
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
-plus(const Genten::ArrayT<ExecSpace> & y, const ttb_real s) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
+plus(const Genten::ArrayT<ttb_real,ExecSpace> & y, const ttb_real s) const
 {
   const ttb_indx sz = data.extent(0);
   gt_assert(sz == y.data.extent(0));
@@ -503,9 +505,9 @@ plus(const Genten::ArrayT<ExecSpace> & y, const ttb_real s) const
   });
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
-plus(const Genten::ArrayT<ExecSpace> & y, const Genten::ArrayT<ExecSpace> & z) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
+plus(const Genten::ArrayT<ttb_real,ExecSpace> & y, const Genten::ArrayT<ttb_real,ExecSpace> & z) const
 {
   const ttb_indx sz = data.extent(0);
   gt_assert(sz == y.data.extent(0));
@@ -520,9 +522,9 @@ plus(const Genten::ArrayT<ExecSpace> & y, const Genten::ArrayT<ExecSpace> & z) c
   });
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
-minus(const Genten::ArrayT<ExecSpace> & y) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
+minus(const Genten::ArrayT<ttb_real,ExecSpace> & y) const
 {
   const ttb_indx sz = data.extent(0);
   gt_assert(sz == y.data.extent(0));
@@ -536,9 +538,9 @@ minus(const Genten::ArrayT<ExecSpace> & y) const
   });
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
-minus(const Genten::ArrayT<ExecSpace> & y, const Genten::ArrayT<ExecSpace> & z) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
+minus(const Genten::ArrayT<ttb_real,ExecSpace> & y, const Genten::ArrayT<ttb_real,ExecSpace> & z) const
 {
   const ttb_indx sz = data.extent(0);
   gt_assert(sz == y.data.extent(0));
@@ -553,9 +555,9 @@ minus(const Genten::ArrayT<ExecSpace> & y, const Genten::ArrayT<ExecSpace> & z) 
   });
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
-times(const Genten::ArrayT<ExecSpace> & y) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
+times(const Genten::ArrayT<ttb_real,ExecSpace> & y) const
 {
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::Array::times");
@@ -573,9 +575,9 @@ times(const Genten::ArrayT<ExecSpace> & y) const
   });
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
-times(const Genten::ArrayT<ExecSpace> & y, const Genten::ArrayT<ExecSpace> & z) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
+times(const Genten::ArrayT<ttb_real,ExecSpace> & y, const Genten::ArrayT<ttb_real,ExecSpace> & z) const
 {
   const ttb_indx sz = data.extent(0);
   gt_assert(y.data.extent(0) == z.data.extent(0));
@@ -589,9 +591,9 @@ times(const Genten::ArrayT<ExecSpace> & y, const Genten::ArrayT<ExecSpace> & z) 
   });
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
-divide(const Genten::ArrayT<ExecSpace> & y) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
+divide(const Genten::ArrayT<ttb_real,ExecSpace> & y) const
 {
   const ttb_indx sz = data.extent(0);
   gt_assert(sz == y.data.extent(0));
@@ -605,9 +607,9 @@ divide(const Genten::ArrayT<ExecSpace> & y) const
   });
 }
 
-template <typename ExecSpace>
-void Genten::ArrayT<ExecSpace>::
-divide(const Genten::ArrayT<ExecSpace> & y, const Genten::ArrayT<ExecSpace> & z) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::ArrayT<ttb_real,ExecSpace>::
+divide(const Genten::ArrayT<ttb_real,ExecSpace> & y, const Genten::ArrayT<ttb_real,ExecSpace> & z) const
 {
   const ttb_indx sz = data.extent(0);
   gt_assert(y.data.extent(0) == z.data.extent(0));
@@ -621,8 +623,8 @@ divide(const Genten::ArrayT<ExecSpace> & y, const Genten::ArrayT<ExecSpace> & z)
   });
 }
 
-template <typename ExecSpace>
-ttb_real Genten::ArrayT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+ttb_real Genten::ArrayT<ttb_real,ExecSpace>::
 sum() const
 {
   const ttb_indx sz = data.extent(0);
@@ -640,5 +642,7 @@ sum() const
   return value;
 }
 
-#define INST_MACRO(SPACE) template class Genten::ArrayT<SPACE>;
+#define INST_MACRO(SCALAR,SPACE)                                        \
+  template class Genten::ArrayT<SCALAR,SPACE>;                          \
+  template Genten::ArrayT<SCALAR,SPACE>::ArrayT(ttb_indx, bool);
 GENTEN_INST(INST_MACRO)

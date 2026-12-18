@@ -59,9 +59,9 @@ namespace Genten
   // Inner product between a sparse tensor and a Ktensor.
   /* Compute the element-wise dot product of all elements.
    */
-  template <typename ExecSpace>
-  ttb_real innerprod(const SptensorT<ExecSpace>& s,
-                     const KtensorT<ExecSpace>& u)
+  template <typename ttb_real, typename ExecSpace>
+  ttb_real innerprod(const SptensorT<ttb_real,ExecSpace>& s,
+                     const KtensorT<ttb_real,ExecSpace>& u)
   {
     return innerprod(s, u, u.weights());
   }
@@ -71,17 +71,17 @@ namespace Genten
    * alternate weight vector for the Ktensor.  Used by CpAls, which
    * separates the weights from the Ktensor while iterating.
    */
-  template <typename ExecSpace>
-  ttb_real innerprod(const SptensorT<ExecSpace>& s,
-                     const KtensorT<ExecSpace>& u,
-                     const ArrayT<ExecSpace>& lambda);
+  template <typename ttb_real, typename ExecSpace>
+  ttb_real innerprod(const SptensorT<ttb_real,ExecSpace>& s,
+                     const KtensorT<ttb_real,ExecSpace>& u,
+                     const ArrayT<ttb_real,ExecSpace>& lambda);
 
   // Inner product between a sparse tensor and a Ktensor.
   /* Compute the element-wise dot product of all elements.
    */
-  template <typename ExecSpace>
-  ttb_real innerprod(const TensorT<ExecSpace>& s,
-                     const KtensorT<ExecSpace>& u)
+  template <typename ttb_real, typename ExecSpace>
+  ttb_real innerprod(const TensorT<ttb_real,ExecSpace>& s,
+                     const KtensorT<ttb_real,ExecSpace>& u)
   {
     return innerprod(s, u, u.weights());
   }
@@ -91,10 +91,10 @@ namespace Genten
    * alternate weight vector for the Ktensor.  Used by CpAls, which
    * separates the weights from the Ktensor while iterating.
    */
-  template <typename ExecSpace>
-  ttb_real innerprod(const TensorT<ExecSpace>& s,
-                     const KtensorT<ExecSpace>& u,
-                     const ArrayT<ExecSpace>& lambda);
+  template <typename ttb_real, typename ExecSpace>
+  ttb_real innerprod(const TensorT<ttb_real,ExecSpace>& s,
+                     const KtensorT<ttb_real,ExecSpace>& u,
+                     const ArrayT<ttb_real,ExecSpace>& lambda);
 
 
   //---- Methods for mttkrp.
@@ -103,11 +103,11 @@ namespace Genten
   /* Same as below except that rather than overwrite u[n],
      the answer is put into v.
   */
-  template <typename ExecSpace>
-  void mttkrp(const SptensorT<ExecSpace>& X,
-              const KtensorT<ExecSpace>& u,
+  template <typename ttb_real, typename ExecSpace>
+  void mttkrp(const SptensorT<ttb_real,ExecSpace>& X,
+              const KtensorT<ttb_real,ExecSpace>& u,
               const ttb_indx n,
-              const FacMatrixT<ExecSpace>& v,
+              const FacMatrixT<ttb_real,ExecSpace>& v,
               const AlgParams& algParams = AlgParams(),
               const bool zero_v = true);
 
@@ -122,9 +122,9 @@ namespace Genten
      mode n matricization of X, and W_n is the cumulative Khatri-Rao product
      of all factor matrices in u except the nth.
   */
-  template <typename ExecSpace>
-  void mttkrp(const SptensorT<ExecSpace>& X,
-              const KtensorT<ExecSpace>& u,
+  template <typename ttb_real, typename ExecSpace>
+  void mttkrp(const SptensorT<ttb_real,ExecSpace>& X,
+              const KtensorT<ttb_real,ExecSpace>& u,
               const ttb_indx n,
               const AlgParams& algParams = AlgParams(),
               const bool zero_v = true)
@@ -137,11 +137,11 @@ namespace Genten
   /* Same as below except that rather than overwrite u[n],
      the answer is put into v.
   */
-  template <typename ExecSpace>
-  void mttkrp(const TensorT<ExecSpace>& X,
-              const KtensorT<ExecSpace>& u,
+  template <typename ttb_real, typename ExecSpace>
+  void mttkrp(const TensorT<ttb_real,ExecSpace>& X,
+              const KtensorT<ttb_real,ExecSpace>& u,
               const ttb_indx n,
-              const FacMatrixT<ExecSpace>& v,
+              const FacMatrixT<ttb_real,ExecSpace>& v,
               const AlgParams& algParams = AlgParams(),
               const bool zero_v = true);
 
@@ -156,9 +156,9 @@ namespace Genten
      mode n matricization of X, and W_n is the cumulative Khatri-Rao product
      of all factor matrices in u except the nth.
   */
-  template <typename ExecSpace>
-  void mttkrp(const TensorT<ExecSpace>& X,
-              const KtensorT<ExecSpace>& u,
+  template <typename ttb_real, typename ExecSpace>
+  void mttkrp(const TensorT<ttb_real,ExecSpace>& X,
+              const KtensorT<ttb_real,ExecSpace>& u,
               const ttb_indx n,
               const AlgParams& algParams = AlgParams(),
               const bool zero_v = true)
@@ -175,19 +175,19 @@ namespace Genten
    * may just iterate over the modes sequentially or may compute them all
    * simultaneously.
    */
-  template <typename ExecSpace>
-  void mttkrp_all(const Genten::SptensorT<ExecSpace>& X,
-                  const Genten::KtensorT<ExecSpace>& u,
-                  const Genten::KtensorT<ExecSpace>& v,
+  template <typename ttb_real, typename ExecSpace>
+  void mttkrp_all(const Genten::SptensorT<ttb_real,ExecSpace>& X,
+                  const Genten::KtensorT<ttb_real,ExecSpace>& u,
+                  const Genten::KtensorT<ttb_real,ExecSpace>& v,
                   const ttb_indx mode_beg,
                   const ttb_indx mode_end,
                   const AlgParams& algParams,
                   const bool zero_v = true);
 
-  template <typename ExecSpace>
-  void mttkrp_all(const Genten::SptensorT<ExecSpace>& X,
-                  const Genten::KtensorT<ExecSpace>& u,
-                  const Genten::KtensorT<ExecSpace>& v,
+  template <typename ttb_real, typename ExecSpace>
+  void mttkrp_all(const Genten::SptensorT<ttb_real,ExecSpace>& X,
+                  const Genten::KtensorT<ttb_real,ExecSpace>& u,
+                  const Genten::KtensorT<ttb_real,ExecSpace>& v,
                   const AlgParams& algParams,
                   const bool zero_v = true)
   {
@@ -195,10 +195,10 @@ namespace Genten
   }
 
   // Simple mttkrp_all for dense tensors, since we don't have a kernel yet
-  template <typename ExecSpace>
-  void mttkrp_all(const Genten::TensorT<ExecSpace>& X,
-                  const Genten::KtensorT<ExecSpace>& u,
-                  const Genten::KtensorT<ExecSpace>& v,
+  template <typename ttb_real, typename ExecSpace>
+  void mttkrp_all(const Genten::TensorT<ttb_real,ExecSpace>& X,
+                  const Genten::KtensorT<ttb_real,ExecSpace>& u,
+                  const Genten::KtensorT<ttb_real,ExecSpace>& v,
                   const ttb_indx mode_beg,
                   const ttb_indx mode_end,
                   const AlgParams& algParams,
@@ -208,10 +208,10 @@ namespace Genten
       mttkrp(X, u, n, v[n], algParams, zero_v);
   }
 
-  template <typename ExecSpace>
-  void mttkrp_all(const Genten::TensorT<ExecSpace>& X,
-                  const Genten::KtensorT<ExecSpace>& u,
-                  const Genten::KtensorT<ExecSpace>& v,
+  template <typename ttb_real, typename ExecSpace>
+  void mttkrp_all(const Genten::TensorT<ttb_real,ExecSpace>& X,
+                  const Genten::KtensorT<ttb_real,ExecSpace>& u,
+                  const Genten::KtensorT<ttb_real,ExecSpace>& v,
                   const AlgParams& algParams,
                   const bool zero_v = true)
   {

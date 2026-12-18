@@ -48,9 +48,10 @@ namespace Genten {
 
     template <typename ExecSpace, typename loss_type>
     struct GCP_Value {
-      typedef SptensorImpl<ExecSpace> tensor_type;
-      typedef KtensorImpl<ExecSpace> Ktensor_type;
-      typedef ArrayT<ExecSpace> weights_type;
+      typedef typename loss_type::value_type ttb_real;
+      typedef SptensorImpl<ttb_real,ExecSpace> tensor_type;
+      typedef KtensorImpl<ttb_real,ExecSpace> Ktensor_type;
+      typedef ArrayT<ttb_real,ExecSpace> weights_type;
 
       const tensor_type XX;
       const Ktensor_type MM;
@@ -111,8 +112,9 @@ namespace Genten {
 
     template <typename ExecSpace, typename Layout, typename loss_type>
     struct GCP_Value_Dense {
-      typedef TensorImpl<ExecSpace,Layout> tensor_type;
-      typedef KtensorImpl<ExecSpace> Ktensor_type;
+      typedef typename loss_type::value_type ttb_real;
+      typedef TensorImpl<ttb_real,ExecSpace,Layout> tensor_type;
+      typedef KtensorImpl<ttb_real,ExecSpace> Ktensor_type;
 
       const tensor_type XX;
       const Ktensor_type MM;
@@ -188,9 +190,10 @@ namespace Genten {
               unsigned TeamSize, unsigned VectorSize, unsigned FacBlockSize,
               unsigned RowBlockSize>
     struct GCP_ValueHistoryFunctor {
-      typedef SptensorImpl<ExecSpace> tensor_type;
-      typedef KtensorImpl<ExecSpace> Ktensor_type;
-      typedef ArrayT<ExecSpace> array_type;
+      typedef typename loss_type::value_type ttb_real;
+      typedef SptensorImpl<ttb_real,ExecSpace> tensor_type;
+      typedef KtensorImpl<ttb_real,ExecSpace> Ktensor_type;
+      typedef ArrayT<ttb_real,ExecSpace> array_type;
 
       typedef Kokkos::TeamPolicy<ExecSpace> Policy;
       typedef typename Policy::member_type TeamMember;
@@ -271,9 +274,10 @@ namespace Genten {
 
     template <typename ExecSpace, typename loss_type>
     struct GCP_ValueHistory {
-      typedef SptensorImpl<ExecSpace> tensor_type;
-      typedef KtensorImpl<ExecSpace> Ktensor_type;
-      typedef ArrayT<ExecSpace> array_type;
+      typedef typename loss_type::value_type ttb_real;
+      typedef SptensorImpl<ttb_real,ExecSpace> tensor_type;
+      typedef KtensorImpl<ttb_real,ExecSpace> Ktensor_type;
+      typedef ArrayT<ttb_real,ExecSpace> array_type;
 
       const tensor_type X;
       const Ktensor_type M;
@@ -301,11 +305,11 @@ namespace Genten {
         const ttb_indx nc = M.ncomponents();
         Mt = Ktensor_type(nc, nd);
         for (ttb_indx i=0; i<nd-1; ++i) {
-          Genten::FacMatrixT<ExecSpace>v(M[i].nRows(), nc);
+          Genten::FacMatrixT<ttb_real,ExecSpace>v(M[i].nRows(), nc);
           deep_copy(v, M[i]);
           Mt.set_factor(i, v);
         }
-        Genten::FacMatrixT<ExecSpace>v(Mprev[nd-1].nRows(), nc);
+        Genten::FacMatrixT<ttb_real,ExecSpace>v(Mprev[nd-1].nRows(), nc);
         deep_copy(v, Mprev[nd-1]);
         Mt.set_factor(nd-1, v);
         Mt.setWeights(1.0);
@@ -346,10 +350,10 @@ namespace Genten {
       }
     };
 
-    template <typename ExecSpace, typename loss_type>
-    ttb_real gcp_value(const SptensorT<ExecSpace>& Xd,
-                       const KtensorT<ExecSpace>& Md,
-                       const ArrayT<ExecSpace>& w,
+    template <typename ExecSpace, typename loss_type, typename ttb_real>
+    ttb_real gcp_value(const SptensorT<ttb_real,ExecSpace>& Xd,
+                       const KtensorT<ttb_real,ExecSpace>& Md,
+                       const ArrayT<ttb_real,ExecSpace>& w,
                        const loss_type& f)
     {
       GENTEN_START_TIMER("local objective");
@@ -394,13 +398,13 @@ namespace Genten {
       return val;
     }
 
-    template <typename ExecSpace, typename loss_type>
-    void gcp_value(const SptensorT<ExecSpace>& Xd,
-                   const KtensorT<ExecSpace>& Md,
-                   const KtensorT<ExecSpace>& Mprevd,
-                   const ArrayT<ExecSpace>& window,
+    template <typename ExecSpace, typename loss_type, typename ttb_real>
+    void gcp_value(const SptensorT<ttb_real,ExecSpace>& Xd,
+                   const KtensorT<ttb_real,ExecSpace>& Md,
+                   const KtensorT<ttb_real,ExecSpace>& Mprevd,
+                   const ArrayT<ttb_real,ExecSpace>& window,
                    const ttb_real window_penalty,
-                   const ArrayT<ExecSpace>& w,
+                   const ArrayT<ttb_real,ExecSpace>& w,
                    const loss_type& f,
                    ttb_real& val_ten,
                    ttb_real& val_his)
@@ -423,9 +427,9 @@ namespace Genten {
       }
     }
 
-    template <typename ExecSpace, typename loss_type>
-    ttb_real gcp_value(const TensorT<ExecSpace>& X,
-                       const KtensorT<ExecSpace>& M,
+    template <typename ExecSpace, typename loss_type, typename ttb_real>
+    ttb_real gcp_value(const TensorT<ttb_real,ExecSpace>& X,
+                       const KtensorT<ttb_real,ExecSpace>& M,
                        const ttb_real w,
                        const loss_type& f)
     {
@@ -459,26 +463,26 @@ namespace Genten {
 
 }
 
-#define LOSS_INST_MACRO(SPACE,LOSS)                                     \
-  template ttb_real                                                     \
-  Impl::gcp_value<SPACE,LOSS>(const SptensorT<SPACE>& X,                \
-                              const KtensorT<SPACE>& M,                 \
-                              const ArrayT<SPACE>& w,                   \
+#define LOSS_INST_MACRO(SCALAR,SPACE,LOSS)                                     \
+  template SCALAR                                                     \
+  Impl::gcp_value<SPACE,LOSS>(const SptensorT<SCALAR,SPACE>& X,                \
+                              const KtensorT<SCALAR,SPACE>& M,                 \
+                              const ArrayT<SCALAR,SPACE>& w,                   \
                               const LOSS& f);                           \
                                                                         \
   template void                                                         \
-  Impl::gcp_value<SPACE,LOSS>(const SptensorT<SPACE>& X,                \
-                              const KtensorT<SPACE>& M,                 \
-                              const KtensorT<SPACE>& Mprev,             \
-                              const ArrayT<SPACE>& window,              \
-                              const ttb_real window_penalty,            \
-                              const ArrayT<SPACE>& w,                   \
+  Impl::gcp_value<SPACE,LOSS>(const SptensorT<SCALAR,SPACE>& X,                \
+                              const KtensorT<SCALAR,SPACE>& M,                 \
+                              const KtensorT<SCALAR,SPACE>& Mprev,             \
+                              const ArrayT<SCALAR,SPACE>& window,              \
+                              const SCALAR window_penalty,            \
+                              const ArrayT<SCALAR,SPACE>& w,                   \
                               const LOSS& f,                            \
-                              ttb_real& val_ten,                        \
-                              ttb_real& val_his);                       \
+                              SCALAR& val_ten,                        \
+                              SCALAR& val_his);                       \
                                                                         \
-  template ttb_real                                                     \
-  Impl::gcp_value<SPACE,LOSS>(const TensorT<SPACE>& X,                  \
-                              const KtensorT<SPACE>& M,                 \
-                              const ttb_real w,                         \
+  template SCALAR                                                     \
+  Impl::gcp_value<SPACE,LOSS>(const TensorT<SCALAR,SPACE>& X,                  \
+                              const KtensorT<SCALAR,SPACE>& M,                 \
+                              const SCALAR w,                         \
                               const LOSS& f);

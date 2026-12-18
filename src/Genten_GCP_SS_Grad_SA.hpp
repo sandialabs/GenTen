@@ -53,21 +53,21 @@ namespace Genten {
 
   namespace Impl {
 
-    template <typename ExecSpace, typename loss_type>
+    template <typename ExecSpace, typename loss_type, typename ttb_real>
     void gcp_sgd_ss_grad_sa(
-      const SptensorT<ExecSpace>& X,
-      const KokkosVector<ExecSpace>& M,
+      const SptensorT<ttb_real,ExecSpace>& X,
+      const KokkosVector<ttb_real,ExecSpace>& M,
       const loss_type& f,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const KokkosVector<ExecSpace>& G,
+      const KokkosVector<ttb_real,ExecSpace>& G,
       const Kokkos::View<ttb_indx**,Kokkos::LayoutLeft,ExecSpace>& Gind,
       const Kokkos::View<ttb_indx*,ExecSpace>& perm,
       const bool use_adam,
-      const KokkosVector<ExecSpace>& adam_m,
-      const KokkosVector<ExecSpace>& adam_v,
+      const KokkosVector<ttb_real,ExecSpace>& adam_m,
+      const KokkosVector<ttb_real,ExecSpace>& adam_v,
       const ttb_real beta1,
       const ttb_real beta2,
       const ttb_real eps,

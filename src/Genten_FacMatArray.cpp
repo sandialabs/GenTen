@@ -41,8 +41,8 @@
 
 #include "Genten_FacMatArray.hpp"
 
-template <typename ExecSpace>
-ttb_indx Genten::FacMatArrayT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+ttb_indx Genten::FacMatArrayT<ttb_real,ExecSpace>::
 reals() const
 {
   ttb_indx s =0;
@@ -55,5 +55,5 @@ reals() const
   return(s);
 }
 
-#define INST_MACRO(SPACE) template class Genten::FacMatArrayT<SPACE>;
+#define INST_MACRO(SCALAR,SPACE) template class Genten::FacMatArrayT<SCALAR,SPACE>;
 GENTEN_INST(INST_MACRO)

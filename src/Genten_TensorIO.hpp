@@ -52,6 +52,7 @@
 namespace Genten {
 
 // Type to temporarily hold coo data for MPI distribution
+template <typename ttb_real>
 struct SpDataType {
   ttb_indx coo[6] = {-1u, -1u, -1u, -1u, -1u, -1u};
   ttb_real val;
@@ -66,7 +67,9 @@ struct SptnFileHeader {
   using float_size_type = uint32_t;
 
   SptnFileHeader() = default;
-  SptnFileHeader(const Sptensor& X, const float_size_type float_size);
+  template <typename ttb_real>
+  SptnFileHeader(const SptensorT<ttb_real,DefaultHostExecutionSpace>& X,
+                 const float_size_type float_size);
   SptnFileHeader(const ptree& tree);
 
   nd_type ndims = 0;
@@ -99,7 +102,9 @@ struct DntnFileHeader {
   using float_size_type = uint32_t;
 
   DntnFileHeader() = default;
-  DntnFileHeader(const Tensor& X, const float_size_type float_size);
+  template <typename ttb_real>
+  DntnFileHeader(const TensorT<ttb_real,DefaultHostExecutionSpace>& X,
+                 const float_size_type float_size);
   DntnFileHeader(const ptree& tree);
 
   nd_type ndims = 0;
@@ -124,7 +129,7 @@ struct DntnFileHeader {
 std::ostream& operator<<(std::ostream& os, const SptnFileHeader& h);
 std::ostream& operator<<(std::ostream& os, const DntnFileHeader& h);
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 class TensorReader {
 public:
   TensorReader(const std::string& filename,
@@ -135,7 +140,7 @@ public:
   void read();
 
 #ifdef HAVE_DIST
-  std::vector<SpDataType>
+  std::vector<SpDataType<ttb_real>>
   parallelReadBinarySparse(std::vector<ttb_indx>& global_dims,
                            ttb_indx& nnz) const;
 
@@ -157,8 +162,8 @@ public:
   bool isBinary() const { return is_binary; }
   bool isText() const { return is_text; }
   bool isExodus() const { return is_exodus; }
-  SptensorT<ExecSpace> getSparseTensor() { return X_sparse; }
-  TensorT<ExecSpace> getDenseTensor() { return X_dense; }
+  SptensorT<ttb_real,ExecSpace> getSparseTensor() { return X_sparse; }
+  TensorT<ttb_real,ExecSpace> getDenseTensor() { return X_dense; }
 
   SptnFileHeader readBinarySparseHeader() const;
   DntnFileHeader readBinaryDenseHeader() const;
@@ -174,8 +179,8 @@ private:
   bool is_text;
   bool is_exodus;
 
-  SptensorT<ExecSpace> X_sparse;
-  TensorT<ExecSpace> X_dense;
+  SptensorT<ttb_real,ExecSpace> X_sparse;
+  TensorT<ttb_real,ExecSpace> X_dense;
 
   bool user_header;
   SptnFileHeader sparseHeader;
@@ -184,20 +189,20 @@ private:
   void queryFile();
 };
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 class TensorWriter {
 public:
   TensorWriter(const std::string& filename,
                const ttb_indx index_base = 0,
                const bool compressed = false);
 
-  void writeBinary(const SptensorT<ExecSpace>& X,
+  void writeBinary(const SptensorT<ttb_real,ExecSpace>& X,
                    const bool write_header = true) const;
-  void writeBinary(const TensorT<ExecSpace>& X,
+  void writeBinary(const TensorT<ttb_real,ExecSpace>& X,
                    const bool write_header = true) const;
 
-  void writeText(const SptensorT<ExecSpace>& X) const;
-  void writeText(const TensorT<ExecSpace>& X) const;
+  void writeText(const SptensorT<ttb_real,ExecSpace>& X) const;
+  void writeText(const TensorT<ttb_real,ExecSpace>& X) const;
 private:
   std::string filename;
   ttb_indx index_base;

@@ -54,12 +54,16 @@
 
 extern "C" {
 #include "mex.h"
+
+// Scalar type used by this (non-templated) file
+typedef Genten::DefaultScalarType ttb_real;
+
 }
 
 template <typename ExecSpace>
-Genten::SptensorT<ExecSpace>
+Genten::SptensorT<ttb_real,ExecSpace>
 mxGetSptensor(const mxArray *ptr, const bool print = false) {
-  typedef Genten::SptensorT<ExecSpace> Sptensor_type;
+  typedef Genten::SptensorT<ttb_real,ExecSpace> Sptensor_type;
   typedef Genten::Sptensor Sptensor_host_type;
   typedef typename Sptensor_host_type::exec_space host_exec_space;
   typedef typename Sptensor_host_type::subs_view_type subs_type;
@@ -113,7 +117,7 @@ mxGetSptensor(const mxArray *ptr, const bool print = false) {
 }
 
 template <typename ExecSpace>
-mxArray* mxSetSptensor(const Genten::SptensorT<ExecSpace>& X,
+mxArray* mxSetSptensor(const Genten::SptensorT<ttb_real,ExecSpace>& X,
                        const bool print = false) {
   typedef Genten::Sptensor Sptensor_host_type;
   typedef typename Sptensor_host_type::exec_space host_exec_space;
@@ -170,7 +174,7 @@ mxArray* mxSetSptensor(const Genten::SptensorT<ExecSpace>& X,
 }
 
 template <typename ExecSpace>
-mxArray* mxSetKtensor(const Genten::KtensorT<ExecSpace>& u,
+mxArray* mxSetKtensor(const Genten::KtensorT<ttb_real,ExecSpace>& u,
                       const bool print = false) {
   typedef Genten::Ktensor Ktensor_host_type;
   typedef typename Ktensor_host_type::exec_space host_exec_space;
@@ -219,9 +223,9 @@ mxArray* mxSetKtensor(const Genten::KtensorT<ExecSpace>& u,
 }
 
 template <typename ExecSpace>
-Genten::KtensorT<ExecSpace>
+Genten::KtensorT<ttb_real,ExecSpace>
 mxGetKtensor(const mxArray* ptr, const bool print = false) {
-  typedef Genten::KtensorT<ExecSpace> Ktensor_type;
+  typedef Genten::KtensorT<ttb_real,ExecSpace> Ktensor_type;
   typedef Genten::Ktensor Ktensor_host_type;
   typedef typename Ktensor_host_type::exec_space host_exec_space;
 
@@ -254,8 +258,8 @@ mxGetKtensor(const mxArray* ptr, const bool print = false) {
     const ttb_indx m = mxGetM(mat);
     const ttb_indx n = mxGetN(mat);
     ttb_real *data_ptr = mxGetDoubles(mat);
-    Genten::FacMatrixT<ExecSpace> fac_mat(m,n);
-    Genten::FacMatrixT<host_exec_space> fac_mat_host(m,n,data_ptr);
+    Genten::FacMatrixT<ttb_real,ExecSpace> fac_mat(m,n);
+    Genten::FacMatrixT<ttb_real,host_exec_space> fac_mat_host(m,n,data_ptr);
     u.set_factor(i, fac_mat);
     u_host.set_factor(i, fac_mat_host);
   }
@@ -270,7 +274,7 @@ mxGetKtensor(const mxArray* ptr, const bool print = false) {
 }
 
 template <typename ExecSpace>
-mxArray* mxSetFacMatrix(const Genten::FacMatrixT<ExecSpace>& u,
+mxArray* mxSetFacMatrix(const Genten::FacMatrixT<ttb_real,ExecSpace>& u,
                         const bool print = false) {
   typedef Genten::FacMatrix FacMatrix_host_type;
   typedef typename FacMatrix_host_type::exec_space host_exec_space;
@@ -293,9 +297,9 @@ mxArray* mxSetFacMatrix(const Genten::FacMatrixT<ExecSpace>& u,
 }
 
 template <typename ExecSpace>
-Genten::ArrayT<ExecSpace>
+Genten::ArrayT<ttb_real,ExecSpace>
 mxGetArray(const mxArray* ptr) {
-  typedef Genten::ArrayT<ExecSpace> array_type;
+  typedef Genten::ArrayT<ttb_real,ExecSpace> array_type;
   typedef Genten::Array array_host_type;
   typedef typename array_host_type::exec_space host_exec_space;
 
@@ -317,7 +321,7 @@ mxGetArray(const mxArray* ptr) {
 }
 
 template <typename ExecSpace>
-mxArray* mxSetArray(const Genten::ArrayT<ExecSpace>& w) {
+mxArray* mxSetArray(const Genten::ArrayT<ttb_real,ExecSpace>& w) {
   typedef Genten::Array array_host_type;
   typedef typename array_host_type::exec_space host_exec_space;
 
@@ -353,7 +357,7 @@ mxGetIndxArray(const mxArray* ptr, const bool subtract_one = false) {
 }
 
 template <typename ExecSpace>
-Genten::TensorT<ExecSpace>
+Genten::TensorT<ttb_real,ExecSpace>
 mxGetTensor(const mxArray *ptr, const bool print = false) {
 
   if (!mxIsClass(ptr, "tensor"))
@@ -361,9 +365,9 @@ mxGetTensor(const mxArray *ptr, const bool print = false) {
 
   mxArray* data_field = mxGetField(ptr, 0, "data");
   mxArray* size_field = mxGetField(ptr, 0, "size");
-  Genten::ArrayT<ExecSpace> data = mxGetArray<ExecSpace>(data_field);
+  Genten::ArrayT<ttb_real,ExecSpace> data = mxGetArray<ExecSpace>(data_field);
   Genten::IndxArrayT<ExecSpace> size = mxGetIndxArray<ExecSpace>(size_field);
-  Genten::TensorT<ExecSpace> X(size, data);
+  Genten::TensorT<ttb_real,ExecSpace> X(size, data);
 
   if (print) {
     auto X_host = create_mirror_view(X);

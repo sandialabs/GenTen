@@ -40,6 +40,9 @@
 
 #pragma once
 
+#include <cmath>
+#include <limits>
+
 #include "Genten_Ktensor.hpp"
 #include "Genten_MixedFormatOps.hpp"
 #include "Genten_HessVec.hpp"
@@ -56,9 +59,11 @@ namespace Genten {
 
   public:
 
+    typedef typename Tensor::value_type ttb_real;
+
     typedef Tensor tensor_type;
     typedef typename tensor_type::exec_space exec_space;
-    typedef KtensorT<exec_space> ktensor_type;
+    typedef KtensorT<ttb_real,exec_space> ktensor_type;
 
     CP_Model(const tensor_type& X, const ktensor_type& M,
              const AlgParams& algParms);
@@ -92,7 +97,7 @@ namespace Genten {
                   const ktensor_type& V);
 
     // Whether the ktensor is replicated across sub-grids
-    const DistKtensorUpdate<exec_space> *getDistKtensorUpdate() const {
+    const DistKtensorUpdate<ttb_real,exec_space> *getDistKtensorUpdate() const {
       return dku;
     }
 
@@ -102,15 +107,15 @@ namespace Genten {
     AlgParams algParams;
 
     ttb_real nrm_X_sq;
-    std::vector< FacMatrixT<exec_space> > gram;
-    std::vector< FacMatrixT<exec_space> > hada;
-    ArrayT<exec_space> ones;
+    std::vector< FacMatrixT<ttb_real,exec_space> > gram;
+    std::vector< FacMatrixT<ttb_real,exec_space> > hada;
+    ArrayT<ttb_real,exec_space> ones;
     ttb_real w;
 
-    DistKtensorUpdate<exec_space> *dku;
+    DistKtensorUpdate<ttb_real,exec_space> *dku;
     mutable ktensor_type M_overlap, G_overlap, V_overlap, U_overlap;
 
-    GCP_Goal<exec_space> *goal;
+    GCP_Goal<ttb_real,exec_space> *goal;
     ktensor_type G_goal;
     mutable ktensor_type G_goal_overlap;
     ttb_real s;
@@ -133,10 +138,10 @@ namespace Genten {
     gram.resize(nd);
     hada.resize(nd);
     for (ttb_indx i=0; i<nd; ++i) {
-      gram[i] = FacMatrixT<exec_space>(nc,nc);
-      hada[i] = FacMatrixT<exec_space>(nc,nc);
+      gram[i] = FacMatrixT<ttb_real,exec_space>(nc,nc);
+      hada[i] = FacMatrixT<ttb_real,exec_space>(nc,nc);
     }
-    ones = ArrayT<exec_space>(nc, 1.0);
+    ones = ArrayT<ttb_real,exec_space>(nc, 1.0);
 
     dku = createKtensorUpdate(x, M, algParams);
     M_overlap = dku->createOverlapKtensor(M);
@@ -209,7 +214,7 @@ namespace Genten {
   }
 
   template <typename Tensor>
-  ttb_real
+  typename CP_Model<Tensor>::ttb_real
   CP_Model<Tensor>::
   value(const ktensor_type& M) const
   {
@@ -264,7 +269,7 @@ namespace Genten {
   }
 
   template <typename Tensor>
-  ttb_real
+  typename CP_Model<Tensor>::ttb_real
   CP_Model<Tensor>::
   value_and_gradient(ktensor_type& G, const ktensor_type& M) const
   {
@@ -333,10 +338,15 @@ namespace Genten {
     }
     else if (algParams.hess_vec_method == Hess_Vec_Method::FiniteDifference)
     {
-      const ttb_real h = 1.0e-7;
+      // Finite-difference step:  1e-7 for double, scaled by the square root
+      // of the ratio of machine epsilons for other precisions (forward
+      // differences are most accurate for h ~ sqrt(eps))
+      const double eps_ratio = double(std::numeric_limits<ttb_real>::epsilon()) /
+        std::numeric_limits<double>::epsilon();
+      const ttb_real h = 1.0e-7 * std::sqrt(eps_ratio);
       const ttb_indx nc = M.ncomponents();
 
-      KtensorT<exec_space> Mp(nc, nd, X.size(), M.getProcessorMap()),
+      KtensorT<ttb_real,exec_space> Mp(nc, nd, X.size(), M.getProcessorMap()),
         Up(nc, nd, X.size(), U.getProcessorMap());
       Mp.setWeights(1.0);
       U.setWeights(1.0);

@@ -58,14 +58,14 @@
 
 namespace Genten {
 
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   class GCP_RolObjectiveBase : public ROL::Objective<ttb_real> {
   public:
     typedef ExecSpace exec_space;
 #if USE_KTENSOR_VECTOR
-    typedef RolKtensorVector<exec_space> vector_type;
+    typedef RolKtensorVector<ttb_real,exec_space> vector_type;
 #else
-    typedef RolKokkosVector<exec_space> vector_type;
+    typedef RolKokkosVector<ttb_real,exec_space> vector_type;
 #endif
 
     GCP_RolObjectiveBase() = default;
@@ -83,13 +83,13 @@ namespace Genten {
 
     virtual ttb_real lossFunctionUpperBound() const = 0;
 
-    virtual ttb_real computeFit(const KtensorT<ExecSpace>& u) = 0;
+    virtual ttb_real computeFit(const KtensorT<ttb_real,ExecSpace>& u) = 0;
   };
 
-  template <typename ExecSpace>
-  Teuchos::RCP< GCP_RolObjectiveBase<ExecSpace> >
-  GCP_createRolObjective(const TensorT<ExecSpace>& x,
-                         const KtensorT<ExecSpace>& m,
+  template <typename ttb_real, typename ExecSpace>
+  Teuchos::RCP< GCP_RolObjectiveBase<ttb_real,ExecSpace> >
+  GCP_createRolObjective(const TensorT<ttb_real,ExecSpace>& x,
+                         const KtensorT<ttb_real,ExecSpace>& m,
                          const AlgParams& algParams,
                          PerfHistory& h);
 

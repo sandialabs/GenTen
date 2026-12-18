@@ -42,6 +42,10 @@
 
 #include <gtest/gtest.h>
 
+// Scalar type used by this (non-templated) file
+typedef Genten::DefaultScalarType ttb_real;
+
+
 namespace Genten {
 namespace UnitTests {
 

@@ -99,11 +99,12 @@ static bool  compareIntArrays (const int * const  parg1,
 /**
  *  Based on Matlab create_problem.generate_data_sparse.
  */
+template <typename ttb_real>
 static bool  drawNonzeroElements (const Genten::IndxArray &  cDims,
-                                  const Genten::Ktensor   &  cFactors,
+                                  const Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace> &  cFactors,
                                   const ttb_indx          nMaxNnz,
                                   Genten::RandomMT  &  cRNG,
-                                  Genten::Sptensor  &  cDataTensor)
+                                  Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>  &  cDataTensor)
 {
   // Use probabilities in the stochastic factors to choose nMaxNnz sparse
   // tensor elements.  Matlab code first decides how many are in each
@@ -114,7 +115,7 @@ static bool  drawNonzeroElements (const Genten::IndxArray &  cDims,
   ttb_indx  nNumComps = cFactors.ncomponents();
 
   // Build a histogram for component probabilities.
-  Genten::DiscreteCDF  cCompProbs;
+  Genten::DiscreteCDF<ttb_real>  cCompProbs;
   if (cCompProbs.load (cFactors.weights()) == false)
   {
     cout << "*** Failed to load CDF for weights\n";
@@ -141,8 +142,8 @@ static bool  drawNonzeroElements (const Genten::IndxArray &  cDims,
 
   // Build a CDF for each factor vector, then sample it for nonzero indices.
   // Count the nonzeroes in a set, incrementing when duplicates are found.
-  Genten::DiscreteCDF *  pCDFs
-    = new Genten::DiscreteCDF[cDims.size() * sizeof(Genten::DiscreteCDF *)];
+  Genten::DiscreteCDF<ttb_real> *  pCDFs
+    = new Genten::DiscreteCDF<ttb_real>[cDims.size() * sizeof(Genten::DiscreteCDF<ttb_real> *)];
   nKEY_LENGTH = cDims.size();
   map<int *,int, bool(*)(const int * const, const int * const)>
     cIndexCounts (compareIntArrays);
@@ -200,7 +201,7 @@ static bool  drawNonzeroElements (const Genten::IndxArray &  cDims,
   }
 
   // Form the sparse data tensor from the index counts.
-  cDataTensor = Genten::Sptensor(cDims, cIndexCounts.size());
+  cDataTensor = Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>(cDims, cIndexCounts.size());
   ttb_indx  nNextIndex = 0;
   for (it = cIndexCounts.begin(); it != cIndexCounts.end(); it++)
   {
@@ -228,13 +229,14 @@ static bool  drawNonzeroElements (const Genten::IndxArray &  cDims,
 //-----------------------------------------------------------------------------
 //  Public method
 //-----------------------------------------------------------------------------
+template <typename ttb_real>
 bool  Genten::FacTestSetGenerator::genSpFromRndKtensor(
   const IndxArray &  cDims,
   const ttb_indx     nNumComps,
   const ttb_indx     nMaxNnz,
   RandomMT  &  cRNG,
-  Sptensor  &  cDataTensor,
-  Ktensor   &  cExpectedFactors) const
+  SptensorT<ttb_real,DefaultHostExecutionSpace>  &  cDataTensor,
+  KtensorT<ttb_real,DefaultHostExecutionSpace>   &  cExpectedFactors) const
 {
   // Check the arguments.
   if (nNumComps <= 0)
@@ -250,7 +252,7 @@ bool  Genten::FacTestSetGenerator::genSpFromRndKtensor(
 
   // Set the expected factors to random stochastic values, using
   // the same random samples as Matlab.
-  cExpectedFactors = Genten::Ktensor (nNumComps, cDims.size(), cDims);
+  cExpectedFactors = Genten::KtensorT<ttb_real,DefaultHostExecutionSpace> (nNumComps, cDims.size(), cDims);
   cExpectedFactors.setRandomUniform (true, cRNG);
 
   // Generate nonzero elements in the data tensor.
@@ -264,12 +266,13 @@ bool  Genten::FacTestSetGenerator::genSpFromRndKtensor(
 //-----------------------------------------------------------------------------
 //  Public method
 //-----------------------------------------------------------------------------
+template <typename ttb_real>
 void  Genten::FacTestSetGenerator::genDnFromRndKtensor(
   const IndxArray &  cDims,
   const ttb_indx     nNumComps,
   RandomMT  &  cRNG,
-  Tensor    &  cDataTensor,
-  Ktensor   &  cExpectedFactors) const
+  TensorT<ttb_real,DefaultHostExecutionSpace>    &  cDataTensor,
+  KtensorT<ttb_real,DefaultHostExecutionSpace>   &  cExpectedFactors) const
 {
   // Check the arguments.
   if (nNumComps <= 0)
@@ -279,11 +282,11 @@ void  Genten::FacTestSetGenerator::genDnFromRndKtensor(
 
   // Set the expected factors to random stochastic values, using
   // the same random samples as Matlab.
-  cExpectedFactors = Genten::Ktensor (nNumComps, cDims.size(), cDims);
+  cExpectedFactors = Genten::KtensorT<ttb_real,DefaultHostExecutionSpace> (nNumComps, cDims.size(), cDims);
   cExpectedFactors.setRandomUniform (true, cRNG);
 
   // Generate the data tensor.
-  cDataTensor = Tensor(cExpectedFactors);
+  cDataTensor = TensorT<ttb_real,DefaultHostExecutionSpace>(cExpectedFactors);
 }
 
 
@@ -291,23 +294,24 @@ void  Genten::FacTestSetGenerator::genDnFromRndKtensor(
 //  Public method
 //-----------------------------------------------------------------------------
 
-typedef std::pair<ttb_real,ttb_indx> SortablePair;
+typedef std::pair<double,ttb_indx> SortablePair;
 bool SortablePairComparator (const SortablePair &  a,
                              const SortablePair &  b)
 {
   return( a.first < b.first );
 }
 
+template <typename ttb_real>
 bool  Genten::FacTestSetGenerator::genSpFromBoostedRndKtensor
 (const IndxArray &  cDims,
  const ttb_indx     nNumComps,
  const ttb_indx     nMaxNnz,
- const ttb_real     dFracBoosted,
- const ttb_real     dMaxValue,
- const ttb_real     dSmallValue,
+ const double       dFracBoosted,
+ const double       dMaxValue,
+ const double       dSmallValue,
  RandomMT  &  cRNG,
- Sptensor  &  cDataTensor,
- Ktensor   &  cExpectedFactors) const
+ SptensorT<ttb_real,DefaultHostExecutionSpace>  &  cDataTensor,
+ KtensorT<ttb_real,DefaultHostExecutionSpace>   &  cExpectedFactors) const
 {
   // Check the arguments.
   if (nNumComps <= 0)
@@ -333,7 +337,7 @@ bool  Genten::FacTestSetGenerator::genSpFromBoostedRndKtensor
 
   // Set the expected factors to random stochastic values, using
   // the same random samples as Matlab.
-  cExpectedFactors = Ktensor(nNumComps, cDims.size(), cDims);
+  cExpectedFactors = KtensorT<ttb_real,DefaultHostExecutionSpace>(nNumComps, cDims.size(), cDims);
   cExpectedFactors.setWeights(0.0);
   cExpectedFactors.setMatrices(0.0);
   for (ttb_indx  n = 0; n < cDims.size(); n++)
@@ -406,3 +410,32 @@ bool  Genten::FacTestSetGenerator::genSpFromBoostedRndKtensor
 
   return( true );
 }
+
+#define INST_MACRO(SCALAR)                                              \
+  template bool FacTestSetGenerator::genSpFromRndKtensor<SCALAR>(       \
+    const IndxArray &  cDims,                                           \
+    const ttb_indx     nNumComps,                                       \
+    const ttb_indx     nMaxNnz,                                         \
+    RandomMT  &  cRNG,                                                  \
+    SptensorT<SCALAR,DefaultHostExecutionSpace>  &  cDataTensor,        \
+    KtensorT<SCALAR,DefaultHostExecutionSpace>   &  cExpectedFactors) const; \
+                                                                        \
+  template bool FacTestSetGenerator::genSpFromBoostedRndKtensor<SCALAR>( \
+    const IndxArray &  cDims,                                           \
+    const ttb_indx     nNumComps,                                       \
+    const ttb_indx     nMaxNnz,                                         \
+    const double       dFracBoosted,                                    \
+    const double       dMaxValue,                                       \
+    const double       dSmallValue,                                     \
+    RandomMT  &  cRNG,                                                  \
+    SptensorT<SCALAR,DefaultHostExecutionSpace>  &  cDataTensor,        \
+    KtensorT<SCALAR,DefaultHostExecutionSpace>   &  cExpectedFactors) const; \
+                                                                        \
+  template void FacTestSetGenerator::genDnFromRndKtensor<SCALAR>(       \
+    const IndxArray &  cDims,                                           \
+    const ttb_indx     nNumComps,                                       \
+    RandomMT  &  cRNG,                                                  \
+    TensorT<SCALAR,DefaultHostExecutionSpace>  &  cDataTensor,          \
+    KtensorT<SCALAR,DefaultHostExecutionSpace> &  cExpectedFactors) const;
+
+GENTEN_INST_SCALAR(INST_MACRO)

@@ -57,21 +57,21 @@ namespace Genten {
     // up significantly.  Uses scatter view.  Because of problems with scatter
     // view, doesn't work on GPU.
     template <int Dupl, int Cont, unsigned FBS, unsigned VS,
-              typename ExecSpace, typename loss_type>
+              typename ExecSpace, typename loss_type, typename ttb_real>
     void gcp_sgd_ss_grad_sv_kernel(
-      const SptensorT<ExecSpace>& Xd,
-      const KtensorT<ExecSpace>& Md,
-      const KtensorT<ExecSpace>& Mtd,
-      const KtensorT<ExecSpace>& Mprevd,
+      const SptensorT<ttb_real,ExecSpace>& Xd,
+      const KtensorT<ttb_real,ExecSpace>& Md,
+      const KtensorT<ttb_real,ExecSpace>& Mtd,
+      const KtensorT<ttb_real,ExecSpace>& Mprevd,
       const loss_type& f,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const ArrayT<ExecSpace>& window,
+      const ArrayT<ttb_real,ExecSpace>& window,
       const ttb_real window_penalty,
       const IndxArrayT<ExecSpace>& modes,
-      const KtensorT<ExecSpace>& Gd,
+      const KtensorT<ttb_real,ExecSpace>& Gd,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams,
       SystemTimer& timer,
@@ -380,21 +380,21 @@ namespace Genten {
     // nonzero, rather than doing a full MTTKRP for each mode.  This speeds it
     // up significantly.  Obviously it only works with atomic writes.
     template <unsigned FBS, unsigned VS,
-              typename ExecSpace, typename loss_type>
+              typename ExecSpace, typename loss_type, typename ttb_real>
     void gcp_sgd_ss_grad_atomic_kernel(
-      const SptensorT<ExecSpace>& Xd,
-      const KtensorT<ExecSpace>& Md,
-      const KtensorT<ExecSpace>& Mtd,
-      const KtensorT<ExecSpace>& Mprevd,
+      const SptensorT<ttb_real,ExecSpace>& Xd,
+      const KtensorT<ttb_real,ExecSpace>& Md,
+      const KtensorT<ttb_real,ExecSpace>& Mtd,
+      const KtensorT<ttb_real,ExecSpace>& Mprevd,
       const loss_type& f,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const ArrayT<ExecSpace>& window,
+      const ArrayT<ttb_real,ExecSpace>& window,
       const ttb_real window_penalty,
       const IndxArrayT<ExecSpace>& modes,
-      const KtensorT<ExecSpace>& Gd,
+      const KtensorT<ttb_real,ExecSpace>& Gd,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams,
       SystemTimer& timer,
@@ -669,10 +669,11 @@ namespace Genten {
 
     template <typename ExecSpace, typename loss_type>
     struct GCP_SS_Grad_Str {
+      typedef typename loss_type::value_type ttb_real;
       typedef ExecSpace exec_space;
-      typedef SptensorT<exec_space> tensor_type;
-      typedef KtensorT<exec_space> Ktensor_type;
-      typedef ArrayT<exec_space> Array_type;
+      typedef SptensorT<ttb_real,exec_space> tensor_type;
+      typedef KtensorT<ttb_real,exec_space> Ktensor_type;
+      typedef ArrayT<ttb_real,exec_space> Array_type;
       typedef IndxArrayT<exec_space> IndxArray_type;
 
       const tensor_type X;
@@ -759,10 +760,11 @@ namespace Genten {
     // gcp_sgd_ss_grad_sv_kernel, which won't run on the GPU
     template <typename loss_type>
     struct GCP_SS_Grad_Str<Kokkos_GPU_Space,loss_type> {
+      typedef typename loss_type::value_type ttb_real;
       typedef Kokkos_GPU_Space exec_space;
-      typedef SptensorT<exec_space> tensor_type;
-      typedef KtensorT<exec_space> Ktensor_type;
-      typedef ArrayT<exec_space> Array_type;
+      typedef SptensorT<ttb_real,exec_space> tensor_type;
+      typedef KtensorT<ttb_real,exec_space> Ktensor_type;
+      typedef ArrayT<ttb_real,exec_space> Array_type;
       typedef IndxArrayT<exec_space> IndxArray_type;
 
       const tensor_type X;
@@ -826,21 +828,21 @@ namespace Genten {
     };
 #endif
 
-    template <typename ExecSpace, typename loss_type>
+    template <typename ExecSpace, typename loss_type, typename ttb_real>
     void gcp_sgd_ss_grad(
-      const SptensorT<ExecSpace>& X,
-      const KtensorT<ExecSpace>& M,
-      const KtensorT<ExecSpace>& Mt,
-      const KtensorT<ExecSpace>& Mprev,
+      const SptensorT<ttb_real,ExecSpace>& X,
+      const KtensorT<ttb_real,ExecSpace>& M,
+      const KtensorT<ttb_real,ExecSpace>& Mt,
+      const KtensorT<ttb_real,ExecSpace>& Mprev,
       const loss_type& f,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const ArrayT<ExecSpace>& window,
+      const ArrayT<ttb_real,ExecSpace>& window,
       const ttb_real window_penalty,
       const IndxArrayT<ExecSpace>& modes,
-      const KtensorT<ExecSpace>& G,
+      const KtensorT<ttb_real,ExecSpace>& G,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams,
       SystemTimer& timer,

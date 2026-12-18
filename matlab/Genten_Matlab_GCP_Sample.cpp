@@ -52,8 +52,8 @@ DLL_EXPORT_SYM void mexFunction(int nlhs, mxArray *plhs[],
                                 int nrhs, const mxArray *prhs[])
 {
   typedef Genten::DefaultExecutionSpace ExecSpace;
-  typedef Genten::SptensorT<ExecSpace> Sptensor_type;
-  typedef Genten::ArrayT<ExecSpace> array_type;
+  typedef Genten::SptensorT<ttb_real,ExecSpace> Sptensor_type;
+  typedef Genten::ArrayT<ttb_real,ExecSpace> array_type;
 
   GentenInitialize();
 
@@ -64,7 +64,7 @@ DLL_EXPORT_SYM void mexFunction(int nlhs, mxArray *plhs[],
     }
 
     Genten::AlgParams algParams;
-    algParams.fixup<ExecSpace>(std::cout);
+    algParams.template fixup<ttb_real,ExecSpace>(std::cout);
 
     // Parse inputs
     const std::string method = mxGetStdString(prhs[0]);
@@ -91,7 +91,7 @@ DLL_EXPORT_SYM void mexFunction(int nlhs, mxArray *plhs[],
     // to recreate each time
     // to do:  sort/hash
     Kokkos::Random_XorShift64_Pool<ExecSpace> rand_pool(rand());
-    Genten::KtensorT<ExecSpace> u; // not used
+    Genten::KtensorT<ttb_real,ExecSpace> u; // not used
     Genten::GaussianLossFunction loss_func(algParams); // not used
     Sptensor_type Xs;
     array_type w;
@@ -99,7 +99,7 @@ DLL_EXPORT_SYM void mexFunction(int nlhs, mxArray *plhs[],
       if (!X.isSorted())
         X.sort();
       Genten::Impl::stratified_sample_tensor(
-        X, Genten::Impl::SortSearcher<ExecSpace>(X.impl()),
+        X, Genten::Impl::SortSearcher<ttb_real,ExecSpace>(X.impl()),
         num_samples_nonzeros, num_samples_zeros,
         weight_nonzeros, weight_zeros,
         u, Genten::Impl::StratifiedGradient<Genten::GaussianLossFunction>(loss_func), false,
@@ -107,7 +107,7 @@ DLL_EXPORT_SYM void mexFunction(int nlhs, mxArray *plhs[],
     }
     else if (method == "semi-stratified")
       Genten::Impl::stratified_sample_tensor(
-        X, Genten::Impl::SemiStratifiedSearcher<ExecSpace>(),
+        X, Genten::Impl::SemiStratifiedSearcher<ttb_real,ExecSpace>(),
         num_samples_nonzeros, num_samples_zeros,
         weight_nonzeros, weight_zeros,
         u, Genten::Impl::SemiStratifiedGradient<Genten::GaussianLossFunction>(loss_func), false,

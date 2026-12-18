@@ -56,6 +56,10 @@
 #include "Genten_AlgParams.hpp"
 #include "Genten_MixedFormatOps.hpp"
 
+// Scalar type used by this (non-templated) file
+typedef Genten::DefaultScalarType ttb_real;
+
+
 template <typename Space>
 void run_mttkrp(const std::string& inputfilename,
                 const ttb_indx index_base,
@@ -69,10 +73,10 @@ void run_mttkrp(const std::string& inputfilename,
                 const ttb_indx  nIters,
                 Genten::AlgParams& algParams)
 {
-  typedef Genten::SptensorT<Space> Sptensor_type;
-  typedef Genten::SptensorT<Genten::DefaultHostExecutionSpace> Sptensor_host_type;
-  typedef Genten::KtensorT<Space> Ktensor_type;
-  typedef Genten::KtensorT<Genten::DefaultHostExecutionSpace> Ktensor_host_type;
+  typedef Genten::SptensorT<ttb_real,Space> Sptensor_type;
+  typedef Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> Sptensor_host_type;
+  typedef Genten::KtensorT<ttb_real,Space> Ktensor_type;
+  typedef Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace> Ktensor_host_type;
 
   // Construct a random number generator that matches Matlab.
   Genten::RandomMT cRNG(nRNGseed);
@@ -121,7 +125,7 @@ void run_mttkrp(const std::string& inputfilename,
     Genten::FacTestSetGenerator cTestGen;
 
     // Fixup algorithmic choices
-    algParams.fixup<Space>(std::cout);
+    algParams.template fixup<ttb_real,Space>(std::cout);
 
     Genten::SystemTimer gen_timer(1);
     gen_timer.start(0);

@@ -81,8 +81,8 @@ void init_subs(const SubsViewType& subs, const T* sbs, const ttb_indx shift)
   });
 }
 
-template <typename ExecSpace, typename Layout>
-ttb_indx countNonzeros(const TensorImpl<ExecSpace,Layout>& x, const ttb_real tol)
+template <typename ttb_real, typename ExecSpace, typename Layout>
+ttb_indx countNonzeros(const TensorImpl<ttb_real,ExecSpace,Layout>& x, const ttb_real tol)
 {
   const ttb_indx ne = x.numel();
   ttb_indx nz = 0;
@@ -95,8 +95,8 @@ ttb_indx countNonzeros(const TensorImpl<ExecSpace,Layout>& x, const ttb_real tol
   return nz;
 }
 
-template <typename ExecSpace, typename Layout, typename SubsViewType, typename ValsViewType>
-void copyFromTensor(const TensorImpl<ExecSpace,Layout>& x,
+template <typename ttb_real, typename ExecSpace, typename Layout, typename SubsViewType, typename ValsViewType>
+void copyFromTensor(const TensorImpl<ttb_real,ExecSpace,Layout>& x,
                     const SubsViewType& subs, const ValsViewType& vals,
                     const ttb_real tol)
 {
@@ -116,9 +116,9 @@ void copyFromTensor(const TensorImpl<ExecSpace,Layout>& x,
   });
 }
 
-template <typename ExecSpace>
-void copyFromKtensor(const SptensorImpl<ExecSpace>& x,
-                     const KtensorImpl<ExecSpace>& src)
+template <typename ttb_real, typename ExecSpace>
+void copyFromKtensor(const SptensorImpl<ttb_real,ExecSpace>& x,
+                     const KtensorImpl<ttb_real,ExecSpace>& src)
 {
   typedef Kokkos::TeamPolicy<ExecSpace> Policy;
   typedef typename Policy::member_type TeamMember;
@@ -168,10 +168,10 @@ void copyFromKtensor(const SptensorImpl<ExecSpace>& x,
 }
 }
 
-template <typename ExecSpace>
-Genten::SptensorImpl<ExecSpace>::
-SptensorImpl(ttb_indx nd, ttb_real * sz, ttb_indx nz, ttb_real * vls,
-             ttb_real * sbs):
+template <typename ttb_real, typename ExecSpace>
+Genten::SptensorImpl<ttb_real,ExecSpace>::
+SptensorImpl(ttb_indx nd, double * sz, ttb_indx nz, ttb_real * vls,
+             double * sbs):
   siz(nd,sz), nNumDims(nd), values(nz,vls,false),
   subs(Kokkos::view_alloc("Genten::Sptensor::subs",
                           Kokkos::WithoutInitializing),nz,nd),
@@ -186,8 +186,8 @@ SptensorImpl(ttb_indx nd, ttb_real * sz, ttb_indx nz, ttb_real * vls,
   Impl::init_subs(subs, sbs, 1);
 }
 
-template <typename ExecSpace>
-Genten::SptensorImpl<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+Genten::SptensorImpl<ttb_real,ExecSpace>::
 SptensorImpl(ttb_indx nd, ttb_indx *dims, ttb_indx nz, ttb_real *vals,
              ttb_indx *subscripts):
   siz(nd,dims), nNumDims(nd), values(nz,vals,false),
@@ -204,8 +204,8 @@ SptensorImpl(ttb_indx nd, ttb_indx *dims, ttb_indx nz, ttb_real *vals,
   Impl::init_subs(subs, subscripts, 0);
 }
 
-template <typename ExecSpace>
-Genten::SptensorImpl<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+Genten::SptensorImpl<ttb_real,ExecSpace>::
 SptensorImpl(const std::vector<ttb_indx>& dims,
              const std::vector<ttb_real>& vals,
              const std::vector< std::vector<ttb_indx> >& subscripts):
@@ -232,8 +232,8 @@ SptensorImpl(const std::vector<ttb_indx>& dims,
   deep_copy(subs, subs_host);
 }
 
-template <typename ExecSpace>
-Genten::SptensorImpl<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+Genten::SptensorImpl<ttb_real,ExecSpace>::
 SptensorImpl(const std::vector<ttb_indx>& dims,
              const std::vector<ttb_real>& vals,
              const std::vector< std::vector<ttb_indx> >& subscripts,
@@ -271,9 +271,9 @@ SptensorImpl(const std::vector<ttb_indx>& dims,
   deep_copy(subs_gids, subs_gids_host);
 }
 
-template <typename ExecSpace>
-Genten::SptensorImpl<ExecSpace>::
-SptensorImpl(const TensorT<ExecSpace>& x,
+template <typename ttb_real, typename ExecSpace>
+Genten::SptensorImpl<ttb_real,ExecSpace>::
+SptensorImpl(const TensorT<ttb_real,ExecSpace>& x,
              const ttb_real tol) :
   siz(x.size().clone()), nNumDims(x.ndims()), values(),
   subs(), subs_gids(), perm(),
@@ -289,7 +289,7 @@ SptensorImpl(const TensorT<ExecSpace>& x,
 
     // Compute nonzero subscripts and copy values
     subs = subs_view_type("Genten::Sptensor::subs",nz,siz.size());
-    values = ArrayT<ExecSpace>(nz);
+    values = ArrayT<ttb_real,ExecSpace>(nz);
     Impl::copyFromTensor(x.left_impl(), subs, values.values(), tol);
   }
   else {
@@ -297,15 +297,15 @@ SptensorImpl(const TensorT<ExecSpace>& x,
 
     // Compute nonzero subscripts and copy values
     subs = subs_view_type("Genten::Sptensor::subs",nz,siz.size());
-    values = ArrayT<ExecSpace>(nz);
+    values = ArrayT<ttb_real,ExecSpace>(nz);
     Impl::copyFromTensor(x.right_impl(), subs, values.values(), tol);
   }
   subs_gids = subs;
 }
 
-template <typename ExecSpace>
-Genten::SptensorImpl<ExecSpace>::
-SptensorImpl(const SptensorImpl &x, const KtensorImpl<ExecSpace> &u) :
+template <typename ttb_real, typename ExecSpace>
+Genten::SptensorImpl<ttb_real,ExecSpace>::
+SptensorImpl(const SptensorImpl &x, const KtensorImpl<ttb_real,ExecSpace> &u) :
   siz(x.siz.clone()), nNumDims(x.nNumDims), values(x.nnz()),
   subs("Genten::Sptensor::subs",x.nnz(),x.ndims()), subs_gids(), perm(),
   is_sorted(x.is_sorted),
@@ -333,17 +333,17 @@ SptensorImpl(const SptensorImpl &x, const KtensorImpl<ExecSpace> &u) :
   Impl::copyFromKtensor(*this,u);
 }
 
-template <typename ExecSpace>
-void Genten::SptensorImpl<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::SptensorImpl<ttb_real,ExecSpace>::
 words(ttb_indx& iw, ttb_indx& rw) const
 {
   rw = values.size();
   iw = subs.size() + nNumDims;
 }
 
-template <typename ExecSpace>
-bool Genten::SptensorImpl<ExecSpace>::
-isEqual(const Genten::SptensorT<ExecSpace> & b, ttb_real tol) const
+template <typename ttb_real, typename ExecSpace>
+bool Genten::SptensorImpl<ttb_real,ExecSpace>::
+isEqual(const Genten::SptensorT<ttb_real,ExecSpace> & b, ttb_real tol) const
 {
   // Check for equal sizes.
   if (this->ndims() != b.ndims())
@@ -374,10 +374,10 @@ isEqual(const Genten::SptensorT<ExecSpace> & b, ttb_real tol) const
   return( true );
 }
 
-template <typename ExecSpace>
-void Genten::SptensorImpl<ExecSpace>::
-times(const Genten::KtensorT<ExecSpace> & K,
-      const Genten::SptensorT<ExecSpace> & X)
+template <typename ttb_real, typename ExecSpace>
+void Genten::SptensorImpl<ttb_real,ExecSpace>::
+times(const Genten::KtensorT<ttb_real,ExecSpace> & K,
+      const Genten::SptensorT<ttb_real,ExecSpace> & X)
 {
   // Copy X into this (including its size array)
   deep_copy(*this, X);
@@ -397,10 +397,10 @@ times(const Genten::KtensorT<ExecSpace> & K,
   //TODO: Check for any zeros!
 }
 
-template <typename ExecSpace>
-void Genten::SptensorImpl<ExecSpace>::
-divide(const Genten::KtensorT<ExecSpace> & K,
-       const Genten::SptensorT<ExecSpace> & X, ttb_real epsilon)
+template <typename ttb_real, typename ExecSpace>
+void Genten::SptensorImpl<ttb_real,ExecSpace>::
+divide(const Genten::KtensorT<ttb_real,ExecSpace> & K,
+       const Genten::SptensorT<ttb_real,ExecSpace> & X, ttb_real epsilon)
 {
   // Copy X into this (including its size array)
   deep_copy(*this, X);
@@ -657,8 +657,8 @@ sortImpl(vals_type& vals, subs_type& subs, subs_type& subs_gids)
 }
 }
 
-template <typename ExecSpace>
-void Genten::SptensorImpl<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::SptensorImpl<ttb_real,ExecSpace>::
 createPermutation()
 {
 #ifdef HAVE_CALIPER
@@ -676,8 +676,8 @@ createPermutation()
   Genten::Impl::createPermutationImpl<ExecSpace>(perm, subs, siz);
 }
 
-template <typename ExecSpace>
-void Genten::SptensorImpl<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::SptensorImpl<ttb_real,ExecSpace>::
 sort()
 {
 #ifdef HAVE_CALIPER
@@ -690,5 +690,5 @@ sort()
   }
 }
 
-#define INST_MACRO(SPACE) template class Genten::SptensorImpl<SPACE>;
+#define INST_MACRO(SCALAR,SPACE) template class Genten::SptensorImpl<SCALAR,SPACE>;
 GENTEN_INST(INST_MACRO)

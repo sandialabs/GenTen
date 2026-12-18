@@ -53,106 +53,106 @@ namespace Genten {
 
   namespace Impl {
 
-    template <typename TensorType, typename ExecSpace, typename Searcher, typename LossFunction>
+    template <typename TensorType, typename ExecSpace, typename Searcher, typename LossFunction, typename ttb_real>
     void uniform_sample_tensor(
       const TensorType& X,
       const Searcher& searcher,
       const ttb_indx num_samples,
       const ttb_real weight,
-      const KtensorT<ExecSpace>& u,
+      const KtensorT<ttb_real,ExecSpace>& u,
       const LossFunction& loss_func,
       const bool compute_gradient,
-      SptensorT<ExecSpace>& Y,
-      ArrayT<ExecSpace>& w,
+      SptensorT<ttb_real,ExecSpace>& Y,
+      ArrayT<ttb_real,ExecSpace>& w,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams);
 
-    template <typename TensorType, typename ExecSpace, typename Searcher, typename LossFunction>
+    template <typename TensorType, typename ExecSpace, typename Searcher, typename LossFunction, typename ttb_real>
     void uniform_sample_tensor_tpetra(
       const TensorType& X,
       const Searcher& searcher,
       const ttb_indx num_samples,
       const ttb_real weight,
-      const KtensorT<ExecSpace>& u,
+      const KtensorT<ttb_real,ExecSpace>& u,
       const LossFunction& loss_func,
       const bool compute_gradient,
-      SptensorT<ExecSpace>& Y,
-      ArrayT<ExecSpace>& w,
-      KtensorT<ExecSpace>& u_overlap,
+      SptensorT<ttb_real,ExecSpace>& Y,
+      ArrayT<ttb_real,ExecSpace>& w,
+      KtensorT<ttb_real,ExecSpace>& u_overlap,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams);
 
-    template <typename TensorType, typename ExecSpace, typename Searcher, typename LossFunction>
+    template <typename TensorType, typename ExecSpace, typename Searcher, typename LossFunction, typename ttb_real>
     void uniform_sample_tensor_onesided(
       const TensorType& X,
       const Searcher& searcher,
       const ttb_indx num_samples,
       const ttb_real weight,
-      const KtensorT<ExecSpace>& u,
+      const KtensorT<ttb_real,ExecSpace>& u,
       const LossFunction& loss_func,
       const bool compute_gradient,
-      SptensorT<ExecSpace>& Y,
-      ArrayT<ExecSpace>& w,
-      DistKtensorUpdate<ExecSpace>& dku,
-      KtensorT<ExecSpace>& u_overlap,
+      SptensorT<ttb_real,ExecSpace>& Y,
+      ArrayT<ttb_real,ExecSpace>& w,
+      DistKtensorUpdate<ttb_real,ExecSpace>& dku,
+      KtensorT<ttb_real,ExecSpace>& u_overlap,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams);
 
-    template <typename ExecSpace, typename Searcher, typename Gradient>
+    template <typename ExecSpace, typename Searcher, typename Gradient, typename ttb_real>
     void stratified_sample_tensor(
-      const SptensorT<ExecSpace>& X,
+      const SptensorT<ttb_real,ExecSpace>& X,
       const Searcher& searcher,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const KtensorT<ExecSpace>& u,
+      const KtensorT<ttb_real,ExecSpace>& u,
       const Gradient& gradient,
       const bool compute_gradient,
-      SptensorT<ExecSpace>& Y,
-      ArrayT<ExecSpace>& w,
+      SptensorT<ttb_real,ExecSpace>& Y,
+      ArrayT<ttb_real,ExecSpace>& w,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams);
 
-    template <typename ExecSpace, typename Searcher, typename Gradient>
+    template <typename ExecSpace, typename Searcher, typename Gradient, typename ttb_real>
     void stratified_sample_tensor_tpetra(
-      const SptensorT<ExecSpace>& X,
+      const SptensorT<ttb_real,ExecSpace>& X,
       const Searcher& searcher,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const KtensorT<ExecSpace>& u,
+      const KtensorT<ttb_real,ExecSpace>& u,
       const Gradient& gradient,
       const bool compute_gradient,
-      SptensorT<ExecSpace>& Y,
-      ArrayT<ExecSpace>& w,
-      KtensorT<ExecSpace>& u_overlap,
+      SptensorT<ttb_real,ExecSpace>& Y,
+      ArrayT<ttb_real,ExecSpace>& w,
+      KtensorT<ttb_real,ExecSpace>& u_overlap,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams);
 
-    template <typename ExecSpace, typename Searcher, typename Gradient>
+    template <typename ExecSpace, typename Searcher, typename Gradient, typename ttb_real>
     void stratified_sample_tensor_onesided(
-      const SptensorT<ExecSpace>& X,
+      const SptensorT<ttb_real,ExecSpace>& X,
       const Searcher& searcher,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const KtensorT<ExecSpace>& u,
+      const KtensorT<ttb_real,ExecSpace>& u,
       const Gradient& gradient,
       const bool compute_gradient,
-      SptensorT<ExecSpace>& Y,
-      ArrayT<ExecSpace>& w,
-      DistKtensorUpdate<ExecSpace>& dku,
-      KtensorT<ExecSpace>& u_overlap,
+      SptensorT<ttb_real,ExecSpace>& Y,
+      ArrayT<ttb_real,ExecSpace>& w,
+      DistKtensorUpdate<ttb_real,ExecSpace>& dku,
+      KtensorT<ttb_real,ExecSpace>& u_overlap,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams);
 
-    template <typename ExecSpace, typename Layout>
+    template <typename ttb_real, typename ExecSpace, typename Layout>
     class DenseSearcher {
     public:
-      DenseSearcher(const TensorImpl<ExecSpace,Layout>& X_) : X(X_) {}
+      DenseSearcher(const TensorImpl<ttb_real,ExecSpace,Layout>& X_) : X(X_) {}
 
       template <typename IndexType>
       KOKKOS_INLINE_FUNCTION
@@ -167,19 +167,19 @@ namespace Genten {
         return X[i];
       }
     private:
-      const TensorImpl<ExecSpace,Layout> X;
+      const TensorImpl<ttb_real,ExecSpace,Layout> X;
     };
 
-    template <typename ExecSpace, typename Layout>
-    DenseSearcher<ExecSpace,Layout>
-    denseSearcher(const TensorImpl<ExecSpace,Layout>& X) {
-      return DenseSearcher<ExecSpace,Layout>(X);
+    template <typename ExecSpace, typename Layout, typename ttb_real>
+    DenseSearcher<ttb_real,ExecSpace,Layout>
+    denseSearcher(const TensorImpl<ttb_real,ExecSpace,Layout>& X) {
+      return DenseSearcher<ttb_real,ExecSpace,Layout>(X);
     }
 
-    template <typename ExecSpace>
+    template <typename ttb_real, typename ExecSpace>
     class SortSearcher {
     public:
-      SortSearcher(const SptensorImpl<ExecSpace>& X_) : X(X_), nnz(X.nnz()) {}
+      SortSearcher(const SptensorImpl<ttb_real,ExecSpace>& X_) : X(X_), nnz(X.nnz()) {}
 
       template <typename IndexType>
       KOKKOS_INLINE_FUNCTION
@@ -196,15 +196,15 @@ namespace Genten {
         return ttb_real(0.0);
       }
     private:
-      const SptensorImpl<ExecSpace> X;
+      const SptensorImpl<ttb_real,ExecSpace> X;
       const ttb_real nnz;
     };
 
-    template <typename ExecSpace>
+    template <typename ttb_real, typename ExecSpace>
     class HashSearcher {
     public:
-      HashSearcher(const SptensorImpl<ExecSpace>& X_,
-                   const TensorHashMap<ExecSpace>& hash_) : X(X_), nnz(X.nnz()), hash(hash_) {}
+      HashSearcher(const SptensorImpl<ttb_real,ExecSpace>& X_,
+                   const TensorHashMap<ttb_real,ExecSpace>& hash_) : X(X_), nnz(X.nnz()), hash(hash_) {}
 
       template <typename IndexType>
       KOKKOS_INLINE_FUNCTION
@@ -221,12 +221,12 @@ namespace Genten {
         return ttb_real(0.0);
       }
     private:
-      const SptensorImpl<ExecSpace> X;
+      const SptensorImpl<ttb_real,ExecSpace> X;
       const ttb_real nnz;
-      const TensorHashMap<ExecSpace> hash;
+      const TensorHashMap<ttb_real,ExecSpace> hash;
     };
 
-    template <typename ExecSpace>
+    template <typename ttb_real, typename ExecSpace>
     class SemiStratifiedSearcher {
     public:
       SemiStratifiedSearcher() {}
@@ -247,6 +247,7 @@ namespace Genten {
     template <typename LossType>
     class StratifiedGradient {
     public:
+      typedef typename LossType::value_type ttb_real;
       StratifiedGradient(const LossType& loss_) : loss(loss_) {}
 
       KOKKOS_INLINE_FUNCTION
@@ -268,6 +269,7 @@ namespace Genten {
     template <typename LossType>
     class SemiStratifiedGradient {
     public:
+      typedef typename LossType::value_type ttb_real;
       SemiStratifiedGradient(const LossType& loss_) : loss(loss_) {}
 
       KOKKOS_INLINE_FUNCTION
@@ -286,31 +288,31 @@ namespace Genten {
       const LossType loss;
     };
 
-    template <typename ExecSpace, typename LossFunction>
+    template <typename ExecSpace, typename LossFunction, typename ttb_real>
     void stratified_ktensor_grad(
-      const SptensorT<ExecSpace>& X,
+      const SptensorT<ttb_real,ExecSpace>& X,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const KtensorT<ExecSpace>& u,
-      const KtensorT<ExecSpace>& up,
-      const ArrayT<ExecSpace>& window,
+      const KtensorT<ttb_real,ExecSpace>& u,
+      const KtensorT<ttb_real,ExecSpace>& up,
+      const ArrayT<ttb_real,ExecSpace>& window,
       const ttb_real window_penalty,
       const LossFunction& loss_func,
-      SptensorT<ExecSpace>& Y,
+      SptensorT<ttb_real,ExecSpace>& Y,
       const AlgParams& algParams);
 
-    template <typename ExecSpace, typename LossFunction>
+    template <typename ExecSpace, typename LossFunction, typename ttb_real>
     void uniform_ktensor_grad(
       const ttb_indx num_samples,
       const ttb_real weight,
-      const KtensorT<ExecSpace>& u,
-      const KtensorT<ExecSpace>& up,
-      const ArrayT<ExecSpace>& window,
+      const KtensorT<ttb_real,ExecSpace>& u,
+      const KtensorT<ttb_real,ExecSpace>& up,
+      const ArrayT<ttb_real,ExecSpace>& window,
       const ttb_real window_penalty,
       const LossFunction& loss_func,
-      SptensorT<ExecSpace>& Y,
+      SptensorT<ttb_real,ExecSpace>& Y,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams);
   }

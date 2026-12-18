@@ -54,13 +54,13 @@
 namespace Genten {
 
   //! Implementation of ROL::Vector using Genten::Ktensor
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   class RolKtensorVector : public ROL::Vector<ttb_real> {
   public:
 
     typedef ExecSpace exec_space;
-    typedef KtensorT<ExecSpace> Ktensor_type;
-    typedef FacMatrixT<ExecSpace> fac_matrix_type;
+    typedef KtensorT<ttb_real,ExecSpace> Ktensor_type;
+    typedef FacMatrixT<ttb_real,ExecSpace> fac_matrix_type;
     typedef typename fac_matrix_type::view_type view_type;
 
     RolKtensorVector(const Ktensor_type& V_, const bool make_view) :
@@ -71,7 +71,7 @@ namespace Genten {
       else {
         V = Ktensor_type(nc,nd);
         for (unsigned i=0; i<nd; ++i)
-          V.set_factor(i, FacMatrixT<exec_space>(V_[i].nRows(), nc));
+          V.set_factor(i, FacMatrixT<ttb_real,exec_space>(V_[i].nRows(), nc));
       }
     }
 
@@ -88,7 +88,7 @@ namespace Genten {
       IndxArrayT<exec_space> sz(nd);
       for (unsigned j=0; j<nd; ++j)
         sz[j] = V[j].nRows();
-      return ROL::makePtr< RolKtensorVector<exec_space> >(nc,nd,sz);
+      return ROL::makePtr< RolKtensorVector<ttb_real,exec_space> >(nc,nd,sz);
     }
 
     void copyToKtensor(const Ktensor_type& Kt) const {
@@ -231,7 +231,7 @@ namespace Genten {
       }
     }
 
-    virtual const Vector<ttb_real>& dual() const
+    virtual const ROL::Vector<ttb_real>& dual() const
     {
       return *this;
     }
@@ -268,7 +268,7 @@ namespace Genten {
 
 protected:
 
-    typedef Genten::KtensorT<Genten::DefaultHostExecutionSpace> Ktensor_host_type;
+    typedef Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace> Ktensor_host_type;
 
     Ktensor_type V;
     unsigned nc;

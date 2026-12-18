@@ -53,8 +53,8 @@ void matlab_driver(int nlhs, mxArray *plhs[],
   // Get tensor
   Genten::SystemTimer timer(1, algParams.timings);
   timer.start(0);
-  Genten::SptensorT<ExecSpace> X_sparse;
-  Genten::TensorT<ExecSpace> X_dense;
+  Genten::SptensorT<ttb_real,ExecSpace> X_sparse;
+  Genten::TensorT<ttb_real,ExecSpace> X_dense;
   bool sparse = true;
   if (mxIsClass(prhs[0], "sptensor") || mxIsClass(prhs[0], "sptensor_gt")) {
     X_sparse = mxGetSptensor<ExecSpace>(prhs[0], algParams.debug);
@@ -75,7 +75,7 @@ void matlab_driver(int nlhs, mxArray *plhs[],
   algParams.rank = mxGetScalar(prhs[1]);
 
   // Get initial guess
-  Genten::KtensorT<ExecSpace> u_init;
+  Genten::KtensorT<ttb_real,ExecSpace> u_init;
   const mxArray *arg = prhs[2];
   if (mxIsStruct(arg))
     u_init = mxGetKtensor<ExecSpace>(arg, algParams.debug);
@@ -91,11 +91,11 @@ void matlab_driver(int nlhs, mxArray *plhs[],
     throw std::string("Invalid type for initial guess specification.");
 
   // To do:  initialize this
-  Genten::DistTensorContext<ExecSpace> dtc;
+  Genten::DistTensorContext<ttb_real,ExecSpace> dtc;
 
   // Call driver
   Genten::PerfHistory history;
-  Genten::KtensorT<ExecSpace> u;
+  Genten::KtensorT<ttb_real,ExecSpace> u;
   if (sparse)
     u = Genten::driver(dtc, X_sparse, u_init, algParams, history, std::cout);
   else
@@ -131,6 +131,11 @@ DLL_EXPORT_SYM void mexFunction(int nlhs, mxArray *plhs[],
       algParams.print_help(std::cout);
       throw std::string("Invalid command line arguments.");
     }
+
+    // The matlab interface only supports the default scalar type
+    if (Genten::Scalar_Type::resolve(algParams.scalar_type) !=
+        Genten::ScalarTypeTraits<ttb_real>::type)
+      Genten::error("The matlab interface only supports the default scalar type " + std::string(Genten::ScalarTypeTraits<ttb_real>::name));
 
     // Parse execution space and run
     if (algParams.exec_space == Genten::Execution_Space::Default)

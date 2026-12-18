@@ -2,10 +2,17 @@
 #--https://stackoverflow.com/questions/20746936/what-use-is-find-package-if-you-need-to-specify-cmake-module-path-anyway
 set(joint_moment_headers Genten_HigherMoments.hpp)
 
+set(joint_moment_sources
+  ${Genten_SOURCE_DIR}/joint_moments/Genten_HigherMoments.cpp)
+# The principal kurtosis vectors C interface is double precision only
+if ("double" IN_LIST GENTEN_SCALAR_TYPES)
+  list(APPEND joint_moment_sources
+    ${Genten_SOURCE_DIR}/joint_moments/Genten_ComputePrincipalKurtosisVectors.cpp)
+endif()
+
 ADD_LIBRARY (
   gt_higher_moments
-  ${Genten_SOURCE_DIR}/joint_moments/Genten_HigherMoments.cpp
-  ${Genten_SOURCE_DIR}/joint_moments/Genten_ComputePrincipalKurtosisVectors.cpp
+  ${joint_moment_sources}
   )
 TARGET_LINK_LIBRARIES(gt_higher_moments PUBLIC ${GENTEN_LINK_LIBS})
 

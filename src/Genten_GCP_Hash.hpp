@@ -78,7 +78,7 @@ namespace Genten {
   }
 
   // A container for storing hash maps with various side Array<T,N> keys
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   class TensorHashMap {
   private:
     typedef Impl::Array<ttb_indx, 3> key_type_3;

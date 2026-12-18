@@ -12,9 +12,13 @@
 
 #include <pybind11/iostream.h>
 
+// Scalar type used by this (non-templated) file
+typedef Genten::DefaultScalarType ttb_real;
+
+
 namespace py = pybind11;
 namespace Genten {
-  using DTC = DistTensorContext<Genten::DefaultHostExecutionSpace>;
+  using DTC = DistTensorContext<ttb_real,Genten::DefaultHostExecutionSpace>;
 }
 
 namespace {
@@ -711,7 +715,7 @@ void pygenten_tensor(py::module &m){
     cl.def("mttkrps", [](const Genten::Tensor& X, const Genten::Ktensor& u) {
         Genten::Ktensor v = clone(u);
         Genten::AlgParams algParams;
-        algParams.fixup<Genten::DefaultHostExecutionSpace>(std::cout);
+        algParams.template fixup<ttb_real,Genten::DefaultHostExecutionSpace>(std::cout);
         Genten::mttkrp_all(X,u,v,algParams);
         return v;
       }, R"(

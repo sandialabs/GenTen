@@ -54,14 +54,18 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace> struct TestCpAlsT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestCpAlsT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestCpAlsT, genten_test_types);
 
-static void evaluateResult(const ttb_indx itersCompleted,
-                           const ttb_real stopTol, const Ktensor &result) {
+template <typename ttb_real>
+static void
+evaluateResult(const ttb_indx itersCompleted, const double stopTol,
+               const KtensorT<ttb_real, DefaultHostExecutionSpace> &result) {
+  GENTEN_TEST_HOST_TYPES;
   std::stringstream sMsg;
   sMsg << "CpAls finished after " << itersCompleted << " iterations";
   INFO_MSG(sMsg.str().c_str());
@@ -195,9 +199,10 @@ static void evaluateResult(const ttb_indx itersCompleted,
  * produces.
  */
 
-template <typename exec_space>
+template <typename ttb_real, typename exec_space>
 void RunCpAlsTestSparse(MTTKRP_Method::type mttkrp_method,
                         const std::string &label) {
+  GENTEN_TEST_HOST_TYPES;
   using host_exec_space = DefaultHostExecutionSpace;
 
   IndxArray dims(3);
@@ -205,7 +210,7 @@ void RunCpAlsTestSparse(MTTKRP_Method::type mttkrp_method,
   dims[1] = 3;
   dims[2] = 4;
 
-  SptensorT<host_exec_space> X(dims, 11);
+  SptensorT<ttb_real,host_exec_space> X(dims, 11);
 
   X.subscript(0, 0) = 0;
   X.subscript(0, 1) = 0;
@@ -254,8 +259,8 @@ void RunCpAlsTestSparse(MTTKRP_Method::type mttkrp_method,
 
   GENTEN_EQ(X.nnz(), 11, "Data tensor has 11 nonzeroes");
 
-  Genten::DistTensorContext<exec_space> dtc;
-  SptensorT<exec_space> X_dev = dtc.distributeTensor(X);
+  Genten::DistTensorContext<ttb_real,exec_space> dtc;
+  SptensorT<ttb_real,exec_space> X_dev = dtc.distributeTensor(X);
   const ProcessorMap *pmap = dtc.pmap_ptr().get();
   X_dev.setProcessorMap(pmap);
   if (mttkrp_method == MTTKRP_Method::Perm) {
@@ -287,7 +292,7 @@ void RunCpAlsTestSparse(MTTKRP_Method::type mttkrp_method,
   initialBasis[2].entry(3, 1) = 0.7;
   initialBasis.weights(0) = 2.0; // Test with weights different from one.
 
-  KtensorT<exec_space> initialBasis_dev = dtc.exportFromRoot(initialBasis);
+  KtensorT<ttb_real,exec_space> initialBasis_dev = dtc.exportFromRoot(initialBasis);
 
   // Factorize.
   AlgParams algParams;
@@ -303,7 +308,7 @@ void RunCpAlsTestSparse(MTTKRP_Method::type mttkrp_method,
   std::ostream& out = pmap->gridRank() == 0 ? std::cout : Genten::bhcout;
 
   {
-    KtensorT<exec_space> result_dev =
+    KtensorT<ttb_real,exec_space> result_dev =
         create_mirror_view(exec_space(), initialBasis_dev);
 
     EXPECT_NO_THROW({
@@ -343,9 +348,9 @@ void RunCpAlsTestSparse(MTTKRP_Method::type mttkrp_method,
     initialZero.setWeights(0.0);
     initialZero.setMatrices(0.0);
 
-    KtensorT<exec_space> initialZero_dev =
+    KtensorT<ttb_real,exec_space> initialZero_dev =
       dtc.exportFromRoot(initialZero);
-    KtensorT<exec_space> result_dev =
+    KtensorT<ttb_real,exec_space> result_dev =
         create_mirror_view(exec_space(), initialZero_dev);
     deep_copy(result_dev, initialZero_dev);
     result_dev.setProcessorMap(pmap);
@@ -361,7 +366,7 @@ void RunCpAlsTestSparse(MTTKRP_Method::type mttkrp_method,
 
       INFO_MSG("Creating a dense tensor with data to model");
 
-      TensorT<exec_space> Xd_dev(X_dev);
+      TensorT<ttb_real,exec_space> Xd_dev(X_dev);
 
       // Factorize.
       EXPECT_NO_THROW({
@@ -381,6 +386,7 @@ void RunCpAlsTestSparse(MTTKRP_Method::type mttkrp_method,
 }
 
 TYPED_TEST(TestCpAlsT, CpAlsSparse) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   struct TestCase {
@@ -400,17 +406,18 @@ TYPED_TEST(TestCpAlsT, CpAlsSparse) {
 
   for (const auto &tc : test_cases) {
     if (tc.run) {
-      RunCpAlsTestSparse<exec_space>(tc.mttkrp_method, tc.label);
+      RunCpAlsTestSparse<ttb_real,exec_space>(tc.mttkrp_method, tc.label);
     }
   }
 }
 
-template <typename exec_space>
+template <typename ttb_real, typename exec_space>
 void RunCpAlsTestDense(const TensorLayout& layout, const std::string &label) {
+  GENTEN_TEST_HOST_TYPES;
   using host_exec_space = DefaultHostExecutionSpace;
 
   IndxArray dims = {2, 3, 4};
-  TensorT<host_exec_space> X(dims);
+  TensorT<ttb_real,host_exec_space> X(dims);
   X(0, 0, 0) = 2.0;
   X(1, 0, 0) = 1.0;
   X(0, 1, 0) = 1.0;
@@ -423,8 +430,8 @@ void RunCpAlsTestDense(const TensorLayout& layout, const std::string &label) {
   X(0, 1, 3) = 1.0;
   X(1, 1, 3) = 1.0;
 
-  Genten::DistTensorContext<exec_space> dtc;
-  SptensorT<exec_space> X_dev = dtc.distributeTensor(X);
+  Genten::DistTensorContext<ttb_real,exec_space> dtc;
+  SptensorT<ttb_real,exec_space> X_dev = dtc.distributeTensor(X);
   const ProcessorMap *pmap = dtc.pmap_ptr().get();
   X_dev.setProcessorMap(pmap);
 
@@ -453,7 +460,7 @@ void RunCpAlsTestDense(const TensorLayout& layout, const std::string &label) {
   initialBasis[2].entry(3, 1) = 0.7;
   initialBasis.weights(0) = 2.0; // Test with weights different from one.
 
-  KtensorT<exec_space> initialBasis_dev = dtc.exportFromRoot(initialBasis);
+  KtensorT<ttb_real,exec_space> initialBasis_dev = dtc.exportFromRoot(initialBasis);
 
   // Factorize.
   AlgParams algParams;
@@ -469,7 +476,7 @@ void RunCpAlsTestDense(const TensorLayout& layout, const std::string &label) {
   std::ostream& out = pmap->gridRank() == 0 ? std::cout : Genten::bhcout;
 
   {
-    KtensorT<exec_space> result_dev =
+    KtensorT<ttb_real,exec_space> result_dev =
         create_mirror_view(exec_space(), initialBasis_dev);
 
     EXPECT_NO_THROW({
@@ -509,9 +516,9 @@ void RunCpAlsTestDense(const TensorLayout& layout, const std::string &label) {
     initialZero.setWeights(0.0);
     initialZero.setMatrices(0.0);
 
-    KtensorT<exec_space> initialZero_dev =
+    KtensorT<ttb_real,exec_space> initialZero_dev =
       dtc.exportFromRoot(initialZero);
-    KtensorT<exec_space> result_dev =
+    KtensorT<ttb_real,exec_space> result_dev =
         create_mirror_view(exec_space(), initialZero_dev);
     deep_copy(result_dev, initialZero_dev);
     result_dev.setProcessorMap(pmap);
@@ -525,9 +532,10 @@ void RunCpAlsTestDense(const TensorLayout& layout, const std::string &label) {
 }
 
 TYPED_TEST(TestCpAlsT, CpAlsDense) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
-  RunCpAlsTestDense<exec_space>(TensorLayout::Left, "LayoutLeft");
-  RunCpAlsTestDense<exec_space>(TensorLayout::Right, "Layoutright");
+  RunCpAlsTestDense<ttb_real,exec_space>(TensorLayout::Left, "LayoutLeft");
+  RunCpAlsTestDense<ttb_real,exec_space>(TensorLayout::Right, "Layoutright");
 }
 
 } // namespace UnitTests

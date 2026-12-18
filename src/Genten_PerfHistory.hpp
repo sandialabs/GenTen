@@ -57,13 +57,13 @@ namespace Genten {
     // capture all values
     struct Entry {
       ttb_indx iteration;          // Completed solver iteration
-      ttb_real residual;           // Residual of tensor approximation
-      ttb_real fit;                // Tensor fit
-      ttb_real grad_norm;          // Norm of gradient
-      ttb_real cum_comm_time;      // Cumulative time for communication including this iteration
-      ttb_real cum_mttkrp_time;    // Cumulative time for MTTKRP including this iteration
-      ttb_real cum_time;           // Cumulative time including this iteration
-      ttb_real mttkrp_throughput;  // Floating-point throughput of MTTKRP
+      double   residual;           // Residual of tensor approximation
+      double   fit;                // Tensor fit
+      double   grad_norm;          // Norm of gradient
+      double   cum_comm_time;      // Cumulative time for communication including this iteration
+      double   cum_mttkrp_time;    // Cumulative time for MTTKRP including this iteration
+      double   cum_time;           // Cumulative time including this iteration
+      double   mttkrp_throughput;  // Floating-point throughput of MTTKRP
 
       Entry() : iteration(0), residual(0.0), fit(0.0), grad_norm(0.0),
                 cum_comm_time(0.0), cum_mttkrp_time(0.0), cum_time(0.0), 

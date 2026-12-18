@@ -91,11 +91,34 @@ IF(DEFINED MATLAB_PATH)
   SET(Matlab_ROOT ${MATLAB_PATH})
 ENDIF()
 
+# The default scalar type.  It is used by the python and matlab interfaces,
+# the performance tests and tools, and by the driver unless another scalar type
+# is chosen at run time.
 IF(FLOAT_TYPE)
   SET(GENTEN_FLOAT_TYPE ${FLOAT_TYPE})
 ELSE()
   SET(GENTEN_FLOAT_TYPE "double")
 ENDIF()
+
+# All of the scalar types GenTen is instantiated on.  The default scalar type is
+# always included, so by default GenTen is only instantiated on that type.  Add
+# other types here to instantiate on them as well, e.g.,
+# -D SCALAR_TYPES="double;float".
+SET(SCALAR_TYPES "" CACHE STRING
+  "Additional scalar types to instantiate GenTen on, besides FLOAT_TYPE (semicolon separated list of float and/or double)")
+SET(GENTEN_SCALAR_TYPES ${GENTEN_FLOAT_TYPE} ${SCALAR_TYPES})
+LIST(REMOVE_DUPLICATES GENTEN_SCALAR_TYPES)
+SET(GENTEN_FOR_EACH_SCALAR_TYPE_BODY "")
+SET(GENTEN_HAVE_SCALAR_TYPE_DEFINES "")
+FOREACH(SCALAR ${GENTEN_SCALAR_TYPES})
+  IF(NOT ((SCALAR STREQUAL "double") OR (SCALAR STREQUAL "float")))
+    MESSAGE(FATAL_ERROR "Unsupported scalar type ${SCALAR} in SCALAR_TYPES/FLOAT_TYPE (must be float or double)")
+  ENDIF()
+  STRING(APPEND GENTEN_FOR_EACH_SCALAR_TYPE_BODY " MACRO(ARG,${SCALAR})")
+  STRING(TOUPPER ${SCALAR} SCALAR_UPPER)
+  STRING(APPEND GENTEN_HAVE_SCALAR_TYPE_DEFINES "#define HAVE_SCALAR_${SCALAR_UPPER}\n")
+ENDFOREACH()
+MESSAGE(STATUS "GenTen scalar types:  ${GENTEN_SCALAR_TYPES} (default ${GENTEN_FLOAT_TYPE})")
 
 IF(INDEX_TYPE)
   SET(GENTEN_INDEX_TYPE ${INDEX_TYPE})
@@ -110,6 +133,10 @@ SET_PROPERTY(GLOBAL PROPERTY TARGET_SUPPORTS_SHARED_LIBS TRUE)
 #---- the path to this source file, and ${Genten_BINARY_DIR} to be the path
 #---- to the directory where cmake has been invoked.
 project(Genten VERSION "0.0.0")
+
+# Explicitly instantiating on multiple scalar types and execution spaces can
+# exceed MSVC's default limit on the number of sections in an object file
+add_compile_options("$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CXX_COMPILER_ID:MSVC>>:/bigobj>")
 
 # Setup architectures when building pyGenTen through pip.  We do this
 # because pip/scikit-build doesn't have a way to specify meta-options, so
@@ -514,11 +541,10 @@ IF (ENABLE_CALIPER)
   SET(HAVE_CALIPER ${ENABLE_CALIPER})
 ENDIF()
 
-# L-BFGS-B requires ttb_real == double
-IF (GENTEN_FLOAT_TYPE STREQUAL "double")
-  SET(ENABLE_LBFGSB ON)
-  SET(HAVE_LBFGSB ON)
-ENDIF()
+# L-BFGS-B always works in double precision, but GenTen converts to/from
+# the scalar type it is instantiated on, so it is always available
+SET(ENABLE_LBFGSB ON)
+SET(HAVE_LBFGSB ON)
 
 IF(ENABLE_MATLAB)
   IF(NOT BUILD_SHARED_LIBS)
@@ -898,12 +924,12 @@ IF (ENABLE_GCP)
     SET(LOSS_INC "#include \"${LOSS_FILE_NAME}\"")
     STRING(TOLOWER "${LOSS}" LOSS_NAME)
     IF (FIRST)
-      SET(LOSS_DIS "    if (loss == \"${LOSS_NAME}\")\n      f(${LOSS}LossFunction(algParams));")
+      SET(LOSS_DIS "    if (loss == \"${LOSS_NAME}\")\n      f(${LOSS}LossFunction<ttb_real>(algParams));")
       SET(FIRST FALSE)
     ELSE()
-      SET(LOSS_DIS "    else if (loss == \"${LOSS_NAME}\")\n      f(${LOSS}LossFunction(algParams));")
+      SET(LOSS_DIS "    else if (loss == \"${LOSS_NAME}\")\n      f(${LOSS}LossFunction<ttb_real>(algParams));")
     ENDIF()
-    SET(LOSS_INS "  LOSS_INST_MACRO(SPACE,Genten::${LOSS}LossFunction) \\")
+    SET(LOSS_INS "  LOSS_INST_MACRO(SCALAR,SPACE,Genten::${LOSS}LossFunction<SCALAR>) \\")
     STRING(APPEND GCP_INC "${LOSS_INC}\n")
     STRING(APPEND GCP_DIS "${LOSS_DIS}\n")
     STRING(APPEND GCP_INS "${LOSS_INS}\n")
@@ -1351,6 +1377,46 @@ function(add_genten_mpi_tests name cmd args spaces dists)
   endforeach()
 endfunction(add_genten_mpi_tests)
 
+# Driver tests for each scalar type.  Tests with the default scalar type keep
+# the given name, tests with other scalar types have the type appended.
+function(add_genten_driver_scalar_args name args out_names out_args)
+  set(names "")
+  set(all_args "")
+  foreach(scalar ${GENTEN_SCALAR_TYPES})
+    if (scalar STREQUAL GENTEN_FLOAT_TYPE)
+      list(APPEND names "${name}")
+      list(APPEND all_args "${args}")
+    else()
+      list(APPEND names "${name}_${scalar}")
+      list(APPEND all_args "${args} --scalar-type ${scalar}")
+    endif()
+  endforeach()
+  set(${out_names} "${names}" PARENT_SCOPE)
+  set(${out_args} "${all_args}" PARENT_SCOPE)
+endfunction(add_genten_driver_scalar_args)
+
+function(add_genten_driver_perf_tests name cmd args spaces)
+  add_genten_driver_scalar_args(${name} "${args}" names all_args)
+  list(LENGTH names num_tests)
+  math(EXPR last "${num_tests} - 1")
+  foreach(i RANGE ${last})
+    list(GET names ${i} test_name)
+    list(GET all_args ${i} test_args)
+    add_genten_perf_tests(${test_name} "${cmd}" "${test_args}" "${spaces}")
+  endforeach()
+endfunction(add_genten_driver_perf_tests)
+
+function(add_genten_driver_mpi_tests name cmd args spaces dists)
+  add_genten_driver_scalar_args(${name} "${args}" names all_args)
+  list(LENGTH names num_tests)
+  math(EXPR last "${num_tests} - 1")
+  foreach(i RANGE ${last})
+    list(GET names ${i} test_name)
+    list(GET all_args ${i} test_args)
+    add_genten_mpi_tests(${test_name} "${cmd}" "${test_args}" "${spaces}" "${dists}")
+  endforeach()
+endfunction(add_genten_driver_mpi_tests)
+
 add_genten_perf_tests(Genten_MTTKRP_random_atomic "${Genten_BINARY_DIR}/bin/perf_MTTKRP" "--nc 16 --dims [300,400,500] --nnz 1000 --mttkrp-method atomic" "${kokkos_devices}")
 add_genten_perf_tests(Genten_MTTKRP_random_dupl "${Genten_BINARY_DIR}/bin/perf_MTTKRP" "--nc 16 --dims [300,400,500] --nnz 1000 --mttkrp-method duplicated" "${kokkos_devices}")
 add_genten_perf_tests(Genten_MTTKRP_random_perm "${Genten_BINARY_DIR}/bin/perf_MTTKRP" "--nc 16 --dims [300,400,500] --nnz 1000 --mttkrp-method perm" "${kokkos_devices}")
@@ -1359,29 +1425,29 @@ add_genten_perf_tests(Genten_MTTKRP_aminoacid_dupl "${Genten_BINARY_DIR}/bin/per
 add_genten_perf_tests(Genten_MTTKRP_aminoacid_perm "${Genten_BINARY_DIR}/bin/perf_MTTKRP" "--nc 16 --input ${Genten_BINARY_DIR}/data/aminoacid_data.txt --mttkrp-method perm" "${kokkos_devices}")
 add_genten_perf_tests(Genten_MTTKRP_random_dense "${Genten_BINARY_DIR}/bin/perf_MTTKRP" "--nc 16 --dims [30,40,50] --dense" "${kokkos_devices}" "${dist_methods}")
 
-add_genten_mpi_tests(Genten_driver_aminoacid_cpals "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-cpals.json" "${kokkos_devices}" "${dist_methods}")
-add_genten_mpi_tests(Genten_driver_aminoacid_cpals_dense "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-cpals-dense.json" "${kokkos_devices}" "${dist_methods}")
+add_genten_driver_mpi_tests(Genten_driver_aminoacid_cpals "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-cpals.json" "${kokkos_devices}" "${dist_methods}")
+add_genten_driver_mpi_tests(Genten_driver_aminoacid_cpals_dense "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-cpals-dense.json" "${kokkos_devices}" "${dist_methods}")
 if (HAVE_LBFGSB)
   # L-BFGS-B does not work with MPI (implements its own vector operations)
-  add_genten_perf_tests(Genten_driver_aminoacid_cpopt_lbfgsb "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-cpopt-lbfgsb.json" "${kokkos_devices}")
+  add_genten_driver_perf_tests(Genten_driver_aminoacid_cpopt_lbfgsb "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-cpopt-lbfgsb.json" "${kokkos_devices}")
 endif()
 if (HAVE_ROL)
-  add_genten_mpi_tests(Genten_driver_aminoacid_cpopt_rol "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-cpopt-rol.json" "${kokkos_devices}" "${dist_methods}")
-  add_genten_mpi_tests(Genten_driver_aminoacid_cpopt_rol_hess "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-cpopt-rol-hess.json" "${kokkos_devices}" "${dist_methods}")
+  add_genten_driver_mpi_tests(Genten_driver_aminoacid_cpopt_rol "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-cpopt-rol.json" "${kokkos_devices}" "${dist_methods}")
+  add_genten_driver_mpi_tests(Genten_driver_aminoacid_cpopt_rol_hess "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-cpopt-rol-hess.json" "${kokkos_devices}" "${dist_methods}")
 endif()
 if (HAVE_GCP)
-  add_genten_mpi_tests(Genten_driver_aminoacid_gcpsgd "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-gcpsgd.json" "${kokkos_devices}" "${dist_methods_gcpsgd}")
+  add_genten_driver_mpi_tests(Genten_driver_aminoacid_gcpsgd "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-gcpsgd.json" "${kokkos_devices}" "${dist_methods_gcpsgd}")
   if (HAVE_MPI)
     # SGD-Dist cannot use Tpetra
-    add_genten_mpi_tests(Genten_driver_aminoacid_gcpfed "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-gcpfed.json" "${kokkos_devices}" "all-reduce")
+    add_genten_driver_mpi_tests(Genten_driver_aminoacid_gcpfed "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-gcpfed.json" "${kokkos_devices}" "all-reduce")
   endif()
-  add_genten_mpi_tests(Genten_driver_aminoacid_gcpsgd_dense "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-gcpsgd-dense.json" "${kokkos_devices}" "${dist_methods_gcpsgd}")
+  add_genten_driver_mpi_tests(Genten_driver_aminoacid_gcpsgd_dense "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-gcpsgd-dense.json" "${kokkos_devices}" "${dist_methods_gcpsgd}")
   if (HAVE_ROL)
-    add_genten_mpi_tests(Genten_driver_aminoacid_gcpopt_rol "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-gcpopt-rol.json" "${kokkos_devices}" "${dist_methods}")
+    add_genten_driver_mpi_tests(Genten_driver_aminoacid_gcpopt_rol "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-gcpopt-rol.json" "${kokkos_devices}" "${dist_methods}")
   endif()
   if (HAVE_LBFGSB)
     # L-BFGS-B does not work with MPI (implements its own vector operations)
-    add_genten_perf_tests(Genten_driver_aminoacid_gcpopt_lbfgsb "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-gcpopt-lbfgsb.json" "${kokkos_devices}")
+    add_genten_driver_perf_tests(Genten_driver_aminoacid_gcpopt_lbfgsb "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-gcpopt-lbfgsb.json" "${kokkos_devices}")
   endif()
 endif()
 

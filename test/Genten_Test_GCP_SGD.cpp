@@ -50,8 +50,9 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace> struct TestGcpSgdT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestGcpSgdT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestGcpSgdT, genten_test_types);
@@ -69,11 +70,12 @@ TYPED_TEST_SUITE(TestGcpSgdT, genten_test_types);
  *  solution, just check that when you multiply the factors together, you
  *  get the original tensor.
  */
-template <typename exec_space>
+template <typename ttb_real, typename exec_space>
 void RunGcpSgdTest(const std::string &label, GCP_Sampling::type sampling_type,
                    MTTKRP_All_Method::type mttkrp_all_method,
                    MTTKRP_Method::type mttkrp_method, const bool fuse,
                    const bool fuse_sa, const std::string& loss_type) {
+  GENTEN_TEST_HOST_TYPES;
   using host_exec_space = DefaultHostExecutionSpace;
 
   INFO_MSG("Creating a sparse tensor with data to model");
@@ -83,7 +85,7 @@ void RunGcpSgdTest(const std::string &label, GCP_Sampling::type sampling_type,
   dims[1] = 3;
   dims[2] = 4;
 
-  SptensorT<host_exec_space> X(dims, 11);
+  SptensorT<ttb_real,host_exec_space> X(dims, 11);
   X.subscript(0, 0) = 0;
   X.subscript(0, 1) = 0;
   X.subscript(0, 2) = 0;
@@ -131,8 +133,8 @@ void RunGcpSgdTest(const std::string &label, GCP_Sampling::type sampling_type,
 
   GENTEN_EQ(X.nnz(), 11, "Data tensor has 11 nonzeroes");
 
-  Genten::DistTensorContext<exec_space> dtc;
-  SptensorT<exec_space> X_dev = dtc.distributeTensor(X);
+  Genten::DistTensorContext<ttb_real,exec_space> dtc;
+  SptensorT<ttb_real,exec_space> X_dev = dtc.distributeTensor(X);
   if (mttkrp_method == MTTKRP_Method::Perm) {
     X_dev.createPermutation();
   }
@@ -170,7 +172,7 @@ void RunGcpSgdTest(const std::string &label, GCP_Sampling::type sampling_type,
   ttb_real resNorm;
   Ktensor result(nNumComponents, dims.size(), dims);
   deep_copy(result, initialBasis);
-  KtensorT<exec_space> result_dev = dtc.exportFromRoot(result);
+  KtensorT<ttb_real,exec_space> result_dev = dtc.exportFromRoot(result);
   result_dev.setProcessorMap(pmap);
   PerfHistory history;
   EXPECT_NO_THROW({
@@ -199,6 +201,7 @@ void RunGcpSgdTest(const std::string &label, GCP_Sampling::type sampling_type,
 }
 
 TYPED_TEST(TestGcpSgdT, GCP_SGD) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   struct TestCase {
@@ -236,7 +239,7 @@ TYPED_TEST(TestGcpSgdT, GCP_SGD) {
 
   for (const auto &tc : test_cases) {
     if (tc.run) {
-      RunGcpSgdTest<exec_space>(tc.label, tc.sampling_type,
+      RunGcpSgdTest<ttb_real,exec_space>(tc.label, tc.sampling_type,
                                 tc.mttkrp_all_method, tc.mttkrp_method, tc.fuse,
                                 tc.fuse_sa, tc.loss_type);
     }

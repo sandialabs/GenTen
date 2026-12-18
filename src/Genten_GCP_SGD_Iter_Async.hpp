@@ -51,10 +51,10 @@ namespace Genten {
 
   namespace Impl {
 
-    template <typename ExecSpace, typename LossFunction, typename Stepper>
+    template <typename ExecSpace, typename LossFunction, typename Stepper, typename ttb_real>
     void gcp_sgd_iter_async_kernel(
-      const SptensorImpl<ExecSpace>& X,
-      const KtensorImpl<ExecSpace>& u,
+      const SptensorImpl<ttb_real,ExecSpace>& X,
+      const KtensorImpl<ttb_real,ExecSpace>& u,
       const LossFunction& f,
       const ttb_indx nsz,
       const ttb_indx nsnz,
@@ -198,16 +198,17 @@ namespace Genten {
 
     template <typename ExecSpace, typename LossFunction>
     class GCP_SGD_Iter_Async :
-      public GCP_SGD_Iter<SptensorT<ExecSpace>, LossFunction> {
+      public GCP_SGD_Iter<SptensorT<typename LossFunction::value_type,ExecSpace>, LossFunction> {
     public:
+      typedef typename LossFunction::value_type ttb_real;
 
-      GCP_SGD_Iter_Async(const KtensorT<ExecSpace>& u0,
-                         const StreamingHistory<ExecSpace>& hist,
+      GCP_SGD_Iter_Async(const KtensorT<ttb_real,ExecSpace>& u0,
+                         const StreamingHistory<ttb_real,ExecSpace>& hist,
                          const ttb_real penalty,
                          const ttb_indx mode_beg,
                          const ttb_indx mode_end,
                          const AlgParams& algParams) :
-        GCP_SGD_Iter<SptensorT<ExecSpace>, LossFunction>(
+        GCP_SGD_Iter<SptensorT<ttb_real,ExecSpace>, LossFunction>(
           u0, hist, penalty, mode_beg, mode_end, algParams)
       {
         if (u0.getProcessorMap() != nullptr &&
@@ -217,9 +218,9 @@ namespace Genten {
 
       virtual ~GCP_SGD_Iter_Async() {}
 
-      virtual void run(SptensorT<ExecSpace>& X,
+      virtual void run(SptensorT<ttb_real,ExecSpace>& X,
                        const LossFunction& loss_func,
-                       Sampler<SptensorT<ExecSpace>,LossFunction>& sampler,
+                       Sampler<SptensorT<ttb_real,ExecSpace>,LossFunction>& sampler,
                        GCP_SGD_Step<ExecSpace,LossFunction>& stepper,
                        ttb_indx& total_iters)
       {

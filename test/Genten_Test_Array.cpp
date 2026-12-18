@@ -48,28 +48,39 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace> struct TestArrayT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestArrayT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestArrayT, genten_test_types);
 
-TEST(TestArray, EmptyConstructor) {
+template <typename Config> struct TestArray : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+};
+
+TYPED_TEST_SUITE(TestArray, genten_scalar_test_types);
+
+TYPED_TEST(TestArray, EmptyConstructor) {
+  GENTEN_TEST_TYPES;
   Array arr;
   ASSERT_TRUE(arr.empty());
 }
 
-TEST(TestArray, ArrayWithLengthOfZero) {
+TYPED_TEST(TestArray, ArrayWithLengthOfZero) {
+  GENTEN_TEST_TYPES;
   Array arr(0);
   ASSERT_TRUE(arr.empty());
 }
 
-TEST(TestArray, ArrayWithSpecifiedLength) {
+TYPED_TEST(TestArray, ArrayWithSpecifiedLength) {
+  GENTEN_TEST_TYPES;
   Array arr(5);
   ASSERT_EQ(arr.size(), 5);
 }
 
-TEST(TestArray, ArrayWithShadowing) {
+TYPED_TEST(TestArray, ArrayWithShadowing) {
+  GENTEN_TEST_TYPES;
   // arr = [ 0 1 2 3 4 ] SHADOW
   ttb_real arr_data[]{0, 1, 2, 3, 4};
   Array arr(5, arr_data);
@@ -83,7 +94,8 @@ TEST(TestArray, ArrayWithShadowing) {
   ASSERT_EQ(arr[0], -5);
 }
 
-TEST(TestArray, ArrayWithoutShadowing) {
+TYPED_TEST(TestArray, ArrayWithoutShadowing) {
+  GENTEN_TEST_TYPES;
   ttb_real *arr_data = (ttb_real *)malloc(5 * sizeof(ttb_real));
   for (int i = 0; i < 5; i++) {
     arr_data[i] = i;
@@ -99,7 +111,8 @@ TEST(TestArray, ArrayWithoutShadowing) {
   }
 }
 
-TEST(TestArray, CopyConstructor) {
+TYPED_TEST(TestArray, CopyConstructor) {
+  GENTEN_TEST_TYPES;
   ttb_real arr_data[]{0, 1, 2, 3, 4};
   Array arr(5, arr_data);
   Array new_arr(arr.size());
@@ -110,7 +123,8 @@ TEST(TestArray, CopyConstructor) {
   ASSERT_NE(new_arr[0], arr[0]);
 }
 
-TEST(TestArray, Destructor) {
+TYPED_TEST(TestArray, Destructor) {
+  GENTEN_TEST_TYPES;
   ttb_real *arr_data = (ttb_real *)malloc(5 * sizeof(ttb_real));
   for (int i = 0; i < 5; i++) {
     arr_data[i] = i;
@@ -123,7 +137,8 @@ TEST(TestArray, Destructor) {
   free(arr_data);
 }
 
-TEST(TestArray, ResizingShadowdArray) {
+TYPED_TEST(TestArray, ResizingShadowdArray) {
+  GENTEN_TEST_TYPES;
   ttb_real arr_data[]{0, 1, 2, 3, 4};
   Array arr(5, arr_data);
 
@@ -131,7 +146,8 @@ TEST(TestArray, ResizingShadowdArray) {
   ASSERT_EQ(arr.size(), 3);
 }
 
-TEST(TestArray, AssignmentOperatorArray) {
+TYPED_TEST(TestArray, AssignmentOperatorArray) {
+  GENTEN_TEST_TYPES;
   ttb_real arr_data_lhs[]{0, 1, 2, 3, 4};
   Array arr_lhs(5, arr_data_lhs);
   ASSERT_EQ(arr_lhs.size(), 5);
@@ -143,21 +159,23 @@ TEST(TestArray, AssignmentOperatorArray) {
   ASSERT_EQ(arr_lhs, arr_rhs);
 }
 
-TEST(TestArray, AssignmentOperatorScalar) {
+TYPED_TEST(TestArray, AssignmentOperatorScalar) {
+  GENTEN_TEST_TYPES;
   Array arr(5, 0.0);
   ASSERT_EQ(arr.size(), 5);
   for (ttb_indx i = 0; i < arr.size(); ++i) {
-    ASSERT_FLOAT_EQ(arr[i], 0.0);
+    GENTEN_ASSERT_REAL_EQ(arr[i], 0.0);
   }
 
   arr = 0.5;
   ASSERT_EQ(arr.size(), 5);
   for (ttb_indx i = 0; i < arr.size(); ++i) {
-    ASSERT_FLOAT_EQ(arr[i], 0.5);
+    GENTEN_ASSERT_REAL_EQ(arr[i], 0.5);
   }
 }
 
-TEST(TestArray, Reset) {
+TYPED_TEST(TestArray, Reset) {
+  GENTEN_TEST_TYPES;
   ttb_real arr_data[]{0, 1, 2, 3, 4};
   Array arr(5, arr_data);
   ASSERT_EQ(arr.size(), 5);
@@ -165,7 +183,7 @@ TEST(TestArray, Reset) {
   arr = Array(3, 0.5);
   ASSERT_EQ(arr.size(), 3);
   for (ttb_indx i = 0; i < arr.size(); ++i) {
-    ASSERT_FLOAT_EQ(arr[i], 0.5);
+    GENTEN_ASSERT_REAL_EQ(arr[i], 0.5);
   }
 
   arr = Array(0, 0.0);
@@ -173,7 +191,8 @@ TEST(TestArray, Reset) {
   ASSERT_EQ(arr.size(), 0);
 }
 
-TEST(TestArray, OperatorSubscriptConst) {
+TYPED_TEST(TestArray, OperatorSubscriptConst) {
+  GENTEN_TEST_TYPES;
   ttb_real arr_data[]{0, 1, 2, 3, 4};
   Array arr(5, arr_data);
 
@@ -184,33 +203,36 @@ TEST(TestArray, OperatorSubscriptConst) {
   }
 }
 
-TEST(TestArray, OperatorSubscriptNonConst) {
+TYPED_TEST(TestArray, OperatorSubscriptNonConst) {
+  GENTEN_TEST_TYPES;
   Array arr(5);
   for (int i = 0; i < 5; ++i) {
     arr[i] = static_cast<ttb_real>(i);
   }
 
   for (int i = 0; i < 5; ++i) {
-    ASSERT_FLOAT_EQ(arr[i], static_cast<ttb_real>(i));
+    GENTEN_ASSERT_REAL_EQ(arr[i], static_cast<ttb_real>(i));
   }
 }
 
 TYPED_TEST(TestArrayT, NormTwo) {
+  GENTEN_TEST_TYPES;
   Array arr(5);
   ttb_real ans = 0.0;
   for (int i = 0; i < 5; i++) {
     arr[i] = i / 11.0;
     ans += (i / 11.0) * (i / 11.0);
   }
-  ans = sqrt(ans);
+  ans = std::sqrt(ans);
 
   using exec_space = typename TestFixture::exec_space;
-  ArrayT<exec_space> arr_dev = create_mirror_view(exec_space(), arr);
+  ArrayT<ttb_real,exec_space> arr_dev = create_mirror_view(exec_space(), arr);
   deep_copy(arr_dev, arr);
-  ASSERT_FLOAT_EQ(arr_dev.norm(NormTwo), ans);
+  GENTEN_ASSERT_REAL_EQ(arr_dev.norm(NormTwo), ans);
 }
 
 TYPED_TEST(TestArrayT, NormOne) {
+  GENTEN_TEST_TYPES;
   Array arr(5);
   ttb_real ans = 0.0;
   for (int i = 0; i < 5; i++) {
@@ -219,12 +241,13 @@ TYPED_TEST(TestArrayT, NormOne) {
   }
 
   using exec_space = typename TestFixture::exec_space;
-  ArrayT<exec_space> arr_dev = create_mirror_view(exec_space(), arr);
+  ArrayT<ttb_real,exec_space> arr_dev = create_mirror_view(exec_space(), arr);
   deep_copy(arr_dev, arr);
-  ASSERT_FLOAT_EQ(arr_dev.norm(NormOne), ans);
+  GENTEN_ASSERT_REAL_EQ(arr_dev.norm(NormOne), ans);
 }
 
-TEST(TestArray, NormInf) {
+TYPED_TEST(TestArray, NormInf) {
+  GENTEN_TEST_TYPES;
   Array arr(5);
   ttb_real ans = 0.0;
   for (int i = 0; i < 5; i++) {
@@ -234,10 +257,11 @@ TEST(TestArray, NormInf) {
 
   ans = 4.0 / 11.0;
 
-  ASSERT_FLOAT_EQ(arr.norm(NormInf), ans);
+  GENTEN_ASSERT_REAL_EQ(arr.norm(NormInf), ans);
 }
 
-TEST(TestArray, NNZ) {
+TYPED_TEST(TestArray, NNZ) {
+  GENTEN_TEST_TYPES;
   Array arr(5);
   for (int i = 0; i < 5; i++) {
     arr[i] = pow(-1.0, i) * i / 11.0;
@@ -246,7 +270,8 @@ TEST(TestArray, NNZ) {
   ASSERT_EQ(arr.nnz(), 4);
 }
 
-TEST(TestArray, Dot) {
+TYPED_TEST(TestArray, Dot) {
+  GENTEN_TEST_TYPES;
   Array arr_a(5);
   for (int i = 0; i < 5; i++) {
     arr_a[i] = pow(-1.0, i) * i / 11.0;
@@ -259,162 +284,179 @@ TEST(TestArray, Dot) {
     ans += 2.0 * arr_a[i];
   }
 
-  ASSERT_FLOAT_EQ(arr_a.dot(arr_b), ans);
+  GENTEN_ASSERT_REAL_EQ(arr_a.dot(arr_b), ans);
 }
 
-TEST(TestArray, Equal) {
+TYPED_TEST(TestArray, Equal) {
+  GENTEN_TEST_TYPES;
   Array arr_a(5);
   for (int i = 0; i < 5; i++) {
     arr_a[i] = pow(-1.0, i) * i / 11.0;
   }
 
   Array arr_b(5, 2.0);
-  ASSERT_FALSE(arr_b.isEqual(arr_a, MACHINE_EPSILON));
+  ASSERT_FALSE(arr_b.isEqual(arr_a, std::numeric_limits<ttb_real>::epsilon()));
 
   Array arr_c = arr_a;
-  ASSERT_TRUE(arr_c.isEqual(arr_a, MACHINE_EPSILON));
+  ASSERT_TRUE(arr_c.isEqual(arr_a, std::numeric_limits<ttb_real>::epsilon()));
 }
 
-TEST(TestArray, Times) {
+TYPED_TEST(TestArray, Times) {
+  GENTEN_TEST_TYPES;
   Array arr_a(5, 2.5);
   arr_a.times(3.0);
   Array arr_answ(arr_a.size(), 7.5);
-  ASSERT_TRUE(arr_a.isEqual(arr_answ, MACHINE_EPSILON));
+  ASSERT_TRUE(arr_a.isEqual(arr_answ, std::numeric_limits<ttb_real>::epsilon()));
 }
 
-TEST(TestArray, Invert) {
+TYPED_TEST(TestArray, Invert) {
+  GENTEN_TEST_TYPES;
   Array arr_a(5, 7.5);
   arr_a.invert(9.375);
   Array arr_answ(arr_a.size(), 1.25);
-  ASSERT_TRUE(arr_a.isEqual(arr_answ, MACHINE_EPSILON));
+  ASSERT_TRUE(arr_a.isEqual(arr_answ, std::numeric_limits<ttb_real>::epsilon()));
 }
 
-TEST(TestArray, Shift) {
+TYPED_TEST(TestArray, Shift) {
+  GENTEN_TEST_TYPES;
   Array arr_a(5, 1.25);
   arr_a.shift(3.0);
   Array arr_answ(5, 4.25);
-  ASSERT_TRUE(arr_a.isEqual(arr_answ, MACHINE_EPSILON));
+  ASSERT_TRUE(arr_a.isEqual(arr_answ, std::numeric_limits<ttb_real>::epsilon()));
 }
 
-TEST(TestArray, Power) {
+TYPED_TEST(TestArray, Power) {
+  GENTEN_TEST_TYPES;
   Array arr_a(5, 4.25);
   arr_a.power(2.0);
   Array arr_answ(5, 18.0625);
-  ASSERT_TRUE(arr_a.isEqual(arr_answ, MACHINE_EPSILON));
+  ASSERT_TRUE(arr_a.isEqual(arr_answ, std::numeric_limits<ttb_real>::epsilon()));
 }
 
-TEST(TestArray, TimesArray) {
+TYPED_TEST(TestArray, TimesArray) {
+  GENTEN_TEST_TYPES;
   Array arr_a(5, 18.0625);
   Array arr_b(5, 2.5);
   arr_a.times(3.0, arr_b);
   Array arr_answ(5, 7.5);
-  ASSERT_TRUE(arr_a.isEqual(arr_answ, MACHINE_EPSILON));
+  ASSERT_TRUE(arr_a.isEqual(arr_answ, std::numeric_limits<ttb_real>::epsilon()));
 }
 
-TEST(TestArray, InvertArray) {
+TYPED_TEST(TestArray, InvertArray) {
+  GENTEN_TEST_TYPES;
   Array arr_a(5, 7.5);
   Array arr_b = arr_a;
   arr_a.invert(9.375, arr_b);
   Array arr_answ(5, 1.25);
-  ASSERT_TRUE(arr_a.isEqual(arr_answ, MACHINE_EPSILON));
+  ASSERT_TRUE(arr_a.isEqual(arr_answ, std::numeric_limits<ttb_real>::epsilon()));
 }
 
-TEST(TestArray, ShiftArray) {
+TYPED_TEST(TestArray, ShiftArray) {
+  GENTEN_TEST_TYPES;
   Array arr_a(5, 1.25);
   Array arr_b = arr_a;
   arr_a.shift(3.0, arr_b);
   Array arr_answ(5, 4.25);
-  ASSERT_TRUE(arr_a.isEqual(arr_answ, MACHINE_EPSILON));
+  ASSERT_TRUE(arr_a.isEqual(arr_answ, std::numeric_limits<ttb_real>::epsilon()));
 }
 
-TEST(TestArray, PowerArray) {
+TYPED_TEST(TestArray, PowerArray) {
+  GENTEN_TEST_TYPES;
   Array arr_a(5, 4.25);
   Array arr_b = arr_a;
   arr_a.power(2.0, arr_b);
   Array arr_answ(5, 18.0625);
-  ASSERT_TRUE(arr_a.isEqual(arr_answ, MACHINE_EPSILON));
+  ASSERT_TRUE(arr_a.isEqual(arr_answ, std::numeric_limits<ttb_real>::epsilon()));
 }
 
-TEST(TestArray, PlusArray) {
+TYPED_TEST(TestArray, PlusArray) {
+  GENTEN_TEST_TYPES;
   Array arr_a(5, 2.3);
   Array arr_b(5, 2.5);
   arr_a.plus(arr_b);
   Array arr_answ(5, 4.8);
-  ASSERT_TRUE(arr_a.isEqual(arr_answ, MACHINE_EPSILON));
+  ASSERT_TRUE(arr_a.isEqual(arr_answ, std::numeric_limits<ttb_real>::epsilon()));
 }
 
-TEST(TestArray, MinusArray) {
+TYPED_TEST(TestArray, MinusArray) {
+  GENTEN_TEST_TYPES;
   Array arr_a(5, 2.3);
   Array arr_b(5, 2.5);
   arr_a.minus(arr_b);
   Array arr_answ(5, -0.2);
-  ASSERT_TRUE(arr_a.isEqual(arr_answ, MACHINE_EPSILON));
+  ASSERT_TRUE(arr_a.isEqual(arr_answ, std::numeric_limits<ttb_real>::epsilon()));
 }
 
 TYPED_TEST(TestArrayT, TimesArray) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   Array arr_a(5, 2.3);
-  ArrayT<exec_space> arr_a_dev = create_mirror_view(exec_space(), arr_a);
+  ArrayT<ttb_real,exec_space> arr_a_dev = create_mirror_view(exec_space(), arr_a);
   deep_copy(arr_a_dev, arr_a);
 
   Array arr_b(5, 2.5);
-  ArrayT<exec_space> arr_b_dev = create_mirror_view(exec_space(), arr_b);
+  ArrayT<ttb_real,exec_space> arr_b_dev = create_mirror_view(exec_space(), arr_b);
   deep_copy(arr_b_dev, arr_b);
 
   arr_a_dev.times(arr_b_dev);
   deep_copy(arr_a, arr_a_dev);
 
   Array arr_answ(5, 5.75);
-  ASSERT_TRUE(arr_a.isEqual(arr_answ, MACHINE_EPSILON));
+  ASSERT_TRUE(arr_a.isEqual(arr_answ, std::numeric_limits<ttb_real>::epsilon()));
 }
 
-TEST(TestArray, Divide) {
+TYPED_TEST(TestArray, Divide) {
+  GENTEN_TEST_TYPES;
   Array arr_a(5, 2.3);
   Array arr_b(5, 2.5);
   arr_a.divide(arr_b);
   Array arr_answ(5, 0.92);
-  ASSERT_TRUE(arr_a.isEqual(arr_answ, MACHINE_EPSILON));
+  ASSERT_TRUE(arr_a.isEqual(arr_answ, std::numeric_limits<ttb_real>::epsilon()));
 }
 
-TEST(TestArray, ArrayEqualsArrayPlusArray) {
+TYPED_TEST(TestArray, ArrayEqualsArrayPlusArray) {
+  GENTEN_TEST_TYPES;
   Array arr_a(5, 2.3);
   Array arr_b(5, 2.5);
   Array arr_c(5);
 
   arr_c.plus(arr_a, arr_b);
   Array arr_answ(5, 4.8);
-  ASSERT_TRUE(arr_c.isEqual(arr_answ, MACHINE_EPSILON));
+  ASSERT_TRUE(arr_c.isEqual(arr_answ, std::numeric_limits<ttb_real>::epsilon()));
 }
 
-TEST(TestArray, ArrayEqualsArrayMinusArray) {
+TYPED_TEST(TestArray, ArrayEqualsArrayMinusArray) {
+  GENTEN_TEST_TYPES;
   Array arr_a(5, 2.3);
   Array arr_b(5, 2.5);
   Array arr_c(5);
 
   arr_c.minus(arr_a, arr_b);
   Array arr_answ(5, -0.2);
-  ASSERT_TRUE(arr_c.isEqual(arr_answ, MACHINE_EPSILON));
+  ASSERT_TRUE(arr_c.isEqual(arr_answ, std::numeric_limits<ttb_real>::epsilon()));
 }
 
-TEST(TestArray, ArrayEqualsArrayTimesArray) {
+TYPED_TEST(TestArray, ArrayEqualsArrayTimesArray) {
+  GENTEN_TEST_TYPES;
   Array arr_a(5, 2.3);
   Array arr_b(5, 2.5);
   Array arr_c(5);
 
   arr_c.times(arr_a, arr_b);
   Array arr_answ(5, 5.75);
-  ASSERT_TRUE(arr_c.isEqual(arr_answ, MACHINE_EPSILON));
+  ASSERT_TRUE(arr_c.isEqual(arr_answ, std::numeric_limits<ttb_real>::epsilon()));
 }
 
-TEST(TestArray, ArrayEqualsArrayDivideArray) {
+TYPED_TEST(TestArray, ArrayEqualsArrayDivideArray) {
+  GENTEN_TEST_TYPES;
   Array arr_a(5, 2.3);
   Array arr_b(5, 2.5);
   Array arr_c(5);
 
   arr_c.divide(arr_a, arr_b);
   Array arr_answ(5, 0.92);
-  ASSERT_TRUE(arr_c.isEqual(arr_answ, MACHINE_EPSILON));
+  ASSERT_TRUE(arr_c.isEqual(arr_answ, std::numeric_limits<ttb_real>::epsilon()));
 }
 
 } // namespace UnitTests

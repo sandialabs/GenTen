@@ -49,11 +49,11 @@ void matlab_driver(int nlhs, mxArray *plhs[],
                    int nrhs, const mxArray *prhs[],
                    Genten::AlgParams& algParams)
 {
-  typedef Genten::SptensorT<ExecSpace> Sptensor_type;
-  typedef Genten::KtensorT<ExecSpace> Ktensor_type;
-  typedef Genten::FacMatrixT<ExecSpace> FacMatrix_type;
+  typedef Genten::SptensorT<ttb_real,ExecSpace> Sptensor_type;
+  typedef Genten::KtensorT<ttb_real,ExecSpace> Ktensor_type;
+  typedef Genten::FacMatrixT<ttb_real,ExecSpace> FacMatrix_type;
 
-  algParams.fixup<ExecSpace>(std::cout);
+  algParams.template fixup<ttb_real,ExecSpace>(std::cout);
 
   Sptensor_type X = mxGetSptensor<ExecSpace>(prhs[0]);
   const Ktensor_type u = mxGetKtensor<ExecSpace>(prhs[1]);

@@ -65,27 +65,27 @@ namespace Impl {
 
 // HessVec kernel for Sptensor for all modes simultaneously
 // Because of problems with ScatterView, doesn't work on the GPU
-template <int Dupl, int Cont, typename ExecSpace>
+template <typename ttb_real, int Dupl, int Cont, typename ExecSpace>
 struct HessVec_Kernel {
-  const SptensorImpl<ExecSpace> XX;
-  const KtensorImpl<ExecSpace> aa;
-  const KtensorImpl<ExecSpace> vv;
-  const KtensorImpl<ExecSpace> uu;
+  const SptensorImpl<ttb_real,ExecSpace> XX;
+  const KtensorImpl<ttb_real,ExecSpace> aa;
+  const KtensorImpl<ttb_real,ExecSpace> vv;
+  const KtensorImpl<ttb_real,ExecSpace> uu;
   const AlgParams algParams;
 
-  HessVec_Kernel(const SptensorImpl<ExecSpace>& X_,
-                 const KtensorImpl<ExecSpace>& a_,
-                 const KtensorImpl<ExecSpace>& v_,
-                 const KtensorImpl<ExecSpace>& u_,
+  HessVec_Kernel(const SptensorImpl<ttb_real,ExecSpace>& X_,
+                 const KtensorImpl<ttb_real,ExecSpace>& a_,
+                 const KtensorImpl<ttb_real,ExecSpace>& v_,
+                 const KtensorImpl<ttb_real,ExecSpace>& u_,
                  const AlgParams& algParams_) :
     XX(X_), aa(a_), vv(v_), uu(u_), algParams(algParams_) {}
 
   template <unsigned FBS, unsigned VS>
   void run() const {
-    const SptensorImpl<ExecSpace> X = XX;
-    const KtensorImpl<ExecSpace> a = aa;
-    const KtensorImpl<ExecSpace> v = vv;
-    const KtensorImpl<ExecSpace> u = uu;
+    const SptensorImpl<ttb_real,ExecSpace> X = XX;
+    const KtensorImpl<ttb_real,ExecSpace> a = aa;
+    const KtensorImpl<ttb_real,ExecSpace> v = vv;
+    const KtensorImpl<ttb_real,ExecSpace> u = uu;
 
     u.setMatrices(0.0);
 
@@ -202,29 +202,29 @@ struct HessVec_Kernel {
 #if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) || defined(KOKKOS_ENABLE_SYCL)
 // Specialization for Cuda, HIP or SYCL that always uses atomics and doesn't call
 // mttkrp_all_kernel, which won't run on the GPU
-template <int Dupl, int Cont>
-struct HessVec_Kernel<Dupl, Cont, Kokkos_GPU_Space> {
+template <typename ttb_real, int Dupl, int Cont>
+struct HessVec_Kernel<ttb_real,Dupl, Cont, Kokkos_GPU_Space> {
   typedef Kokkos_GPU_Space ExecSpace;
 
-  const SptensorImpl<ExecSpace> XX;
-  const KtensorImpl<ExecSpace> aa;
-  const KtensorImpl<ExecSpace> vv;
-  const KtensorImpl<ExecSpace> uu;
+  const SptensorImpl<ttb_real,ExecSpace> XX;
+  const KtensorImpl<ttb_real,ExecSpace> aa;
+  const KtensorImpl<ttb_real,ExecSpace> vv;
+  const KtensorImpl<ttb_real,ExecSpace> uu;
   const AlgParams algParams;
 
-  HessVec_Kernel(const SptensorImpl<ExecSpace>& X_,
-                 const KtensorImpl<ExecSpace>& a_,
-                 const KtensorImpl<ExecSpace>& v_,
-                 const KtensorImpl<ExecSpace>& u_,
+  HessVec_Kernel(const SptensorImpl<ttb_real,ExecSpace>& X_,
+                 const KtensorImpl<ttb_real,ExecSpace>& a_,
+                 const KtensorImpl<ttb_real,ExecSpace>& v_,
+                 const KtensorImpl<ttb_real,ExecSpace>& u_,
                  const AlgParams& algParams_) :
     XX(X_), aa(a_), vv(v_), uu(u_), algParams(algParams_) {}
 
   template <unsigned FBS, unsigned VS>
   void run() const {
-    const SptensorImpl<ExecSpace> X = XX;
-    const KtensorImpl<ExecSpace> a = aa;
-    const KtensorImpl<ExecSpace> v = vv;
-    const KtensorImpl<ExecSpace> u = uu;
+    const SptensorImpl<ttb_real,ExecSpace> X = XX;
+    const KtensorImpl<ttb_real,ExecSpace> a = aa;
+    const KtensorImpl<ttb_real,ExecSpace> v = vv;
+    const KtensorImpl<ttb_real,ExecSpace> u = uu;
 
     if (algParams.mttkrp_all_method != MTTKRP_All_Method::Atomic)
       Genten::error("MTTKRP-All method must be atomic on Cuda, HIP or SYCL!");
@@ -302,27 +302,27 @@ struct HessVec_Kernel<Dupl, Cont, Kokkos_GPU_Space> {
 #endif
 
 // HessVec permutation-based kernel for Sptensor for all modes simultaneously
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 struct HessVec_PermKernel {
-  const SptensorImpl<ExecSpace> XX;
-  const KtensorImpl<ExecSpace> aa;
-  const KtensorImpl<ExecSpace> vv;
-  const KtensorImpl<ExecSpace> uu;
+  const SptensorImpl<ttb_real,ExecSpace> XX;
+  const KtensorImpl<ttb_real,ExecSpace> aa;
+  const KtensorImpl<ttb_real,ExecSpace> vv;
+  const KtensorImpl<ttb_real,ExecSpace> uu;
   const AlgParams algParams;
 
-  HessVec_PermKernel(const SptensorImpl<ExecSpace>& X_,
-                     const KtensorImpl<ExecSpace>& a_,
-                     const KtensorImpl<ExecSpace>& v_,
-                     const KtensorImpl<ExecSpace>& u_,
+  HessVec_PermKernel(const SptensorImpl<ttb_real,ExecSpace>& X_,
+                     const KtensorImpl<ttb_real,ExecSpace>& a_,
+                     const KtensorImpl<ttb_real,ExecSpace>& v_,
+                     const KtensorImpl<ttb_real,ExecSpace>& u_,
                      const AlgParams& algParams_) :
     XX(X_), aa(a_), vv(v_), uu(u_), algParams(algParams_) {}
 
   template <unsigned FBS, unsigned VS>
   void run() const {
-    const SptensorImpl<ExecSpace> X = XX;
-    const KtensorImpl<ExecSpace> a = aa;
-    const KtensorImpl<ExecSpace> v = vv;
-    const KtensorImpl<ExecSpace> u = uu;
+    const SptensorImpl<ttb_real,ExecSpace> X = XX;
+    const KtensorImpl<ttb_real,ExecSpace> a = aa;
+    const KtensorImpl<ttb_real,ExecSpace> v = vv;
+    const KtensorImpl<ttb_real,ExecSpace> u = uu;
 
     u.setMatrices(0.0);
 
@@ -428,27 +428,27 @@ struct HessVec_PermKernel {
 
 // This is a very poor implementation of hess_vec for dense tensors, using
 // the same (bad) parallelism strategy as for dense MTTKRP
-template <typename ExecSpace, typename Layout>
+template <typename ttb_real, typename ExecSpace, typename Layout>
 struct HessVec_Dense_Kernel {
-  const TensorImpl<ExecSpace,Layout> XX;
-  const KtensorImpl<ExecSpace> aa;
-  const KtensorImpl<ExecSpace> vv;
-  const KtensorImpl<ExecSpace> uu;
+  const TensorImpl<ttb_real,ExecSpace,Layout> XX;
+  const KtensorImpl<ttb_real,ExecSpace> aa;
+  const KtensorImpl<ttb_real,ExecSpace> vv;
+  const KtensorImpl<ttb_real,ExecSpace> uu;
   const AlgParams algParams;
 
-  HessVec_Dense_Kernel(const TensorImpl<ExecSpace,Layout>& X_,
-                       const KtensorImpl<ExecSpace>& a_,
-                       const KtensorImpl<ExecSpace>& v_,
-                       const KtensorImpl<ExecSpace>& u_,
+  HessVec_Dense_Kernel(const TensorImpl<ttb_real,ExecSpace,Layout>& X_,
+                       const KtensorImpl<ttb_real,ExecSpace>& a_,
+                       const KtensorImpl<ttb_real,ExecSpace>& v_,
+                       const KtensorImpl<ttb_real,ExecSpace>& u_,
                        const AlgParams& algParams_) :
     XX(X_), aa(a_), vv(v_), uu(u_), algParams(algParams_) {}
 
   template <unsigned FBS, unsigned VS>
   void run() const {
-    const TensorImpl<ExecSpace,Layout> X = XX;
-    const KtensorImpl<ExecSpace> a = aa;
-    const KtensorImpl<ExecSpace> v = vv;
-    const KtensorImpl<ExecSpace> u = uu;
+    const TensorImpl<ttb_real,ExecSpace,Layout> X = XX;
+    const KtensorImpl<ttb_real,ExecSpace> a = aa;
+    const KtensorImpl<ttb_real,ExecSpace> v = vv;
+    const KtensorImpl<ttb_real,ExecSpace> u = uu;
 
     typedef Kokkos::TeamPolicy<ExecSpace> Policy;
     typedef typename Policy::member_type TeamMember;
@@ -490,7 +490,7 @@ struct HessVec_Dense_Kernel {
           // Work around internal-compiler errors in recent Intel compilers
           unsigned nd_ = nd;
           unsigned k_ = k;
-          TensorImpl<ExecSpace,Layout> X_ = X;
+          TensorImpl<ttb_real,ExecSpace,Layout> X_ = X;
 
           // Initialize our subscript array for row i of mode n
           Kokkos::single(Kokkos::PerThread(team), [&]()
@@ -545,10 +545,10 @@ struct HessVec_Dense_Kernel {
 
 // This computes the ktensor-only contribution to the Hessian, which
 // doesn't depend on the tensor
-template <typename ExecSpace>
-void hess_vec_ktensor_term(const KtensorImpl<ExecSpace>& a,
-                           const KtensorImpl<ExecSpace>& v,
-                           const KtensorImpl<ExecSpace>& u,
+template <typename ttb_real, typename ExecSpace>
+void hess_vec_ktensor_term(const KtensorImpl<ttb_real,ExecSpace>& a,
+                           const KtensorImpl<ttb_real,ExecSpace>& v,
+                           const KtensorImpl<ttb_real,ExecSpace>& u,
                            const AlgParams& algParams)
 {
 #ifdef HAVE_CALIPER
@@ -559,7 +559,7 @@ void hess_vec_ktensor_term(const KtensorImpl<ExecSpace>& a,
   const ttb_indx nc = a.ncomponents();     // Number of components
   const ttb_indx nd = a.ndims();           // Number of dimensions
   IndxArrayT<ExecSpace> nrow(nd, nc);
-  FacMatArrayT<ExecSpace> Z(nd, nrow, nc), W(nd, nrow, nc);
+  FacMatArrayT<ttb_real,ExecSpace> Z(nd, nrow, nc), W(nd, nrow, nc);
   for (unsigned n=0; n<nd; ++n) {
     Z[n].gramian(a[n], true); // full gram
     W[n].gemm(true, false, 1.0, a[n], v[n], 0.0);  // a[n]^T * v[n]
@@ -625,15 +625,15 @@ void hess_vec_ktensor_term(const KtensorImpl<ExecSpace>& a,
 
 }
 
-template <typename ExecSpace>
-void hess_vec(const SptensorT<ExecSpace>& X,
-              const KtensorT<ExecSpace>& a,
-              const KtensorT<ExecSpace>& v,
-              const KtensorT<ExecSpace>& u,
-              const KtensorT<ExecSpace>& a_overlap,
-              const KtensorT<ExecSpace>& v_overlap,
-              const KtensorT<ExecSpace>& u_overlap,
-              const DistKtensorUpdate<ExecSpace>& dku,
+template <typename ttb_real, typename ExecSpace>
+void hess_vec(const SptensorT<ttb_real,ExecSpace>& X,
+              const KtensorT<ttb_real,ExecSpace>& a,
+              const KtensorT<ttb_real,ExecSpace>& v,
+              const KtensorT<ttb_real,ExecSpace>& u,
+              const KtensorT<ttb_real,ExecSpace>& a_overlap,
+              const KtensorT<ttb_real,ExecSpace>& v_overlap,
+              const KtensorT<ttb_real,ExecSpace>& u_overlap,
+              const DistKtensorUpdate<ttb_real,ExecSpace>& dku,
               const AlgParams& algParams)
 {
 #ifdef HAVE_CALIPER
@@ -674,21 +674,21 @@ void hess_vec(const SptensorT<ExecSpace>& X,
     Genten::error("Single and duplicated hess-vec tensor methods are invalid on Cuda and HIP!");
 
   if (method == Hess_Vec_Tensor_Method::Single) {
-    Impl::HessVec_Kernel<ScatterNonDuplicated,ScatterNonAtomic,ExecSpace> kernel(X.impl(),a_overlap.impl(),v_overlap.impl(),u_overlap.impl(),algParams);
+    Impl::HessVec_Kernel<ttb_real,ScatterNonDuplicated,ScatterNonAtomic,ExecSpace> kernel(X.impl(),a_overlap.impl(),v_overlap.impl(),u_overlap.impl(),algParams);
     Impl::run_row_simd_kernel(kernel, nc);
   }
   else if (method == Hess_Vec_Tensor_Method::Atomic) {
-    Impl::HessVec_Kernel<ScatterNonDuplicated,ScatterAtomic,ExecSpace> kernel(X.impl(),a_overlap.impl(),v_overlap.impl(),u_overlap.impl(),algParams);
+    Impl::HessVec_Kernel<ttb_real,ScatterNonDuplicated,ScatterAtomic,ExecSpace> kernel(X.impl(),a_overlap.impl(),v_overlap.impl(),u_overlap.impl(),algParams);
     Impl::run_row_simd_kernel(kernel, nc);
   }
   else if (method == Hess_Vec_Tensor_Method::Duplicated) {
-    Impl::HessVec_Kernel<ScatterDuplicated,ScatterNonAtomic,ExecSpace> kernel(X.impl(),a_overlap.impl(),v_overlap.impl(),u_overlap.impl(),algParams);
+    Impl::HessVec_Kernel<ttb_real,ScatterDuplicated,ScatterNonAtomic,ExecSpace> kernel(X.impl(),a_overlap.impl(),v_overlap.impl(),u_overlap.impl(),algParams);
     Impl::run_row_simd_kernel(kernel, nc);
   }
   else if (method == Hess_Vec_Tensor_Method::Perm) {
     if (!X.havePerm())
       Genten::error("Perm hess-vec tensor method selected, but permutation array not computed!");
-    Impl::HessVec_PermKernel<ExecSpace> kernel(X.impl(),a_overlap.impl(),v_overlap.impl(),u_overlap.impl(),algParams);
+    Impl::HessVec_PermKernel<ttb_real,ExecSpace> kernel(X.impl(),a_overlap.impl(),v_overlap.impl(),u_overlap.impl(),algParams);
     Impl::run_row_simd_kernel(kernel, nc);
   }
   else
@@ -706,15 +706,15 @@ void hess_vec(const SptensorT<ExecSpace>& X,
   Impl::hess_vec_ktensor_term(a.impl(), v.impl(), u.impl(), algParams);
 }
 
-template <typename ExecSpace>
-void hess_vec(const TensorT<ExecSpace>& X,
-              const KtensorT<ExecSpace>& a,
-              const KtensorT<ExecSpace>& v,
-              const KtensorT<ExecSpace>& u,
-              const KtensorT<ExecSpace>& a_overlap,
-              const KtensorT<ExecSpace>& v_overlap,
-              const KtensorT<ExecSpace>& u_overlap,
-              const DistKtensorUpdate<ExecSpace>& dku,
+template <typename ttb_real, typename ExecSpace>
+void hess_vec(const TensorT<ttb_real,ExecSpace>& X,
+              const KtensorT<ttb_real,ExecSpace>& a,
+              const KtensorT<ttb_real,ExecSpace>& v,
+              const KtensorT<ttb_real,ExecSpace>& u,
+              const KtensorT<ttb_real,ExecSpace>& a_overlap,
+              const KtensorT<ttb_real,ExecSpace>& v_overlap,
+              const KtensorT<ttb_real,ExecSpace>& u_overlap,
+              const DistKtensorUpdate<ttb_real,ExecSpace>& dku,
               const AlgParams& algParams)
 {
   #ifdef HAVE_CALIPER
@@ -743,12 +743,12 @@ void hess_vec(const TensorT<ExecSpace>& X,
 
   // Compute first (tensor) term
   if (X.has_left_impl()) {
-    Impl::HessVec_Dense_Kernel<ExecSpace,Impl::TensorLayoutLeft> kernel(
+    Impl::HessVec_Dense_Kernel<ttb_real,ExecSpace,Impl::TensorLayoutLeft> kernel(
       X.left_impl(),a.impl(),v.impl(),u.impl(),algParams);
     Impl::run_row_simd_kernel(kernel, nc);
   }
   else {
-    Impl::HessVec_Dense_Kernel<ExecSpace,Impl::TensorLayoutRight> kernel(
+    Impl::HessVec_Dense_Kernel<ttb_real,ExecSpace,Impl::TensorLayoutRight> kernel(
       X.right_impl(),a.impl(),v.impl(),u.impl(),algParams);
    Impl::run_row_simd_kernel(kernel, nc);
   }
@@ -764,11 +764,11 @@ void hess_vec(const TensorT<ExecSpace>& X,
   Impl::hess_vec_ktensor_term(a.impl(), v.impl(), u.impl(), algParams);
 }
 
-template <typename TensorType>
+template <typename TensorType, typename ttb_real>
 void gauss_newton_hess_vec(const TensorType& X,
-                           const KtensorT<typename TensorType::exec_space>& ad,
-                           const KtensorT<typename TensorType::exec_space>& vd,
-                           const KtensorT<typename TensorType::exec_space>& ud,
+                           const KtensorT<ttb_real,typename TensorType::exec_space>& ad,
+                           const KtensorT<ttb_real,typename TensorType::exec_space>& vd,
+                           const KtensorT<ttb_real,typename TensorType::exec_space>& ud,
                            const AlgParams& algParams)
 {
   typedef typename TensorType::exec_space ExecSpace;
@@ -792,7 +792,7 @@ void gauss_newton_hess_vec(const TensorType& X,
   u.setMatrices(0.0);
 
   IndxArrayT<ExecSpace> nrow(nd, nc);
-  FacMatArrayT<ExecSpace> Z(nd, nrow, nc) , W(nd, nrow, nc);
+  FacMatArrayT<ttb_real,ExecSpace> Z(nd, nrow, nc) , W(nd, nrow, nc);
   for (unsigned n=0; n<nd; ++n) {
     Z[n].gramian(a[n], true); // full gram
     W[n].gemm(true, false, 1.0, a[n], v[n], 0.0);  // a[n]^T * v[n]
@@ -840,11 +840,11 @@ void gauss_newton_hess_vec(const TensorType& X,
   }
 }
 
-template <typename TensorType>
+template <typename TensorType, typename ttb_real>
 void blk_diag_prec_vec(const TensorType& X,
-                       const KtensorT<typename TensorType::exec_space>& a,
-                       const KtensorT<typename TensorType::exec_space>& v,
-                       const KtensorT<typename TensorType::exec_space>& u,
+                       const KtensorT<ttb_real,typename TensorType::exec_space>& a,
+                       const KtensorT<ttb_real,typename TensorType::exec_space>& v,
+                       const KtensorT<ttb_real,typename TensorType::exec_space>& u,
                        const AlgParams& algParams)
 {
   typedef typename TensorType::exec_space ExecSpace;
@@ -861,10 +861,10 @@ void blk_diag_prec_vec(const TensorType& X,
   gt_assert(u.isConsistent());
 
   IndxArrayT<ExecSpace> nrow(nd, nc);
-  FacMatArrayT<ExecSpace> Z(nd, nrow, nc);
+  FacMatArrayT<ttb_real,ExecSpace> Z(nd, nrow, nc);
   for (unsigned n=0; n<nd; ++n)
     Z[n].gramian(a[n], true); // full gram
-  FacMatrixT<ExecSpace> Gamma(nc,nc);
+  FacMatrixT<ttb_real,ExecSpace> Gamma(nc,nc);
 
   // Regularization term (this makes the approximation non-singular)
   const ttb_real lambda = algParams.penalty;
@@ -884,54 +884,54 @@ void blk_diag_prec_vec(const TensorType& X,
 
 }
 
-#define INST_MACRO(SPACE)                                               \
+#define INST_MACRO(SCALAR,SPACE)                                               \
   template                                                              \
-  void hess_vec(const SptensorT<SPACE>& X,                              \
-    const KtensorT<SPACE>& a,                                           \
-    const KtensorT<SPACE>& v,                                           \
-    const KtensorT<SPACE>& u,                                           \
-    const KtensorT<SPACE>& a_overlap,                                   \
-    const KtensorT<SPACE>& v_overlap,                                   \
-    const KtensorT<SPACE>& u_overlap,                                   \
-    const DistKtensorUpdate<SPACE>& dku,                                \
+  void hess_vec(const SptensorT<SCALAR,SPACE>& X,                              \
+    const KtensorT<SCALAR,SPACE>& a,                                           \
+    const KtensorT<SCALAR,SPACE>& v,                                           \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
+    const KtensorT<SCALAR,SPACE>& a_overlap,                                   \
+    const KtensorT<SCALAR,SPACE>& v_overlap,                                   \
+    const KtensorT<SCALAR,SPACE>& u_overlap,                                   \
+    const DistKtensorUpdate<SCALAR,SPACE>& dku,                                \
     const AlgParams& algParams);                                        \
                                                                         \
   template                                                              \
-  void hess_vec(const TensorT<SPACE>& X,                                \
-    const KtensorT<SPACE>& a,                                           \
-    const KtensorT<SPACE>& v,                                           \
-    const KtensorT<SPACE>& u,                                           \
-    const KtensorT<SPACE>& a_overlap,                                   \
-    const KtensorT<SPACE>& v_overlap,                                   \
-    const KtensorT<SPACE>& u_overlap,                                   \
-    const DistKtensorUpdate<SPACE>& dku,                                \
+  void hess_vec(const TensorT<SCALAR,SPACE>& X,                                \
+    const KtensorT<SCALAR,SPACE>& a,                                           \
+    const KtensorT<SCALAR,SPACE>& v,                                           \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
+    const KtensorT<SCALAR,SPACE>& a_overlap,                                   \
+    const KtensorT<SCALAR,SPACE>& v_overlap,                                   \
+    const KtensorT<SCALAR,SPACE>& u_overlap,                                   \
+    const DistKtensorUpdate<SCALAR,SPACE>& dku,                                \
     const AlgParams& algParams);                                        \
                                                                         \
   template                                                              \
-  void gauss_newton_hess_vec(const SptensorT<SPACE>& X,                 \
-    const KtensorT<SPACE>& a,                                           \
-    const KtensorT<SPACE>& v,                                           \
-    const KtensorT<SPACE>& u,                                           \
+  void gauss_newton_hess_vec(const SptensorT<SCALAR,SPACE>& X,                 \
+    const KtensorT<SCALAR,SPACE>& a,                                           \
+    const KtensorT<SCALAR,SPACE>& v,                                           \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const AlgParams& algParams);                                        \
                                                                         \
   template                                                              \
-  void gauss_newton_hess_vec(const TensorT<SPACE>& X,                   \
-    const KtensorT<SPACE>& a,                                           \
-    const KtensorT<SPACE>& v,                                           \
-    const KtensorT<SPACE>& u,                                           \
+  void gauss_newton_hess_vec(const TensorT<SCALAR,SPACE>& X,                   \
+    const KtensorT<SCALAR,SPACE>& a,                                           \
+    const KtensorT<SCALAR,SPACE>& v,                                           \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const AlgParams& algParams);                                        \
                                                                         \
   template                                                              \
-  void blk_diag_prec_vec(const SptensorT<SPACE>& X,                     \
-    const KtensorT<SPACE>& a,                                           \
-    const KtensorT<SPACE>& v,                                           \
-    const KtensorT<SPACE>& u,                                           \
+  void blk_diag_prec_vec(const SptensorT<SCALAR,SPACE>& X,                     \
+    const KtensorT<SCALAR,SPACE>& a,                                           \
+    const KtensorT<SCALAR,SPACE>& v,                                           \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const AlgParams& algParams);                                        \
                                                                         \
   template                                                              \
-  void blk_diag_prec_vec(const TensorT<SPACE>& X,                       \
-    const KtensorT<SPACE>& a,                                           \
-    const KtensorT<SPACE>& v,                                           \
-    const KtensorT<SPACE>& u,                                           \
+  void blk_diag_prec_vec(const TensorT<SCALAR,SPACE>& X,                       \
+    const KtensorT<SCALAR,SPACE>& a,                                           \
+    const KtensorT<SCALAR,SPACE>& v,                                           \
+    const KtensorT<SCALAR,SPACE>& u,                                           \
     const AlgParams& algParams);
 GENTEN_INST(INST_MACRO)

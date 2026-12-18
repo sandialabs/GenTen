@@ -51,13 +51,13 @@ namespace Genten {
   class RolBoundConstraint {};
 
   //! Implementation of ROL::BoundConstraint using RolKokkosVector
-  template <typename ExecSpace>
-  class RolBoundConstraint< RolKokkosVector<ExecSpace> > :
+  template <typename ttb_real, typename ExecSpace>
+  class RolBoundConstraint< RolKokkosVector<ttb_real,ExecSpace> > :
     public ROL::BoundConstraint<ttb_real> {
   public:
 
     typedef ExecSpace exec_space;
-    typedef RolKokkosVector<exec_space> vector_type;
+    typedef RolKokkosVector<ttb_real,exec_space> vector_type;
     typedef typename vector_type::view_type view_type;
 
     RolBoundConstraint(const ROL::Ptr<vector_type>& lower,
@@ -267,13 +267,13 @@ namespace Genten {
   };
 
   //! Implementation of ROL::BoundConstraint using RolKtensorVector
-  template <typename ExecSpace>
-  class RolBoundConstraint< RolKtensorVector<ExecSpace> > :
+  template <typename ttb_real, typename ExecSpace>
+  class RolBoundConstraint< RolKtensorVector<ttb_real,ExecSpace> > :
     public ROL::BoundConstraint<ttb_real> {
   public:
 
     typedef ExecSpace exec_space;
-    typedef RolKtensorVector<exec_space> vector_type;
+    typedef RolKtensorVector<ttb_real,exec_space> vector_type;
 
     RolBoundConstraint(const ROL::Ptr<vector_type>& lower,
                        const ROL::Ptr<vector_type>& upper,
@@ -288,7 +288,7 @@ namespace Genten {
 
     void compute_gap()  // Can't have host/device lambda in constructor
     {
-      ttb_real gap = DOUBLE_MAX;
+      ttb_real gap = Kokkos::Experimental::finite_max_v<ttb_real>;
       for (unsigned k=0; k<nd; ++k) {
         view_type L = l[k].view();
         view_type U = u[k].view();
@@ -477,7 +477,7 @@ namespace Genten {
   protected:
 
     typedef typename vector_type::Ktensor_type Ktensor_type;
-    typedef FacMatrixT<ExecSpace> fac_matrix_type;
+    typedef FacMatrixT<ttb_real,ExecSpace> fac_matrix_type;
     typedef typename fac_matrix_type::view_type view_type;
 
     Ktensor_type l;

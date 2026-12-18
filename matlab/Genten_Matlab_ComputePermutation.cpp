@@ -49,7 +49,7 @@ DLL_EXPORT_SYM void mexFunction(int nlhs, mxArray *plhs[],
                                 int nrhs, const mxArray *prhs[])
 {
   typedef Genten::DefaultExecutionSpace ExecSpace;
-  typedef Genten::SptensorT<ExecSpace> Sptensor_type;
+  typedef Genten::SptensorT<ttb_real,ExecSpace> Sptensor_type;
   typedef Genten::Sptensor Sptensor_host_type;
   typedef typename Sptensor_type::subs_view_type subs_type;
   typedef typename Sptensor_host_type::subs_view_type host_subs_type;

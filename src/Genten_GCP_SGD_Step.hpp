@@ -53,6 +53,7 @@ namespace Genten {
 
     template <typename LossFunction>
     struct BoundUpdate {
+      typedef typename LossFunction::value_type ttb_real;
       KOKKOS_INLINE_FUNCTION
       ttb_real apply(const ttb_real& u, const ttb_real& delta) const {
         ttb_real un = u + delta;
@@ -72,7 +73,8 @@ namespace Genten {
     template <typename ExecSpace, typename LossFunction>
     class GCP_SGD_Step {
     public:
-      typedef KokkosVector<ExecSpace> VectorType;
+      typedef typename LossFunction::value_type ttb_real;
+      typedef KokkosVector<ttb_real,ExecSpace> VectorType;
 
       GCP_SGD_Step() = default;
 
@@ -99,7 +101,7 @@ namespace Genten {
       KOKKOS_INLINE_FUNCTION
       void update_u_async(const unsigned dim, const ttb_indx row,
                           const unsigned col, const ttb_real delta,
-                          const KtensorImpl<ExecSpace>& u) const
+                          const KtensorImpl<ttb_real,ExecSpace>& u) const
       {
         // Without bounds, do simple atomic update
         if (!LossFunction::has_lower_bound() &&
@@ -160,6 +162,7 @@ namespace Genten {
     template <typename ExecSpace, typename LossFunction>
     class SGDStep : public GCP_SGD_Step<ExecSpace,LossFunction> {
     public:
+      typedef typename LossFunction::value_type ttb_real;
       typedef GCP_SGD_Step<ExecSpace,LossFunction> BaseType;
       typedef typename BaseType::VectorType VectorType;
 
@@ -208,7 +211,7 @@ namespace Genten {
       KOKKOS_INLINE_FUNCTION
       void eval_async(const unsigned dim, const ttb_indx row,
                       const unsigned col, const ttb_real g,
-                      const KtensorImpl<ExecSpace>& u) const
+                      const KtensorImpl<ttb_real,ExecSpace>& u) const
       {
         // Update u incorporating bounds
         GCP_SGD_Step<ExecSpace,LossFunction>::update_u_async(
@@ -223,6 +226,7 @@ namespace Genten {
     template <typename ExecSpace, typename LossFunction>
     class SGDMomentumStep : public GCP_SGD_Step<ExecSpace,LossFunction> {
     public:
+      typedef typename LossFunction::value_type ttb_real;
       typedef GCP_SGD_Step<ExecSpace,LossFunction> BaseType;
       typedef typename BaseType::VectorType VectorType;
 
@@ -286,7 +290,7 @@ namespace Genten {
       KOKKOS_INLINE_FUNCTION
       void eval_async(const unsigned dim, const ttb_indx row,
                       const unsigned col, const ttb_real g,
-                      const KtensorImpl<ExecSpace>& u) const
+                      const KtensorImpl<ttb_real,ExecSpace>& u) const
       {
         Genten::error("SGDMomentumStep is not tested in aysnc code.");
       }
@@ -295,12 +299,13 @@ namespace Genten {
       ttb_real v_scale_;
       ttb_real step_;
       VectorType v_;
-      KtensorImpl<ExecSpace> vt_;
+      KtensorImpl<ttb_real,ExecSpace> vt_;
     };
 
     template <typename ExecSpace, typename LossFunction>
     class DEMON : public GCP_SGD_Step<ExecSpace,LossFunction> {
     public:
+      typedef typename LossFunction::value_type ttb_real;
       typedef GCP_SGD_Step<ExecSpace,LossFunction> BaseType;
       typedef typename BaseType::VectorType VectorType;
 
@@ -374,7 +379,7 @@ namespace Genten {
       KOKKOS_INLINE_FUNCTION
       void eval_async(const unsigned dim, const ttb_indx row,
                       const unsigned col, const ttb_real g,
-                      const KtensorImpl<ExecSpace>& u) const
+                      const KtensorImpl<ttb_real,ExecSpace>& u) const
       {
         Genten::error("SGDMomentumStep is not tested in aysnc code.");
       }
@@ -385,10 +390,11 @@ namespace Genten {
       std::int32_t current_iter = 0;
       ttb_real step_;
       VectorType v_;
-      KtensorImpl<ExecSpace> vt_;
+      KtensorImpl<ttb_real,ExecSpace> vt_;
     };
 
 
+    template <typename ttb_real>
     struct AdamOp {
       ttb_real beta = 0.0;
 
@@ -419,6 +425,7 @@ namespace Genten {
     template <typename ExecSpace, typename LossFunction>
     class AdamStep : public GCP_SGD_Step<ExecSpace,LossFunction> {
     public:
+      typedef typename LossFunction::value_type ttb_real;
       typedef GCP_SGD_Step<ExecSpace,LossFunction> BaseType;
       typedef typename BaseType::VectorType VectorType;
 
@@ -536,7 +543,7 @@ namespace Genten {
       KOKKOS_INLINE_FUNCTION
       void eval_async(const unsigned dim, const ttb_indx row,
                       const unsigned col, const ttb_real g,
-                      const KtensorImpl<ExecSpace>& u) const
+                      const KtensorImpl<ttb_real,ExecSpace>& u) const
       {
         using std::sqrt;
         using std::pow;
@@ -556,11 +563,11 @@ namespace Genten {
 
         // Update moments
         const ttb_real mn =
-          Genten::atomic_oper_fetch(AdamOp(beta1),
+          Genten::atomic_oper_fetch(AdamOp<ttb_real>(beta1),
                                     &mt[dim].entry(row,col),
                                     g);
         const ttb_real vn =
-          Genten::atomic_oper_fetch(AdamOp(beta2),
+          Genten::atomic_oper_fetch(AdamOp<ttb_real>(beta2),
                                     &vt[dim].entry(row,col),
                                     g*g);
 
@@ -592,8 +599,8 @@ namespace Genten {
       VectorType v;
       VectorType m_prev;
       VectorType v_prev;
-      KtensorImpl<ExecSpace> mt;
-      KtensorImpl<ExecSpace> vt;
+      KtensorImpl<ttb_real,ExecSpace> mt;
+      KtensorImpl<ttb_real,ExecSpace> vt;
 
       // Specifically using signed integer here to allow for negative
       Kokkos::View<ptrdiff_t,ExecSpace> total_samples;
@@ -609,6 +616,7 @@ namespace Genten {
     template <typename ExecSpace, typename LossFunction>
     class AdamStep : public GCP_SGD_Step<ExecSpace,LossFunction> {
     public:
+      typedef typename LossFunction::value_type ttb_real;
       typedef GCP_SGD_Step<ExecSpace,LossFunction> BaseType;
       typedef typename BaseType::VectorType VectorType;
 
@@ -721,7 +729,7 @@ namespace Genten {
       KOKKOS_INLINE_FUNCTION
       void eval_async(const unsigned dim, const ttb_indx row,
                       const unsigned col, const ttb_real g,
-                      const KtensorImpl<ExecSpace>& u) const
+                      const KtensorImpl<ttb_real,ExecSpace>& u) const
       {
 #if defined(__SYCL_DEVICE_ONLY__)
         using sycl::pow;
@@ -741,11 +749,11 @@ namespace Genten {
 
         // Update moments
         const ttb_real mn =
-          Genten::atomic_oper_fetch(AdamOp(beta1),
+          Genten::atomic_oper_fetch(AdamOp<ttb_real>(beta1),
                                     &mt[dim].entry(row,col),
                                     g);
         const ttb_real vn =
-          Genten::atomic_oper_fetch(AdamOp(beta2),
+          Genten::atomic_oper_fetch(AdamOp<ttb_real>(beta2),
                                     &vt[dim].entry(row,col),
                                     g*g);
 
@@ -779,9 +787,9 @@ namespace Genten {
       VectorType m_prev;
       VectorType v_prev;
       VectorType t_prev;
-      KtensorImpl<ExecSpace> mt;
-      KtensorImpl<ExecSpace> vt;
-      KtensorImpl<ExecSpace> tt;
+      KtensorImpl<ttb_real,ExecSpace> mt;
+      KtensorImpl<ttb_real,ExecSpace> vt;
+      KtensorImpl<ttb_real,ExecSpace> tt;
     };
 
 #endif
@@ -789,6 +797,7 @@ namespace Genten {
     template <typename ExecSpace, typename LossFunction>
     class AMSGradStep : public GCP_SGD_Step<ExecSpace,LossFunction> {
     public:
+      typedef typename LossFunction::value_type ttb_real;
       typedef GCP_SGD_Step<ExecSpace,LossFunction> BaseType;
       typedef typename BaseType::VectorType VectorType;
 
@@ -917,7 +926,7 @@ namespace Genten {
       KOKKOS_INLINE_FUNCTION
       void eval_async(const unsigned dim, const ttb_indx row,
                       const unsigned col, const ttb_real g,
-                      const KtensorImpl<ExecSpace>& u) const
+                      const KtensorImpl<ttb_real,ExecSpace>& u) const
       {
 #if defined(__SYCL_DEVICE_ONLY__)
         using sycl::pow;
@@ -939,11 +948,11 @@ namespace Genten {
 
         // Update moments
         const ttb_real mn =
-          Genten::atomic_oper_fetch(AdamOp(beta1),
+          Genten::atomic_oper_fetch(AdamOp<ttb_real>(beta1),
                                     &mt[dim].entry(row,col),
                                     g);
         const ttb_real vn =
-          Genten::atomic_oper_fetch(AdamOp(beta2),
+          Genten::atomic_oper_fetch(AdamOp<ttb_real>(beta2),
                                     &vt[dim].entry(row,col),
                                     g*g);
         const ttb_real wn =
@@ -979,9 +988,9 @@ namespace Genten {
       VectorType m_prev;
       VectorType v_prev;
       VectorType w_prev;
-      KtensorImpl<ExecSpace> mt;
-      KtensorImpl<ExecSpace> vt;
-      KtensorImpl<ExecSpace> wt;
+      KtensorImpl<ttb_real,ExecSpace> mt;
+      KtensorImpl<ttb_real,ExecSpace> vt;
+      KtensorImpl<ttb_real,ExecSpace> wt;
 
       // Specifically using signed integer here to allow for negative
       Kokkos::View<ptrdiff_t,ExecSpace> total_samples;
@@ -990,6 +999,7 @@ namespace Genten {
     template <typename ExecSpace, typename LossFunction>
     class AdaGradStep : public GCP_SGD_Step<ExecSpace,LossFunction> {
     public:
+      typedef typename LossFunction::value_type ttb_real;
       typedef GCP_SGD_Step<ExecSpace,LossFunction> BaseType;
       typedef typename BaseType::VectorType VectorType;
 
@@ -1063,7 +1073,7 @@ namespace Genten {
       KOKKOS_INLINE_FUNCTION
       void eval_async(const unsigned dim, const ttb_indx row,
                       const unsigned col, const ttb_real g,
-                      const KtensorImpl<ExecSpace>& u) const
+                      const KtensorImpl<ttb_real,ExecSpace>& u) const
       {
         using std::sqrt;
 
@@ -1084,7 +1094,7 @@ namespace Genten {
 
       VectorType s;
       VectorType s_prev;
-      KtensorImpl<ExecSpace> st;
+      KtensorImpl<ttb_real,ExecSpace> st;
     };
 
     template <typename ExecSpace, typename LossFunction>

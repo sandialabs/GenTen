@@ -54,17 +54,18 @@
 namespace Genten
 {
 
-template <typename ExecSpace> class KtensorT;
-typedef KtensorT<DefaultHostExecutionSpace> Ktensor;
+template <typename ttb_real, typename ExecSpace> class KtensorT;
+typedef KtensorT<DefaultScalarType,DefaultHostExecutionSpace> Ktensor;
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 class KtensorImpl
 {
 public:
 
   typedef ExecSpace exec_space;
-  typedef typename ArrayT<ExecSpace>::host_mirror_space host_mirror_space;
-  typedef KtensorImpl<host_mirror_space> HostMirror;
+  typedef ttb_real value_type;
+  typedef typename ArrayT<ttb_real,ExecSpace>::host_mirror_space host_mirror_space;
+  typedef KtensorImpl<ttb_real,host_mirror_space> HostMirror;
 
   // ----- CREATE & DESTROY -----
   // Empty constructor
@@ -81,7 +82,7 @@ public:
 
   // Create Ktensor from supplied weights and values
   KOKKOS_INLINE_FUNCTION
-  KtensorImpl(const ArrayT<ExecSpace>& w, const FacMatArrayT<ExecSpace>& vals,
+  KtensorImpl(const ArrayT<ttb_real,ExecSpace>& w, const FacMatArrayT<ttb_real,ExecSpace>& vals,
              const ProcessorMap* pmap_ = nullptr) :
     lambda(w), data(vals), pmap(pmap_) {}
 
@@ -108,7 +109,7 @@ public:
 
   // Set all weights to new values.  The length of newWeights must equal
   // that of the weights, as returned by ncomponents().
-  void setWeights(const ArrayT<ExecSpace> & newWeights) const;
+  void setWeights(const ArrayT<ttb_real,ExecSpace> & newWeights) const;
 
   // Set all matrix entries equal to val
   void setMatrices(ttb_real val) const;
@@ -217,14 +218,14 @@ public:
 
   // Return reference to weights vector
   KOKKOS_INLINE_FUNCTION
-  ArrayT<ExecSpace> & weights()
+  ArrayT<ttb_real,ExecSpace> & weights()
   {
     return(lambda);
   }
 
   // Return reference to weights vector
   KOKKOS_INLINE_FUNCTION
-  const ArrayT<ExecSpace> & weights() const
+  const ArrayT<ttb_real,ExecSpace> & weights() const
   {
     return(lambda);
   }
@@ -239,19 +240,19 @@ public:
 
   // Return reference to factor matrix array
   KOKKOS_INLINE_FUNCTION
-  const FacMatArrayT<ExecSpace> & factors() const
+  const FacMatArrayT<ttb_real,ExecSpace> & factors() const
   {
     return data;
   }
 
   KOKKOS_INLINE_FUNCTION
-  FacMatArrayT<ExecSpace> & factors()
+  FacMatArrayT<ttb_real,ExecSpace> & factors()
   {
     return data;
   }
 
   // Set a factor matrix
-  void set_factor(const ttb_indx i, const FacMatrixT<ExecSpace>& src) const
+  void set_factor(const ttb_indx i, const FacMatrixT<ttb_real,ExecSpace>& src) const
   {
     data.set_factor(i, src);
   }
@@ -262,7 +263,7 @@ public:
   // number of components, and the number of rows equals the length of factors
   // in the n-th dimension.
   KOKKOS_INLINE_FUNCTION
-  const FacMatrixT<ExecSpace>& operator[](ttb_indx n) const
+  const FacMatrixT<ttb_real,ExecSpace>& operator[](ttb_indx n) const
   {
     assert(n < ndims());
     return data[n];
@@ -307,33 +308,34 @@ public:
 
   // Return the Frobenius norm squared (sum of squares of each tensor element)
   // using specified weights array w
-  ttb_real normFsq(const ArrayT<ExecSpace> & w) const;
+  ttb_real normFsq(const ArrayT<ttb_real,ExecSpace> & w) const;
 
   // Compute the Khatri-Rao product of the factors given by modes
-  FacMatrixT<ExecSpace> khatrirao(const std::vector<ttb_indx>& modes) const;
+  FacMatrixT<ttb_real,ExecSpace> khatrirao(const std::vector<ttb_indx>& modes) const;
 
 private:
 
   // Weights array
-  ArrayT<ExecSpace> lambda;
+  ArrayT<ttb_real,ExecSpace> lambda;
 
   // Factor matrix array.
   // See comments for access method operator[].
-  FacMatArrayT<ExecSpace> data;
+  FacMatArrayT<ttb_real,ExecSpace> data;
 
   const ProcessorMap* pmap;
 
 };
 
-template <typename ExecSpace>
-class KtensorT : public KtensorImpl<ExecSpace>
+template <typename ttb_real, typename ExecSpace>
+class KtensorT : public KtensorImpl<ttb_real,ExecSpace>
 {
 public:
 
-  using impl_type = KtensorImpl<ExecSpace>;
+  using impl_type = KtensorImpl<ttb_real,ExecSpace>;
   using exec_space = typename impl_type::exec_space;
+  using value_type = ttb_real;
   using host_mirror_space = typename impl_type::host_mirror_space;
-  using HostMirror = KtensorT<host_mirror_space>;
+  using HostMirror = KtensorT<ttb_real,host_mirror_space>;
 
   using impl_type::impl_type;
 
@@ -365,7 +367,7 @@ public:
     return std::any_cast<T>(extra_data);
   }
   template <typename E>
-  void copy_extra_data(const KtensorT<E>& x) {
+  void copy_extra_data(const KtensorT<ttb_real,E>& x) {
     // only copy extra data if this and x point to the same data
     if (this->factors().is_same(x.factors()))
       extra_data = x.extra_data;
@@ -374,14 +376,14 @@ public:
 protected:
 
   std::any extra_data;
-  template <typename E> friend class KtensorT;
+  template <typename T, typename E> friend class KtensorT;
 };
 
-template <typename ExecSpace>
-typename KtensorT<ExecSpace>::HostMirror
-create_mirror_view(const KtensorT<ExecSpace>& a)
+template <typename ttb_real, typename ExecSpace>
+typename KtensorT<ttb_real,ExecSpace>::HostMirror
+create_mirror_view(const KtensorT<ttb_real,ExecSpace>& a)
 {
-  typedef typename KtensorT<ExecSpace>::HostMirror HostMirror;
+  typedef typename KtensorT<ttb_real,ExecSpace>::HostMirror HostMirror;
   HostMirror hm( create_mirror_view(a.weights()),
                  create_mirror_view(a.factors()),
                  a.getProcessorMap() );
@@ -389,33 +391,33 @@ create_mirror_view(const KtensorT<ExecSpace>& a)
   return hm;
 }
 
-template <typename Space, typename ExecSpace>
-KtensorT<Space>
-create_mirror_view(const Space& s, const KtensorT<ExecSpace>& a)
+template <typename ttb_real, typename Space, typename ExecSpace>
+KtensorT<ttb_real,Space>
+create_mirror_view(const Space& s, const KtensorT<ttb_real,ExecSpace>& a)
 {
-  KtensorT<Space> v( create_mirror_view(s, a.weights()),
+  KtensorT<ttb_real,Space> v( create_mirror_view(s, a.weights()),
                      create_mirror_view(s, a.factors()),
                      a.getProcessorMap() );
   v.copy_extra_data(a);
   return v;
 }
 
-template <typename E1, typename E2>
-void deep_copy(const KtensorT<E1>& dst, const KtensorT<E2>& src)
+template <typename ttb_real, typename E1, typename E2>
+void deep_copy(const KtensorT<ttb_real,E1>& dst, const KtensorT<ttb_real,E2>& src)
 {
   deep_copy( dst.weights(), src.weights() );
   deep_copy( dst.factors(), src.factors() );
 }
 
-template <typename ExecSpace> class SptensorImpl;
+template <typename ttb_real, typename ExecSpace> class SptensorImpl;
 
 // Compute Ktensor value using Sptensor subscripts
 // Len and WarpOrWavefrontSize are for nested parallelism using TinyVec
-template <typename ExecSpace, unsigned Len, unsigned WarpOrWavefrontSize>
+template <typename ExecSpace, unsigned Len, unsigned WarpOrWavefrontSize, typename ttb_real>
 KOKKOS_INLINE_FUNCTION
 ttb_real compute_Ktensor_value(const typename Kokkos::TeamPolicy<ExecSpace>::member_type& team,
-                               const KtensorImpl<ExecSpace>& M,
-                               const SptensorImpl<ExecSpace>& X,
+                               const KtensorImpl<ttb_real,ExecSpace>& M,
+                               const SptensorImpl<ttb_real,ExecSpace>& X,
                                const ttb_indx i) {
   typedef TinyVecMaker<ExecSpace, ttb_real, unsigned, Len, Len, WarpOrWavefrontSize> TVM1;
 
@@ -452,10 +454,10 @@ ttb_real compute_Ktensor_value(const typename Kokkos::TeamPolicy<ExecSpace>::mem
 // Compute Ktensor value using Sptensor subscripts
 // Len and WarpOrWavefrontSize are for nested parallelism using TinyVec
 template <typename ExecSpace, unsigned Len, unsigned WarpOrWavefrontSize,
-          typename IndexArray>
+          typename IndexArray, typename ttb_real>
 KOKKOS_INLINE_FUNCTION
 ttb_real compute_Ktensor_value(const typename Kokkos::TeamPolicy<ExecSpace>::member_type& team,
-                               const KtensorImpl<ExecSpace>& M,
+                               const KtensorImpl<ttb_real,ExecSpace>& M,
                                const IndexArray& ind) {
   typedef TinyVecMaker<ExecSpace, ttb_real, unsigned, Len, Len, WarpOrWavefrontSize> TVM1;
 
@@ -490,9 +492,9 @@ ttb_real compute_Ktensor_value(const typename Kokkos::TeamPolicy<ExecSpace>::mem
 
 // Compute Ktensor value using supplied subscripts
 // Assumes flat parallelism
-template <typename ExecSpace, typename IndexArray>
+template <typename ttb_real, typename ExecSpace, typename IndexArray>
 KOKKOS_INLINE_FUNCTION
-ttb_real compute_Ktensor_value(const KtensorImpl<ExecSpace>& M,
+ttb_real compute_Ktensor_value(const KtensorImpl<ttb_real,ExecSpace>& M,
                                const IndexArray& ind) {
   const unsigned nd = M.ndims();
   const unsigned nc = M.ncomponents();
@@ -509,14 +511,14 @@ ttb_real compute_Ktensor_value(const KtensorImpl<ExecSpace>& M,
   return m_val;
 }
 
-template <typename ExecSpace>
-KtensorT<ExecSpace> clone(const KtensorT<ExecSpace>& u)
+template <typename ttb_real, typename ExecSpace>
+KtensorT<ttb_real,ExecSpace> clone(const KtensorT<ttb_real,ExecSpace>& u)
 {
   const ttb_indx nd = u.ndims();
   const ttb_indx nc = u.ncomponents();
-  KtensorT<ExecSpace> v(nc,nd,u.getProcessorMap());
+  KtensorT<ttb_real,ExecSpace> v(nc,nd,u.getProcessorMap());
   for (ttb_indx i=0; i<nd; ++i) {
-    FacMatrixT<ExecSpace> mat(u[i].nRows(), nc);
+    FacMatrixT<ttb_real,ExecSpace> mat(u[i].nRows(), nc);
     v.set_factor(i,mat);
   }
   return v;

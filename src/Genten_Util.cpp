@@ -90,6 +90,8 @@ void Genten::connect_vtune(const int p_rank) {
 
 constexpr const Genten::Execution_Space::type Genten::Execution_Space::types[];
 constexpr const char*const Genten::Execution_Space::names[];
+constexpr const Genten::Scalar_Type::type Genten::Scalar_Type::types[];
+constexpr const char*const Genten::Scalar_Type::names[];
 
 constexpr const Genten::Solver_Method::type Genten::Solver_Method::types[];
 constexpr const char*const Genten::Solver_Method::names[];

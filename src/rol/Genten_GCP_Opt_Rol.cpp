@@ -49,6 +49,7 @@
 
 #include "Genten_GCP_Opt_Rol.hpp"
 #include "Genten_RolBoundConstraint.hpp"
+#include "Genten_RolParameters.hpp"
 #include "Genten_GCP_RolObjective.hpp"
 #include "Genten_GCP_LossFunctions.hpp"
 
@@ -65,8 +66,8 @@
 
 namespace Genten {
 
-template<typename ExecSpace>
-void gcp_opt_rol(const TensorT<ExecSpace>& x, KtensorT<ExecSpace>& u,
+template <typename ttb_real, typename ExecSpace>
+void gcp_opt_rol(const TensorT<ttb_real,ExecSpace>& x, KtensorT<ttb_real,ExecSpace>& u,
                  const AlgParams& algParams,
                  PerfHistory& history,
                  Teuchos::ParameterList& params,
@@ -92,7 +93,7 @@ void gcp_opt_rol(const TensorT<ExecSpace>& x, KtensorT<ExecSpace>& u,
   u.distribute(0);
 
   // Create ROL interface
-  typedef Genten::GCP_RolObjectiveBase<ExecSpace> objective_type;
+  typedef Genten::GCP_RolObjectiveBase<ttb_real,ExecSpace> objective_type;
   typedef typename objective_type::vector_type vector_type;
   ROL::Ptr<objective_type> objective = GCP_createRolObjective(
     x, u, algParams, history);
@@ -151,6 +152,7 @@ void gcp_opt_rol(const TensorT<ExecSpace>& x, KtensorT<ExecSpace>& u,
   }
 
   // Create ROL optimization solver
+  convertRolParameters<ttb_real>(params.sublist("ROL"));
   Teuchos::ParameterList& rol_params = params.sublist("ROL");
   ROL::Solver<ttb_real> solver(problem, rol_params);
 
@@ -183,10 +185,10 @@ void gcp_opt_rol(const TensorT<ExecSpace>& x, KtensorT<ExecSpace>& u,
 
 }
 
-#define INST_MACRO(SPACE)                                               \
-  template void gcp_opt_rol<SPACE>(                                     \
-    const TensorT<SPACE>& x,                                            \
-    KtensorT<SPACE>& u,                                                 \
+#define INST_MACRO(SCALAR,SPACE)                                               \
+  template void gcp_opt_rol<SCALAR,SPACE>(                               \
+    const TensorT<SCALAR,SPACE>& x,                                            \
+    KtensorT<SCALAR,SPACE>& u,                                                 \
     const AlgParams& algParms,                                          \
     PerfHistory& history,                                               \
     Teuchos::ParameterList& params,                                     \

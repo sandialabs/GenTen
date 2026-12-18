@@ -51,17 +51,17 @@
 #include "Kokkos_Random.hpp"
 
 template <typename ExecSpace, typename LossFunction>
-Genten::KtensorT<ExecSpace>
+Genten::KtensorT<ttb_real,ExecSpace>
 gcp_gradient_driver(
   const std::string& method,
-  Genten::SptensorT<ExecSpace>& X,
+  Genten::SptensorT<ttb_real,ExecSpace>& X,
   const ttb_indx num_samples_nonzeros,
   const ttb_indx num_samples_zeros,
   const ttb_real weight_nonzeros,
   const ttb_real weight_zeros,
-  const Genten::KtensorT<ExecSpace>& u,
-  const Genten::KtensorT<ExecSpace>& uprev,
-  const Genten::ArrayT<ExecSpace>& window,
+  const Genten::KtensorT<ttb_real,ExecSpace>& u,
+  const Genten::KtensorT<ttb_real,ExecSpace>& uprev,
+  const Genten::ArrayT<ttb_real,ExecSpace>& window,
   const ttb_real window_penalty,
   const LossFunction& loss_func,
   const Genten::IndxArrayT<ExecSpace> modes,
@@ -80,24 +80,24 @@ gcp_gradient_driver(
   deep_copy(modes_host, modes);
 
   // Initialize gradient
-  Genten::KtensorT<ExecSpace> G(nc,d); // length(modes), not u.ndims()
+  Genten::KtensorT<ttb_real,ExecSpace> G(nc,d); // length(modes), not u.ndims()
   for (ttb_indx k=0; k<d; ++k) {
     const ttb_indx kk = modes_host[k];
-    Genten::FacMatrixT<ExecSpace> v(u[kk].nRows(), nc); // initializes to zero
+    Genten::FacMatrixT<ttb_real,ExecSpace> v(u[kk].nRows(), nc); // initializes to zero
     G.set_factor(k, v);
   }
 
   // Initialize ut == u with time mode replaced by uprev
   const bool have_uprev = (uprev.ncomponents() > 0 && uprev.ndims() > 0);
-  Genten::KtensorT<ExecSpace> ut;
+  Genten::KtensorT<ttb_real,ExecSpace> ut;
   if (have_uprev) {
-    ut = Genten::KtensorT<ExecSpace>(nc, nd);
+    ut = Genten::KtensorT<ttb_real,ExecSpace>(nc, nd);
     for (ttb_indx i=0; i<nd-1; ++i) {
-      Genten::FacMatrixT<ExecSpace> v(u[i].nRows(), nc);
+      Genten::FacMatrixT<ttb_real,ExecSpace> v(u[i].nRows(), nc);
       deep_copy(v, u[i]);
       ut.set_factor(i, v);
     }
-    Genten::FacMatrixT<ExecSpace> v(uprev[nd-1].nRows(), nc);
+    Genten::FacMatrixT<ttb_real,ExecSpace> v(uprev[nd-1].nRows(), nc);
     deep_copy(v, uprev[nd-1]);
     ut.set_factor(nd-1,v);
     ut.setWeights(1.0);
@@ -115,13 +115,13 @@ gcp_gradient_driver(
   }
   else {
     // Compute sampled gradient tensor
-    Genten::SptensorT<ExecSpace> Y;
-    Genten::ArrayT<ExecSpace> w;
+    Genten::SptensorT<ttb_real,ExecSpace> Y;
+    Genten::ArrayT<ttb_real,ExecSpace> w;
     if (method == "stratified") {
       if (algParams.hash) {
-        auto hash = Genten::Sampler<Genten::SptensorT<ExecSpace>,LossFunction>::buildHashMap(X, std::cout);
+        auto hash = Genten::Sampler<Genten::SptensorT<ttb_real,ExecSpace>,LossFunction>::buildHashMap(X, std::cout);
         Genten::Impl::stratified_sample_tensor(
-          X, Genten::Impl::HashSearcher<ExecSpace>(X.impl(), hash),
+          X, Genten::Impl::HashSearcher<ttb_real,ExecSpace>(X.impl(), hash),
           num_samples_nonzeros, num_samples_zeros,
           weight_nonzeros, weight_zeros,
           u, Genten::Impl::StratifiedGradient<LossFunction>(loss_func), true,
@@ -131,7 +131,7 @@ gcp_gradient_driver(
         if (!X.isSorted())
           X.sort();
         Genten::Impl::stratified_sample_tensor(
-          X, Genten::Impl::SortSearcher<ExecSpace>(X.impl()),
+          X, Genten::Impl::SortSearcher<ttb_real,ExecSpace>(X.impl()),
           num_samples_nonzeros, num_samples_zeros,
           weight_nonzeros, weight_zeros,
           u, Genten::Impl::StratifiedGradient<LossFunction>(loss_func), true,
@@ -140,7 +140,7 @@ gcp_gradient_driver(
     }
     else if (method == "semi-stratified")
       Genten::Impl::stratified_sample_tensor(
-        X, Genten::Impl::SemiStratifiedSearcher<ExecSpace>(),
+        X, Genten::Impl::SemiStratifiedSearcher<ttb_real,ExecSpace>(),
         num_samples_nonzeros, num_samples_zeros,
         weight_nonzeros, weight_zeros,
         u, Genten::Impl::SemiStratifiedGradient<LossFunction>(loss_func), true,
@@ -161,7 +161,7 @@ gcp_gradient_driver(
 
     // Add uprev term
     if (have_uprev) {
-      Genten::SptensorT<ExecSpace> Yt;
+      Genten::SptensorT<ttb_real,ExecSpace> Yt;
 
       Genten::Impl::stratified_ktensor_grad(
         Y, num_samples_nonzeros, num_samples_zeros,
@@ -186,7 +186,7 @@ gcp_gradient_driver(
         Yt.createPermutation();
       for (ttb_indx k=0; k<d; ++k) {
         const ttb_indx kk = modes_host[k];
-        Genten::FacMatrixT<ExecSpace> v(u[kk].nRows(), nc);
+        Genten::FacMatrixT<ttb_real,ExecSpace> v(u[kk].nRows(), nc);
         Genten::mttkrp(Yt, ut, kk, v, algParams);
         G[k].plus(v);
       }
@@ -197,7 +197,7 @@ gcp_gradient_driver(
   if (penalty != 0.0) {
     for (ttb_indx k=0; k<d; ++k) {
       const ttb_indx kk = modes_host[k];
-      Genten::FacMatrixT<ExecSpace> v(u[kk].nRows(), nc);
+      Genten::FacMatrixT<ttb_real,ExecSpace> v(u[kk].nRows(), nc);
       deep_copy(v, u[kk]);
       v.times(penalty);
       G[k].plus(v);
@@ -213,10 +213,10 @@ DLL_EXPORT_SYM void mexFunction(int nlhs, mxArray *plhs[],
                                 int nrhs, const mxArray *prhs[])
 {
   typedef Genten::DefaultExecutionSpace ExecSpace;
-  typedef Genten::SptensorT<ExecSpace> Sptensor_type;
-  typedef Genten::KtensorT<ExecSpace> Ktensor_type;
+  typedef Genten::SptensorT<ttb_real,ExecSpace> Sptensor_type;
+  typedef Genten::KtensorT<ttb_real,ExecSpace> Ktensor_type;
   typedef Genten::IndxArrayT<ExecSpace> indx_array_type;
-  typedef Genten::ArrayT<ExecSpace> array_type;
+  typedef Genten::ArrayT<ttb_real,ExecSpace> array_type;
 
   GentenInitialize();
 
@@ -227,7 +227,7 @@ DLL_EXPORT_SYM void mexFunction(int nlhs, mxArray *plhs[],
     }
 
     Genten::AlgParams algParams;
-    algParams.fixup<ExecSpace>(std::cout);
+    algParams.template fixup<ttb_real,ExecSpace>(std::cout);
 
     // Parse inputs
     int arg = 0;
@@ -266,7 +266,7 @@ DLL_EXPORT_SYM void mexFunction(int nlhs, mxArray *plhs[],
 
     // Dispatch implementation based on loss function type
     Ktensor_type G;
-    Genten::dispatch_loss(algParams, [&](const auto& loss)
+    Genten::dispatch_loss<ttb_real>(algParams, [&](const auto& loss)
     {
       G =
         gcp_gradient_driver(method,X,num_samples_nonzeros,num_samples_zeros,

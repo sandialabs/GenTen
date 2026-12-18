@@ -179,9 +179,10 @@ DntnFileHeader readDenseHeader(MPI_Comm comm, MPI_File fh) {
 }
 
 namespace {
-SpDataType readSparseElement(SptnFileHeader const &h,
-                             unsigned char const *const data_ptr) {
-  SpDataType data;
+template <typename ttb_real>
+SpDataType<ttb_real> readSparseElement(SptnFileHeader const &h,
+                                       unsigned char const *const data_ptr) {
+  SpDataType<ttb_real> data;
 
   auto read_index = [](auto byte_ptr, int bits_for_index) -> std::uint64_t {
     switch (bits_for_index) {
@@ -212,6 +213,7 @@ SpDataType readSparseElement(SptnFileHeader const &h,
   return data;
 }
 
+template <typename ttb_real>
 ttb_real readDenseElement(DntnFileHeader const &h,
                           unsigned char const *const data_ptr) {
   ttb_real data;
@@ -229,7 +231,8 @@ ttb_real readDenseElement(DntnFileHeader const &h,
 }
 } // namespace
 
-std::vector<SpDataType>
+template <typename ttb_real>
+std::vector<SpDataType<ttb_real>>
 parallelReadElements(MPI_Comm comm, MPI_File fh, SptnFileHeader const &h) {
   int rank, nprocs;
   MPI_Comm_rank(comm, &rank);
@@ -252,7 +255,7 @@ parallelReadElements(MPI_Comm comm, MPI_File fh, SptnFileHeader const &h) {
   MPI_Type_contiguous(bytes_per_element, MPI_BYTE, &element_type);
   MPI_Type_commit(&element_type);
 
-  std::vector<SpDataType> out;
+  std::vector<SpDataType<ttb_real>> out;
   out.reserve(nlocal_elements);
 
   // Get the local data from the file
@@ -277,12 +280,13 @@ parallelReadElements(MPI_Comm comm, MPI_File fh, SptnFileHeader const &h) {
   // Fill the vector
   for (std::uint64_t i = 0; i < nlocal_elements; ++i) {
     auto curr = byte_array.get() + i * bytes_per_element;
-    out.push_back(readSparseElement(h, curr));
+    out.push_back(readSparseElement<ttb_real>(h, curr));
   }
 
   return out;
 }
 
+template <typename ttb_real>
 std::vector<ttb_real>
 parallelReadElements(MPI_Comm comm, MPI_File fh, DntnFileHeader const &h) {
   int rank, nprocs;
@@ -331,7 +335,7 @@ parallelReadElements(MPI_Comm comm, MPI_File fh, DntnFileHeader const &h) {
   // Fill the vector
   for (std::uint64_t i = 0; i < nlocal_elements; ++i) {
     auto curr = byte_array.get() + i * bytes_per_element;
-    out.push_back(readDenseElement(h, curr));
+    out.push_back(readDenseElement<ttb_real>(h, curr));
   }
 
   return out;
@@ -339,3 +343,15 @@ parallelReadElements(MPI_Comm comm, MPI_File fh, DntnFileHeader const &h) {
 
 } // namespace G_MPI_IO
 } // namespace Genten
+
+#define INST_MACRO(SCALAR)                                              \
+  namespace G_MPI_IO {                                                  \
+  template std::vector<SpDataType<SCALAR>>                              \
+  parallelReadElements<SCALAR>(MPI_Comm comm, MPI_File fh,              \
+                               SptnFileHeader const &h);                \
+  template std::vector<SCALAR>                                          \
+  parallelReadElements<SCALAR>(MPI_Comm comm, MPI_File fh,              \
+                               DntnFileHeader const &h);                \
+  }
+
+GENTEN_INST_SCALAR(INST_MACRO)

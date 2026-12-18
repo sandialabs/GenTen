@@ -57,8 +57,8 @@
 #include <caliper/cali.h>
 #endif
 
-template <typename ExecSpace>
-Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+Genten::FacMatrixT<ttb_real,ExecSpace>::
 FacMatrixT(ttb_indx m, ttb_indx n, const ProcessorMap::FacMap* pmap_,
            const bool zero, const bool pad) :
   pmap(pmap_)
@@ -91,8 +91,8 @@ FacMatrixT(ttb_indx m, ttb_indx n, const ProcessorMap::FacMap* pmap_,
                                         Kokkos::WithoutInitializing),m,n);
 }
 
-template <typename ExecSpace>
-Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+Genten::FacMatrixT<ttb_real,ExecSpace>::
 FacMatrixT(ttb_indx m, ttb_indx n, const ttb_real * cvec,
            const ProcessorMap::FacMap* pmap_, const bool pad) : pmap(pmap_)
 {
@@ -113,15 +113,15 @@ FacMatrixT(ttb_indx m, ttb_indx n, const ttb_real * cvec,
   this->convertFromCol(m,n,cvec);
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
 operator=(ttb_real val) const
 {
   deep_copy(data, val);
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
 rand() const
 {
   // Don't fill as 1-D to get consistent values with and without padding
@@ -133,8 +133,8 @@ rand() const
   scatter(false, false, cRNG);
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
 scatter (const bool bUseMatlabRNG,
          const bool bUseParallelRNG,
          RandomMT &  cRMT) const
@@ -171,8 +171,8 @@ scatter (const bool bUseMatlabRNG,
   }
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
 convertFromCol(ttb_indx nr, ttb_indx nc, const ttb_real * cvec) const
 {
   const ttb_indx nrows = data.extent(0);
@@ -188,8 +188,8 @@ convertFromCol(ttb_indx nr, ttb_indx nc, const ttb_real * cvec) const
   });
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
 convertToCol(ttb_indx nr, ttb_indx nc, ttb_real * cvec) const
 {
   const ttb_indx nrows = data.extent(0);
@@ -205,9 +205,9 @@ convertToCol(ttb_indx nr, ttb_indx nc, ttb_real * cvec) const
   });
 }
 
-template <typename ExecSpace>
-bool Genten::FacMatrixT<ExecSpace>::
-isEqual(const Genten::FacMatrixT<ExecSpace> & b, ttb_real tol) const
+template <typename ttb_real, typename ExecSpace>
+bool Genten::FacMatrixT<ttb_real,ExecSpace>::
+isEqual(const Genten::FacMatrixT<ttb_real,ExecSpace> & b, ttb_real tol) const
 {
   // Check for equal sizes first
   if ((data.extent(0) != b.data.extent(0)) ||
@@ -223,9 +223,9 @@ isEqual(const Genten::FacMatrixT<ExecSpace> & b, ttb_real tol) const
 
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
-times(const Genten::FacMatrixT<ExecSpace> & v) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
+times(const Genten::FacMatrixT<ttb_real,ExecSpace> & v) const
 {
   if ((v.data.extent(0) != data.extent(0)) ||
       (v.data.extent(1) != data.extent(1)))
@@ -237,9 +237,9 @@ times(const Genten::FacMatrixT<ExecSpace> & v) const
   data_1d.times(v_data_1d);
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
-plus(const Genten::FacMatrixT<ExecSpace> & y, const ttb_real s) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
+plus(const Genten::FacMatrixT<ttb_real,ExecSpace> & y, const ttb_real s) const
 {
   if (data.span() == y.data.span()) { // matrices have the same padding
     auto data_1d = make_data_1d();
@@ -260,9 +260,9 @@ plus(const Genten::FacMatrixT<ExecSpace> & y, const ttb_real s) const
   }
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
-update(const ttb_real a, const Genten::FacMatrixT<ExecSpace> & y,
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
+update(const ttb_real a, const Genten::FacMatrixT<ttb_real,ExecSpace> & y,
        const ttb_real b) const
 {
   if (data.span() == y.data.span()) { // matrices have the same padding
@@ -284,9 +284,9 @@ update(const ttb_real a, const Genten::FacMatrixT<ExecSpace> & y,
   }
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
-plusAll(const Genten::FacMatArrayT<ExecSpace> & ya) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
+plusAll(const Genten::FacMatArrayT<ttb_real,ExecSpace> & ya) const
 {
   // TODO: check size compatibility
   auto data_1d = make_data_1d();
@@ -297,9 +297,9 @@ plusAll(const Genten::FacMatArrayT<ExecSpace> & ya) const
   }
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
-transpose(const Genten::FacMatrixT<ExecSpace> & y) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
+transpose(const Genten::FacMatrixT<ttb_real,ExecSpace> & y) const
 {
   // TODO: Replace with call to BLAS3: DGEMM (?)
   const ttb_indx nrows = data.extent(0);
@@ -314,16 +314,16 @@ transpose(const Genten::FacMatrixT<ExecSpace> & y) const
   }
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
 times(ttb_real a) const
 {
   auto data_1d = make_data_1d();
   data_1d.times(a);
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
 plus(ttb_real a) const
 {
   auto data_1d = make_data_1d();
@@ -374,6 +374,7 @@ template <typename ExecSpace, typename ViewC, typename ViewA,
           unsigned ColBlockSize, unsigned RowBlockSize,
           unsigned TeamSize, unsigned VectorSize>
 struct GramianKernel {
+  typedef typename ViewC::non_const_value_type ttb_real;
   typedef Kokkos::TeamPolicy <ExecSpace> Policy;
   typedef typename Policy::member_type TeamMember;
   typedef Kokkos::View< ttb_real**, Kokkos::LayoutRight, typename ExecSpace::scratch_memory_space , Kokkos::MemoryUnmanaged > TmpScratchSpace;
@@ -741,9 +742,9 @@ void gramianImpl(const ViewC& C, const ViewA& A,
 }
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
-gramian(const Genten::FacMatrixT<ExecSpace> & v, const bool full,
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
+gramian(const Genten::FacMatrixT<ttb_real,ExecSpace> & v, const bool full,
         const UploType uplo) const
 {
 #ifdef HAVE_CALIPER
@@ -766,8 +767,8 @@ gramian(const Genten::FacMatrixT<ExecSpace> & v, const bool full,
 // return the index of the first entry, s, such that entry(s,c) > r.
 // assumes/requires the values entry(s,c) are nondecreasing as s increases.
 // if the assumption fails, result is undefined but <= nrows.
-template <typename ExecSpace>
-ttb_indx Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+ttb_indx Genten::FacMatrixT<ttb_real,ExecSpace>::
 firstGreaterSortedIncreasing(ttb_real r, ttb_indx c) const
 {
   const ttb_indx nrows = data.extent(0);
@@ -801,9 +802,9 @@ firstGreaterSortedIncreasing(ttb_real r, ttb_indx c) const
   return least;
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
-oprod(const Genten::ArrayT<ExecSpace> & v) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
+oprod(const Genten::ArrayT<ttb_real,ExecSpace> & v) const
 {
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::FacMatrix::oprod");
@@ -824,10 +825,10 @@ oprod(const Genten::ArrayT<ExecSpace> & v) const
   });
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
-oprod(const Genten::ArrayT<ExecSpace> & v1,
-      const Genten::ArrayT<ExecSpace> & v2) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
+oprod(const Genten::ArrayT<ttb_real,ExecSpace> & v1,
+      const Genten::ArrayT<ttb_real,ExecSpace> & v2) const
 {
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::FacMatrix::oprod");
@@ -856,6 +857,7 @@ template <typename ExecSpace, typename View, typename Norms,
           unsigned RowBlockSize, unsigned ColBlockSize,
           unsigned TeamSize, unsigned VectorSize>
 struct ColNormsKernel {
+  typedef typename View::non_const_value_type ttb_real;
   typedef Kokkos::TeamPolicy <ExecSpace> Policy;
   typedef typename Policy::member_type TeamMember;
   typedef Kokkos::View< ttb_real**, Kokkos::LayoutRight, typename ExecSpace::scratch_memory_space , Kokkos::MemoryUnmanaged > TmpScratchSpace;
@@ -900,6 +902,7 @@ struct ColNormsKernel_Inf
   : public ColNormsKernel<ExecSpace,View,Norms,RowBlockSize,ColBlockSize,
                           TeamSize,VectorSize>
 {
+  typedef typename View::non_const_value_type ttb_real;
   typedef ColNormsKernel<ExecSpace,View,Norms,RowBlockSize,ColBlockSize,
                          TeamSize,VectorSize> Base;
 
@@ -980,6 +983,7 @@ struct ColNormsKernel_1
   : public ColNormsKernel<ExecSpace,View,Norms,RowBlockSize,ColBlockSize,
                           TeamSize,VectorSize>
 {
+  typedef typename View::non_const_value_type ttb_real;
   typedef ColNormsKernel<ExecSpace,View,Norms,RowBlockSize,ColBlockSize,
                          TeamSize,VectorSize> Base;
 
@@ -1044,6 +1048,7 @@ struct ColNormsKernel_2
   : public ColNormsKernel<ExecSpace,View,Norms,RowBlockSize,ColBlockSize,
                           TeamSize,VectorSize>
 {
+  typedef typename View::non_const_value_type ttb_real;
   typedef ColNormsKernel<ExecSpace,View,Norms,RowBlockSize,ColBlockSize,
                          TeamSize,VectorSize> Base;
 
@@ -1103,7 +1108,7 @@ struct ColNormsKernel_2
 };
 
 template <typename ExecSpace, unsigned ColBlockSize,
-          typename ViewType, typename NormT>
+          typename ViewType, typename NormT, typename ttb_real>
 void colNorms_kernel(
   const ViewType& data, Genten::NormType normtype,
   const NormT& norms, ttb_real minval,
@@ -1221,9 +1226,9 @@ void colNorms_kernel(
 }
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
-colNorms(Genten::NormType normtype, Genten::ArrayT<ExecSpace> & norms, ttb_real minval) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
+colNorms(Genten::NormType normtype, Genten::ArrayT<ttb_real,ExecSpace> & norms, ttb_real minval) const
 {
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::FacMatrix::colNorms");
@@ -1258,6 +1263,7 @@ template <typename ExecSpace, typename View, typename Sums,
           unsigned TeamSize, unsigned VectorSize>
 struct ColSumsKernel
 {
+  typedef typename View::non_const_value_type ttb_real;
   typedef Kokkos::TeamPolicy <ExecSpace> Policy;
   typedef typename Policy::member_type TeamMember;
   typedef Kokkos::View< ttb_real**, Kokkos::LayoutRight, typename ExecSpace::scratch_memory_space , Kokkos::MemoryUnmanaged > TmpScratchSpace;
@@ -1386,9 +1392,9 @@ void colSums_kernel(
 }
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
-colSums(Genten::ArrayT<ExecSpace> & sums) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
+colSums(Genten::ArrayT<ttb_real,ExecSpace> & sums) const
 {
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::FacMatrix::colSums");
@@ -1416,11 +1422,12 @@ template <typename ExecSpace, typename View,
           unsigned ColBlockSize, unsigned RowBlockSize,
           unsigned TeamSize, unsigned VectorSize>
 struct ColScaleKernel {
+  typedef typename View::non_const_value_type ttb_real;
   typedef Kokkos::TeamPolicy <ExecSpace> Policy;
   typedef typename Policy::member_type TeamMember;
 
   const View& data;
-  const Genten::ArrayT<ExecSpace>& v;
+  const Genten::ArrayT<ttb_real,ExecSpace>& v;
   const TeamMember& team;
   const unsigned team_index;
   const unsigned i_block;
@@ -1434,7 +1441,7 @@ struct ColScaleKernel {
 
   KOKKOS_INLINE_FUNCTION
   ColScaleKernel(const View& data_,
-                 const Genten::ArrayT<ExecSpace>& v_,
+                 const Genten::ArrayT<ttb_real,ExecSpace>& v_,
                  const TeamMember& team_) :
     data(data_),
     v(v_),
@@ -1467,8 +1474,8 @@ struct ColScaleKernel {
   }
 };
 
-template <typename ExecSpace, unsigned ColBlockSize, typename ViewType>
-void colScale_kernel(const ViewType& data, const Genten::ArrayT<ExecSpace>& v)
+template <typename ExecSpace, unsigned ColBlockSize, typename ViewType, typename ttb_real>
+void colScale_kernel(const ViewType& data, const Genten::ArrayT<ttb_real,ExecSpace>& v)
 {
   // Compute team and vector sizes, depending on the architecture
   const bool is_gpu = Genten::is_gpu_space<ExecSpace>::value;
@@ -1498,9 +1505,9 @@ void colScale_kernel(const ViewType& data, const Genten::ArrayT<ExecSpace>& v)
 }
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
-colScale(const Genten::ArrayT<ExecSpace> & v, bool inverse) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
+colScale(const Genten::ArrayT<ttb_real,ExecSpace> & v, bool inverse) const
 {
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::FacMatrix::colScale");
@@ -1509,9 +1516,9 @@ colScale(const Genten::ArrayT<ExecSpace> & v, bool inverse) const
   const ttb_indx n = data.extent(1);
   gt_assert(v.size() == n);
 
-  Genten::ArrayT<ExecSpace> w;
+  Genten::ArrayT<ttb_real,ExecSpace> w;
   if (inverse) {
-    w = Genten::ArrayT<ExecSpace>(n);
+    w = Genten::ArrayT<ttb_real,ExecSpace>(n);
     auto v_host = create_mirror_view(v);
     auto w_host = create_mirror_view(w);
     deep_copy(v_host, v);
@@ -1541,9 +1548,9 @@ colScale(const Genten::ArrayT<ExecSpace> & v, bool inverse) const
     Impl::colScale_kernel<ExecSpace,64>(data, w);
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
-rowScale(const Genten::ArrayT<ExecSpace> & v, bool inverse) const
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
+rowScale(const Genten::ArrayT<ttb_real,ExecSpace> & v, bool inverse) const
 {
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::FacMatrix::rowScale");
@@ -1579,8 +1586,8 @@ rowScale(const Genten::ArrayT<ExecSpace> & v, bool inverse) const
 
 // Only called by Ben Allan's parallel test code.  It appears he uses the Linux
 // random number generator in a special way.
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
 scaleRandomElements(ttb_real fraction, ttb_real scale, bool columnwise) const
 {
 #if defined(_WIN32)
@@ -1631,8 +1638,8 @@ scaleRandomElements(ttb_real fraction, ttb_real scale, bool columnwise) const
 }
 
 // TODO: This function really should be removed and replaced with a ktensor norm function, because that's kind of how it's used.
-template <typename ExecSpace>
-ttb_real Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+ttb_real Genten::FacMatrixT<ttb_real,ExecSpace>::
 sum() const
 {
 #ifdef HAVE_CALIPER
@@ -1662,8 +1669,8 @@ sum() const
   return sum;
 }
 
-template <typename ExecSpace>
-ttb_real Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+ttb_real Genten::FacMatrixT<ttb_real,ExecSpace>::
 norm() const
 {
 #ifdef HAVE_CALIPER
@@ -1694,8 +1701,8 @@ norm() const
 }
 
 // TODO: This function really should be removed and replaced with a ktensor norm function, because that's kind of how it's used.
-template <typename ExecSpace>
-ttb_real Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+ttb_real Genten::FacMatrixT<ttb_real,ExecSpace>::
 sum(const UploType uplo) const
 {
 #ifdef HAVE_CALIPER
@@ -1735,8 +1742,8 @@ sum(const UploType uplo) const
   return sum;
 }
 
-template <typename ExecSpace>
-ttb_real Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+ttb_real Genten::FacMatrixT<ttb_real,ExecSpace>::
 normFsq() const
 {
 #ifdef HAVE_CALIPER
@@ -1766,8 +1773,8 @@ normFsq() const
   return nrm;
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
 permute(const Genten::IndxArray& perm_indices) const
 {
 #ifdef HAVE_CALIPER
@@ -1795,7 +1802,7 @@ permute(const Genten::IndxArray& perm_indices) const
     curr_indices[j] = j;
 
   // storage for moving data aside during column permutation
-  //Genten::ArrayT<ExecSpace> temp(nrows);
+  //Genten::ArrayT<ttb_real,ExecSpace> temp(nrows);
 
   for (ttb_indx j=0; j<ncols; j++)
   {
@@ -1849,10 +1856,10 @@ permute(const Genten::IndxArray& perm_indices) const
   }
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
 gemm(const bool trans_a, const bool trans_b, const ttb_real alpha,
-     const FacMatrixT<ExecSpace>& A, const FacMatrixT<ExecSpace>& B,
+     const FacMatrixT<ttb_real,ExecSpace>& A, const FacMatrixT<ttb_real,ExecSpace>& B,
      const ttb_real beta) const
 {
 #ifdef HAVE_CALIPER
@@ -2957,9 +2964,9 @@ namespace Genten {
   }
 }
 
-template <typename ExecSpace>
-bool Genten::FacMatrixT<ExecSpace>::
-solveTransposeRHS (const Genten::FacMatrixT<ExecSpace> & A,
+template <typename ttb_real, typename ExecSpace>
+bool Genten::FacMatrixT<ttb_real,ExecSpace>::
+solveTransposeRHS (const Genten::FacMatrixT<ttb_real,ExecSpace> & A,
                    const bool full,
                    const UploType uplo,
                    const bool spd,
@@ -2993,10 +3000,10 @@ solveTransposeRHS (const Genten::FacMatrixT<ExecSpace> & A,
   return is_spd;
 }
 
-template <typename ExecSpace>
-ttb_real Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+ttb_real Genten::FacMatrixT<ttb_real,ExecSpace>::
 rowDot(const ttb_indx         nRow,
-       const Genten::FacMatrixT<ExecSpace> & other,
+       const Genten::FacMatrixT<ttb_real,ExecSpace> & other,
        const ttb_indx         nRowOther) const
 {
   const ttb_indx ncols = data.extent(1);
@@ -3016,10 +3023,10 @@ rowDot(const ttb_indx         nRow,
   return( result );
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
 rowDScale(const ttb_indx         nRow,
-          Genten::FacMatrixT<ExecSpace> & other,
+          Genten::FacMatrixT<ttb_real,ExecSpace> & other,
           const ttb_indx         nRowOther,
           const ttb_real         dScalar) const
 {
@@ -3045,6 +3052,7 @@ template <typename ExecSpace, typename MatViewType, typename WeightViewType,
           unsigned RowBlockSize, unsigned ColBlockSize,
           unsigned TeamSize, unsigned VectorSize>
 struct MatInnerProdKernel {
+  typedef typename MatViewType::non_const_value_type ttb_real;
 
   typedef Kokkos::TeamPolicy<ExecSpace> Policy;
   typedef typename Policy::member_type TeamMember;
@@ -3136,9 +3144,11 @@ struct MatInnerProdKernel {
 
 template <typename ExecSpace, unsigned ColBlockSize,
           typename MatViewType, typename WeightViewType>
-ttb_real mat_innerprod_kernel(const MatViewType& x, const MatViewType& y,
-                              const WeightViewType& w)
+typename MatViewType::non_const_value_type
+mat_innerprod_kernel(const MatViewType& x, const MatViewType& y,
+                     const WeightViewType& w)
 {
+  typedef typename MatViewType::non_const_value_type ttb_real;
   // Compute team and vector sizes, depending on the architecture
   const bool is_gpu = Genten::is_gpu_space<ExecSpace>::value;
   const unsigned VectorSize =
@@ -3172,10 +3182,10 @@ ttb_real mat_innerprod_kernel(const MatViewType& x, const MatViewType& y,
 }
 }
 
-template <typename ExecSpace>
-ttb_real Genten::FacMatrixT<ExecSpace>::
-innerprod(const Genten::FacMatrixT<ExecSpace>& A,
-          const Genten::ArrayT<ExecSpace>& lambda) const
+template <typename ttb_real, typename ExecSpace>
+ttb_real Genten::FacMatrixT<ttb_real,ExecSpace>::
+innerprod(const Genten::FacMatrixT<ttb_real,ExecSpace>& A,
+          const Genten::ArrayT<ttb_real,ExecSpace>& lambda) const
 {
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::FacMatrix::innerprod");
@@ -3204,8 +3214,8 @@ innerprod(const Genten::FacMatrixT<ExecSpace>& A,
   return ret;
 }
 
-template <typename ExecSpace>
-void Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+void Genten::FacMatrixT<ttb_real,ExecSpace>::
 diagonalShift(const ttb_real shift) const
 {
   auto d = data;
@@ -3218,8 +3228,8 @@ diagonalShift(const ttb_real shift) const
   });
 }
 
-template <typename ExecSpace>
-Genten::FacMatrixT<ExecSpace> Genten::FacMatrixT<ExecSpace>::
+template <typename ttb_real, typename ExecSpace>
+Genten::FacMatrixT<ttb_real,ExecSpace> Genten::FacMatrixT<ttb_real,ExecSpace>::
 khatrirao(const FacMatrixT& B) const
 {
   const ttb_indx A_ncols = data.extent(1);
@@ -3253,5 +3263,5 @@ khatrirao(const FacMatrixT& B) const
   return P;
 }
 
-#define INST_MACRO(SPACE) template class Genten::FacMatrixT<SPACE>;
+#define INST_MACRO(SCALAR,SPACE) template class Genten::FacMatrixT<SCALAR,SPACE>;
 GENTEN_INST(INST_MACRO)

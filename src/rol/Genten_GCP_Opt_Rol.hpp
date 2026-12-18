@@ -78,8 +78,8 @@ namespace Genten {
    *  @param[in] rol_params ROL solver parameters
    *  @param[out] stream    ROL output stream (set to null for no output)
    */
-  template<typename ExecSpace>
-  void gcp_opt_rol(const TensorT<ExecSpace>& x, KtensorT<ExecSpace>& u,
+  template <typename ttb_real, typename ExecSpace>
+  void gcp_opt_rol(const TensorT<ttb_real,ExecSpace>& x, KtensorT<ttb_real,ExecSpace>& u,
                    const AlgParams& algParams,
                    PerfHistory& history,
                    Teuchos::ParameterList& rol_params,
@@ -106,8 +106,8 @@ namespace Genten {
    *  @param[out] history   Performance history for each step of the algorithm
    *  @param[out] stream    ROL output stream (set to null for no output)
    */
-  template<typename ExecSpace>
-  void gcp_opt_rol(const TensorT<ExecSpace>& x, KtensorT<ExecSpace>& u,
+  template <typename ttb_real, typename ExecSpace>
+  void gcp_opt_rol(const TensorT<ttb_real,ExecSpace>& x, KtensorT<ttb_real,ExecSpace>& u,
                    const AlgParams& algParams,
                    PerfHistory& history,
                    std::ostream& stream = std::cout)

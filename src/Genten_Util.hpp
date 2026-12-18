@@ -49,6 +49,7 @@
 #include <cstdlib>
 #include <cstddef>
 #include <limits>
+#include <type_traits>
 
 #include "CMakeInclude.h"
 #include "Genten_Kokkos.hpp"
@@ -58,56 +59,112 @@ namespace Genten {
   typedef Kokkos::DefaultHostExecutionSpace DefaultHostExecutionSpace;
 }
 
+// Explicit instantiation macros.  For each execution space,
+// GENTEN_INST_<SPACE>(INSTMACRO) calls INSTMACRO(SPACE) and
+// GENTEN_INST_SCALAR_<SPACE>(INSTMACRO,SCALAR) calls INSTMACRO(SCALAR,SPACE)
+// when the corresponding execution space is enabled.
 #ifdef KOKKOS_ENABLE_CUDA
 #define GENTEN_INST_CUDA(INSTMACRO) \
   INSTMACRO(Kokkos::Cuda)
+#define GENTEN_INST_SCALAR_CUDA(INSTMACRO,SCALAR) \
+  INSTMACRO(SCALAR,Kokkos::Cuda)
 #else
 #define GENTEN_INST_CUDA(INSTMACRO) /* */
+#define GENTEN_INST_SCALAR_CUDA(INSTMACRO,SCALAR) /* */
 #endif
 
 #ifdef KOKKOS_ENABLE_HIP
 #define GENTEN_INST_HIP(INSTMACRO) \
   INSTMACRO(Kokkos::Experimental::HIP)
+#define GENTEN_INST_SCALAR_HIP(INSTMACRO,SCALAR) \
+  INSTMACRO(SCALAR,Kokkos::Experimental::HIP)
 #else
 #define GENTEN_INST_HIP(INSTMACRO) /* */
+#define GENTEN_INST_SCALAR_HIP(INSTMACRO,SCALAR) /* */
 #endif
 
 #ifdef KOKKOS_ENABLE_SYCL
 #define GENTEN_INST_SYCL(INSTMACRO) \
   INSTMACRO(Kokkos::Experimental::SYCL)
+#define GENTEN_INST_SCALAR_SYCL(INSTMACRO,SCALAR) \
+  INSTMACRO(SCALAR,Kokkos::Experimental::SYCL)
 #else
 #define GENTEN_INST_SYCL(INSTMACRO) /* */
+#define GENTEN_INST_SCALAR_SYCL(INSTMACRO,SCALAR) /* */
 #endif
 
 #ifdef KOKKOS_ENABLE_OPENMP
 #define GENTEN_INST_OPENMP(INSTMACRO) \
   INSTMACRO(Kokkos::OpenMP)
+#define GENTEN_INST_SCALAR_OPENMP(INSTMACRO,SCALAR) \
+  INSTMACRO(SCALAR,Kokkos::OpenMP)
 #else
 #define GENTEN_INST_OPENMP(INSTMACRO) /* */
+#define GENTEN_INST_SCALAR_OPENMP(INSTMACRO,SCALAR) /* */
 #endif
 
 #ifdef KOKKOS_ENABLE_THREADS
 #define GENTEN_INST_THREADS(INSTMACRO) \
   INSTMACRO(Kokkos::Threads)
+#define GENTEN_INST_SCALAR_THREADS(INSTMACRO,SCALAR) \
+  INSTMACRO(SCALAR,Kokkos::Threads)
 #else
 #define GENTEN_INST_THREADS(INSTMACRO) /* */
+#define GENTEN_INST_SCALAR_THREADS(INSTMACRO,SCALAR) /* */
 #endif
 
 #ifdef KOKKOS_ENABLE_SERIAL
 #define GENTEN_INST_SERIAL(INSTMACRO) \
   INSTMACRO(Kokkos::Serial)
+#define GENTEN_INST_SCALAR_SERIAL(INSTMACRO,SCALAR) \
+  INSTMACRO(SCALAR,Kokkos::Serial)
 #else
 #define GENTEN_INST_SERIAL(INSTMACRO) /* */
+#define GENTEN_INST_SCALAR_SERIAL(INSTMACRO,SCALAR) /* */
 #endif
 
-#define GENTEN_INST(INSTMACRO)                  \
+// Call INSTMACRO(SPACE) for each enabled execution space
+#define GENTEN_INST_ALL_SPACES(INSTMACRO) \
+  GENTEN_INST_CUDA(INSTMACRO) \
+  GENTEN_INST_HIP(INSTMACRO) \
+  GENTEN_INST_SYCL(INSTMACRO) \
+  GENTEN_INST_OPENMP(INSTMACRO) \
+  GENTEN_INST_THREADS(INSTMACRO) \
+  GENTEN_INST_SERIAL(INSTMACRO)
+
+// Call INSTMACRO(SCALAR,SPACE) for each enabled execution space
+#define GENTEN_INST_SCALAR_ALL_SPACES(INSTMACRO,SCALAR) \
+  GENTEN_INST_SCALAR_CUDA(INSTMACRO,SCALAR) \
+  GENTEN_INST_SCALAR_HIP(INSTMACRO,SCALAR) \
+  GENTEN_INST_SCALAR_SYCL(INSTMACRO,SCALAR) \
+  GENTEN_INST_SCALAR_OPENMP(INSTMACRO,SCALAR) \
+  GENTEN_INST_SCALAR_THREADS(INSTMACRO,SCALAR) \
+  GENTEN_INST_SCALAR_SERIAL(INSTMACRO,SCALAR)
+
+// Helpers for GENTEN_FOR_EACH_SCALAR_TYPE (defined in CMakeInclude.h)
+#define GENTEN_INST_SCALAR_HELPER(INSTMACRO,SCALAR) INSTMACRO(SCALAR)
+#define GENTEN_INST_SCALAR_SPACE_HELPER(INSTMACRO,SCALAR) \
+  GENTEN_INST_SCALAR_ALL_SPACES(INSTMACRO,SCALAR)
+
+// Instantiate INSTMACRO(SCALAR,SPACE) for each scalar type and each enabled
+// execution space.  This is the macro to use for most code.
+#define GENTEN_INST(INSTMACRO)                                          \
+namespace Genten {                                                      \
+  GENTEN_FOR_EACH_SCALAR_TYPE(GENTEN_INST_SCALAR_SPACE_HELPER,INSTMACRO) \
+}
+
+// Instantiate INSTMACRO(SPACE) for each enabled execution space (for code
+// that does not depend on the scalar type)
+#define GENTEN_INST_SPACE(INSTMACRO)            \
 namespace Genten {                              \
-  GENTEN_INST_CUDA(INSTMACRO)                   \
-  GENTEN_INST_HIP(INSTMACRO)                    \
-  GENTEN_INST_SYCL(INSTMACRO)                   \
-  GENTEN_INST_OPENMP(INSTMACRO)                 \
-  GENTEN_INST_THREADS(INSTMACRO)                \
-  GENTEN_INST_SERIAL(INSTMACRO)                 \
+  GENTEN_INST_ALL_SPACES(INSTMACRO)             \
+}
+
+// Instantiate INSTMACRO(SCALAR) for each scalar type (for code that does
+// not depend on the execution space)
+#define GENTEN_INST_SCALAR(INSTMACRO)                                   \
+namespace Genten {                                                      \
+  GENTEN_FOR_EACH_SCALAR_TYPE(GENTEN_INST_SCALAR_HELPER,INSTMACRO)      \
 }
 
 // What we align memory to (in bytes)
@@ -117,13 +174,21 @@ namespace Genten {                              \
 /* We use typedefs to make the code portable, especially for
    varying sizes of integers, etc.
    Note that ttb_indx should always be an unsigned integer type.
-   Note that ttb_real, ttb_indx are now set at configure time in CMakeInclude.h.
+   Note that ttb_indx and the default scalar type are now set at configure
+   time in CMakeInclude.h.  The scalar type is now a template parameter
+   (always named ttb_real) throughout the library.
 */
 typedef bool ttb_bool;
 
-constexpr ttb_real MACHINE_EPSILON = std::numeric_limits<ttb_real>::epsilon();
-constexpr ttb_real DOUBLE_MAX = (std::numeric_limits<ttb_real>::max)();
-constexpr ttb_real DOUBLE_MIN = (std::numeric_limits<ttb_real>::min)();
+// Machine epsilon for the default scalar type.  Templated code should use
+// std::numeric_limits<ttb_real>::epsilon() instead.
+constexpr Genten::DefaultScalarType MACHINE_EPSILON =
+  std::numeric_limits<Genten::DefaultScalarType>::epsilon();
+
+// Largest/smallest double values (used for algorithmic parameters, which are
+// always stored as double)
+constexpr double DOUBLE_MAX = (std::numeric_limits<double>::max)();
+constexpr double DOUBLE_MIN = (std::numeric_limits<double>::min)();
 
 /* ----- Enums ----- */
 namespace Genten {
@@ -151,6 +216,43 @@ namespace Genten {
       "cuda", "hip", "sycl", "openmp", "threads", "serial", "default"
     };
     static constexpr type default_type = Default;
+  };
+
+  // Scalar type to run with (only the types GenTen was instantiated on,
+  // see SCALAR_TYPES, are available)
+  struct Scalar_Type {
+    enum type {
+      Float,
+      Double,
+      Default
+    };
+    static constexpr type types[] = {
+      Float, Double, Default
+    };
+    static constexpr unsigned num_types = sizeof(types) / sizeof(types[0]);
+    static constexpr const char* names[] = {
+      "float", "double", "default"
+    };
+    static constexpr type default_type = Default;
+
+    // The scalar type t refers to, with Default replaced by the default
+    // scalar type
+    static type resolve(const type t) {
+      if (t != Default)
+        return t;
+      return std::is_same<DefaultScalarType,float>::value ? Float : Double;
+    }
+  };
+
+  // Scalar_Type value and name of a scalar type
+  template <typename T> struct ScalarTypeTraits {};
+  template <> struct ScalarTypeTraits<float> {
+    static constexpr Scalar_Type::type type = Scalar_Type::Float;
+    static constexpr const char* name = "float";
+  };
+  template <> struct ScalarTypeTraits<double> {
+    static constexpr Scalar_Type::type type = Scalar_Type::Double;
+    static constexpr const char* name = "double";
   };
 
   // Solver method
@@ -498,10 +600,11 @@ namespace Genten {
    *  @param dTol  Relative tolerance, must be >= 0
    *  @return      true if d1 and d2 are within dTol
    */
+  template <typename ttb_real>
   KOKKOS_INLINE_FUNCTION
   bool  isEqualToTol(ttb_real  d1,
                      ttb_real  d2,
-                     ttb_real  dTol)
+                     typename std::common_type<ttb_real>::type  dTol)
   {
     // Numerator = fabs(d1 - d2).
     ttb_real  dDiff = std::fabs(d1 - d2);

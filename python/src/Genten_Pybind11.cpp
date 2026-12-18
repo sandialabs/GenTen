@@ -8,9 +8,13 @@
 
 #include <pybind11/iostream.h>
 
+// Scalar type used by this (non-templated) file
+typedef Genten::DefaultScalarType ttb_real;
+
+
 namespace py = pybind11;
 namespace Genten {
-  using DTC = DistTensorContext<Genten::DefaultHostExecutionSpace>;
+  using DTC = DistTensorContext<ttb_real,Genten::DefaultHostExecutionSpace>;
 }
 
 namespace {
@@ -23,13 +27,13 @@ driver_impl(const TensorType& x,
             Genten::PerfHistory& history,
             std::ostream& out)
 {
-  Genten::DistTensorContext<ExecSpace> dtc;
+  Genten::DistTensorContext<ttb_real,ExecSpace> dtc;
   auto xd = dtc.distributeTensor(x, algParams);
   auto u0d = dtc.exportFromRoot(u0);
 
   Genten::print_environment(xd, dtc, out);
 
-  Genten::KtensorT<ExecSpace> ud = Genten::driver(dtc, xd, u0d, algParams, history, out);
+  Genten::KtensorT<ttb_real,ExecSpace> ud = Genten::driver(dtc, xd, u0d, algParams, history, out);
 
   Genten::Ktensor ret =
     dtc.template importToAll<Genten::DefaultHostExecutionSpace>(ud);
@@ -46,6 +50,11 @@ driver_host(const TensorType& x,
             Genten::PerfHistory& history,
             std::ostream& out)
 {
+  // The python interface only supports the default scalar type
+  if (Genten::Scalar_Type::resolve(algParams.scalar_type) !=
+      Genten::ScalarTypeTraits<ttb_real>::type)
+    Genten::error("The python interface only supports the default scalar type " + std::string(Genten::ScalarTypeTraits<ttb_real>::name));
+
   Genten::Ktensor ret;
   if (algParams.exec_space == Genten::Execution_Space::Default)
     ret = driver_impl<Genten::DefaultExecutionSpace>(x, u0, algParams, history, out);
@@ -93,11 +102,11 @@ driver_impl(const Genten::DTC& dtc,
   deep_copy(xd, x);
   deep_copy(u0d, u0);
 
-  Genten::DistTensorContext<ExecSpace> dtc2(dtc);
+  Genten::DistTensorContext<ttb_real,ExecSpace> dtc2(dtc);
 
   Genten::print_environment(xd, dtc2, out);
 
-  Genten::KtensorT<ExecSpace> ud = Genten::driver(dtc2, xd, u0d, algParams, history, out);
+  Genten::KtensorT<ttb_real,ExecSpace> ud = Genten::driver(dtc2, xd, u0d, algParams, history, out);
 
   Genten::Ktensor ret = create_mirror_view(Genten::DefaultHostExecutionSpace(), ud);
   u0 = create_mirror_view(Genten::DefaultHostExecutionSpace(), u0d);
@@ -169,37 +178,37 @@ online_gcp_impl(const std::vector<TensorType>& X,
     Xd[i] = create_mirror_view(ExecSpace(), X[i]);
     deep_copy(Xd[i], X[i]);
   }
-  Genten::KtensorT<ExecSpace> ud;
+  Genten::KtensorT<ttb_real,ExecSpace> ud;
   const ttb_indx nc = u.ncomponents();
   const ttb_indx nd = u.ndims();
   if (nd > 0 && nc > 0) {
     // We do not create a mirror-view of u because we always want a copy,
     // since online_gcp overwrites it and we don't want that in python.
-    ud = Genten::KtensorT<ExecSpace>(nc, nd);
+    ud = Genten::KtensorT<ttb_real,ExecSpace>(nc, nd);
     deep_copy(ud.weights(), u.weights());
     for (ttb_indx i=0; i<nd; ++i) {
-      Genten::FacMatrixT<ExecSpace> A(u[i].nRows(), nc);
+      Genten::FacMatrixT<ttb_real,ExecSpace> A(u[i].nRows(), nc);
       deep_copy(A, u[i]);
       ud.set_factor(i, A);
     }
   }
 
   // Fixup algParams
-  const bool sparse = std::is_same_v<TensorType,Genten::SptensorT<ExecSpace> > ||
+  const bool sparse = std::is_same_v<TensorType,Genten::SptensorT<ttb_real,ExecSpace> > ||
     algParams.streaming_solver == Genten::GCP_Streaming_Solver::SGD;
   algParams.method = Genten::Solver_Method::Online_GCP;
   algParams.sparse = sparse;
-  algParams.fixup<ExecSpace>(out);
+  algParams.template fixup<ttb_real,ExecSpace>(out);
 
   // Fixup temporalAlgParams
   temporalAlgParams.sparse = sparse;
   temporalAlgParams.loss_function_type = algParams.loss_function_type;
-  temporalAlgParams.fixup<ExecSpace>(out);
+  temporalAlgParams.template fixup<ttb_real,ExecSpace>(out);
 
   // Fixup spatialAlgParams
   spatialAlgParams.sparse = sparse;
   spatialAlgParams.loss_function_type = algParams.loss_function_type;
-  spatialAlgParams.fixup<ExecSpace>(out);
+  spatialAlgParams.template fixup<ttb_real,ExecSpace>(out);
 
   Genten::Array fest_d, ften_d;
   Genten::online_gcp(Xd, X0d, ud, algParams, temporalAlgParams, spatialAlgParams, std::cout, fest_d, ften_d);

@@ -69,11 +69,11 @@ namespace Genten
     //Kokkos parfor-loop using dgemm function inside of Genten_MathLibs.hpp
     //If input TensorT not on host, will copy it to host, execute on host
     // then copy back to original space
-    template <typename ExecSpace>
-    TensorT<ExecSpace> genten_ttm_parfor_dgemm(ttb_indx mode,
-                                               const TensorT<ExecSpace>& ten,
-                                               const TensorT<ExecSpace>& mat,
-                                               TensorT<ExecSpace> &ans)
+    template <typename ttb_real, typename ExecSpace>
+    TensorT<ttb_real,ExecSpace> genten_ttm_parfor_dgemm(ttb_indx mode,
+                                               const TensorT<ttb_real,ExecSpace>& ten,
+                                               const TensorT<ttb_real,ExecSpace>& mat,
+                                               TensorT<ttb_real,ExecSpace> &ans)
     {
       //NOTE: if TensorT already resides on host then deep_copy is no-op
       auto ten_host = create_mirror_view(ten);
@@ -197,11 +197,11 @@ namespace Genten
     //Serial for-loop using dgemm function inside of Genten_MathLibs.hpp
     //If input TensorT not on host, will copy it to host, execute on host
     // then copy back to original space
-    template <typename ExecSpace>
-    TensorT<ExecSpace> genten_ttm_serial_dgemm(ttb_indx mode,
-                                               const TensorT<ExecSpace>& ten,
-                                               const TensorT<ExecSpace>& mat,
-                                               TensorT<ExecSpace> &ans)
+    template <typename ttb_real, typename ExecSpace>
+    TensorT<ttb_real,ExecSpace> genten_ttm_serial_dgemm(ttb_indx mode,
+                                               const TensorT<ttb_real,ExecSpace>& ten,
+                                               const TensorT<ttb_real,ExecSpace>& mat,
+                                               TensorT<ttb_real,ExecSpace> &ans)
     {
       //NOTE: if TensorT already resides on host then deep_copy is no-op
       auto ten_host = create_mirror_view(ten);
@@ -309,11 +309,11 @@ namespace Genten
     }
 
 
-    template <typename ExecSpace>
-    void genten_ttm_batched_cublas(const TensorT<ExecSpace> &Y,
-                                   const TensorT<ExecSpace> &V,
+    template <typename ttb_real, typename ExecSpace>
+    void genten_ttm_batched_cublas(const TensorT<ttb_real,ExecSpace> &Y,
+                                   const TensorT<ttb_real,ExecSpace> &V,
                                    const ttb_indx mode,
-                                   TensorT<ExecSpace> &Z)
+                                   TensorT<ttb_real,ExecSpace> &Z)
     {
 #if (defined(KOKKOS_ENABLE_CUDA) || defined(ENABLE_SYCL_FOR_CUDA)) && defined(HAVE_CUBLAS)
       if ((mode + 1 > 0) && (mode < Y.ndims()))
@@ -397,11 +397,11 @@ namespace Genten
 
     }
 
-    template <typename ExecSpace>
-    void genten_ttm_last_mode_cublas(const TensorT<ExecSpace> &Y,
-                                     const TensorT<ExecSpace> &V,
+    template <typename ttb_real, typename ExecSpace>
+    void genten_ttm_last_mode_cublas(const TensorT<ttb_real,ExecSpace> &Y,
+                                     const TensorT<ttb_real,ExecSpace> &V,
                                      const ttb_indx mode,
-                                     TensorT<ExecSpace> &Z)
+                                     TensorT<ttb_real,ExecSpace> &Z)
     {
 #if (defined(KOKKOS_ENABLE_CUDA) || defined(ENABLE_SYCL_FOR_CUDA)) && defined(HAVE_CUBLAS)
 
@@ -456,11 +456,11 @@ namespace Genten
 #endif
     }
 
-    template <typename ExecSpace>
-    void genten_ttm_batched_rocblas(const TensorT<ExecSpace> &Y,
-                                   const TensorT<ExecSpace> &V,
+    template <typename ttb_real, typename ExecSpace>
+    void genten_ttm_batched_rocblas(const TensorT<ttb_real,ExecSpace> &Y,
+                                   const TensorT<ttb_real,ExecSpace> &V,
                                    const ttb_indx mode,
-                                   TensorT<ExecSpace> &Z)
+                                   TensorT<ttb_real,ExecSpace> &Z)
     {
 #if defined(KOKKOS_ENABLE_HIP) && defined(HAVE_ROCBLAS)
       if ((mode + 1 > 0) && (mode < Y.ndims()))
@@ -544,11 +544,11 @@ namespace Genten
 
     }
 
-    template <typename ExecSpace>
-    void genten_ttm_last_mode_rocblas(const TensorT<ExecSpace> &Y,
-                                     const TensorT<ExecSpace> &V,
+    template <typename ttb_real, typename ExecSpace>
+    void genten_ttm_last_mode_rocblas(const TensorT<ttb_real,ExecSpace> &Y,
+                                     const TensorT<ttb_real,ExecSpace> &V,
                                      const ttb_indx mode,
-                                     TensorT<ExecSpace> &Z)
+                                     TensorT<ttb_real,ExecSpace> &Z)
     {
 #if defined(KOKKOS_ENABLE_HIP) && defined(HAVE_ROCBLAS)
 
@@ -604,11 +604,11 @@ namespace Genten
     }
   } // namespace Impl
 
-  template <typename ExecSpace>
-  void ttm(const TensorT<ExecSpace> &Y,
-           const TensorT<ExecSpace> &V,
+  template <typename ttb_real, typename ExecSpace>
+  void ttm(const TensorT<ttb_real,ExecSpace> &Y,
+           const TensorT<ttb_real,ExecSpace> &V,
            const ttb_indx n,
-           TensorT<ExecSpace> &Z,
+           TensorT<ttb_real,ExecSpace> &Z,
            Genten::AlgParams al)
   {
 
@@ -681,30 +681,30 @@ namespace Genten
   }// ttm
 } // namespace Genten
 
-#define INST_MACRO(SPACE)                                               \
-  template TensorT<SPACE> Impl::genten_ttm_parfor_dgemm(                \
+#define INST_MACRO(SCALAR,SPACE)                                               \
+  template TensorT<SCALAR,SPACE> Impl::genten_ttm_parfor_dgemm(                \
     ttb_indx mode,                                                      \
-    const TensorT<SPACE>& ten,                                          \
-    const TensorT<SPACE>& mat,                                          \
-    TensorT<SPACE> &ans);                                               \
-  template TensorT<SPACE> Impl::genten_ttm_serial_dgemm(                \
+    const TensorT<SCALAR,SPACE>& ten,                                          \
+    const TensorT<SCALAR,SPACE>& mat,                                          \
+    TensorT<SCALAR,SPACE> &ans);                                               \
+  template TensorT<SCALAR,SPACE> Impl::genten_ttm_serial_dgemm(                \
     ttb_indx mode,                                                      \
-    const TensorT<SPACE>& ten,                                          \
-    const TensorT<SPACE>& mat,                                          \
-    TensorT<SPACE> &ans);                                               \
+    const TensorT<SCALAR,SPACE>& ten,                                          \
+    const TensorT<SCALAR,SPACE>& mat,                                          \
+    TensorT<SCALAR,SPACE> &ans);                                               \
   template void Impl::genten_ttm_batched_cublas(                        \
-    const TensorT<SPACE> &Y,                                            \
-    const TensorT<SPACE> &V,                                            \
+    const TensorT<SCALAR,SPACE> &Y,                                            \
+    const TensorT<SCALAR,SPACE> &V,                                            \
     const ttb_indx mode,                                                \
-    TensorT<SPACE> &Z);                                                 \
+    TensorT<SCALAR,SPACE> &Z);                                                 \
   template void Impl::genten_ttm_last_mode_cublas(                      \
-    const TensorT<SPACE> &Y,                                            \
-    const TensorT<SPACE> &V,                                            \
+    const TensorT<SCALAR,SPACE> &Y,                                            \
+    const TensorT<SCALAR,SPACE> &V,                                            \
     const ttb_indx mode,                                                \
-    TensorT<SPACE> &Z);                                                 \
-  template void ttm(const TensorT<SPACE> &Y,                            \
-                    const TensorT<SPACE> &V,                            \
+    TensorT<SCALAR,SPACE> &Z);                                                 \
+  template void ttm(const TensorT<SCALAR,SPACE> &Y,                            \
+                    const TensorT<SCALAR,SPACE> &V,                            \
                     const ttb_indx n,                                   \
-                    TensorT<SPACE> &Z,                                  \
+                    TensorT<SCALAR,SPACE> &Z,                                  \
                     Genten::AlgParams al);
 GENTEN_INST(INST_MACRO)

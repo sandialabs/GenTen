@@ -47,15 +47,15 @@
 
 namespace Genten {
 
-  template <typename ExecSpace, typename LossFunction>
-  class GCP_RolObjective : public GCP_RolObjectiveBase<ExecSpace> {
+  template <typename ttb_real, typename ExecSpace, typename LossFunction>
+  class GCP_RolObjective : public GCP_RolObjectiveBase<ttb_real,ExecSpace> {
   public:
-
+  
     typedef ExecSpace exec_space;
     typedef LossFunction loss_function_type;
-    typedef GCP_RolObjectiveBase<exec_space> base_type;
-    typedef TensorT<ExecSpace> tensor_type;
-    typedef KtensorT<exec_space> ktensor_type;
+    typedef GCP_RolObjectiveBase<ttb_real,exec_space> base_type;
+    typedef TensorT<ttb_real,ExecSpace> tensor_type;
+    typedef KtensorT<ttb_real,exec_space> ktensor_type;
     typedef typename base_type::vector_type vector_type;
 
     GCP_RolObjective(const tensor_type& x,
@@ -112,8 +112,8 @@ namespace Genten {
     bool compute_fit;
   };
 
-  template <typename ExecSpace, typename LossFunction>
-  GCP_RolObjective<ExecSpace,LossFunction>::
+  template <typename ttb_real, typename ExecSpace, typename LossFunction>
+  GCP_RolObjective<ttb_real,ExecSpace,LossFunction>::
   GCP_RolObjective(const tensor_type& x,
                    const ktensor_type& m,
                    const loss_function_type& func,
@@ -140,8 +140,8 @@ namespace Genten {
     history.lastEntry().iteration = 0;
   }
 
-  template <typename ExecSpace, typename LossFunction>
-  GCP_RolObjective<ExecSpace,LossFunction>::
+  template <typename ttb_real, typename ExecSpace, typename LossFunction>
+  GCP_RolObjective<ttb_real,ExecSpace,LossFunction>::
   ~GCP_RolObjective()
   {
     if (gcp_model != nullptr)
@@ -150,9 +150,9 @@ namespace Genten {
 
   // Compute information that is common to both value() and gradient()
   // when a new design vector is computed
-  template <typename ExecSpace, typename LossFunction>
+  template <typename ttb_real, typename ExecSpace, typename LossFunction>
   void
-  GCP_RolObjective<ExecSpace,LossFunction>::
+  GCP_RolObjective<ttb_real,ExecSpace,LossFunction>::
   update(const ROL::Vector<ttb_real>& xx, ROL::UpdateType type, int iter)
   {
     GENTEN_TIME_MONITOR("GCP_RolObjective::update");
@@ -173,17 +173,17 @@ namespace Genten {
     }
   }
 
-  template <typename ExecSpace, typename LossFunction>
+  template <typename ttb_real, typename ExecSpace, typename LossFunction>
   void
-  GCP_RolObjective<ExecSpace,LossFunction>::
+  GCP_RolObjective<ttb_real,ExecSpace,LossFunction>::
   update(const ROL::Vector<ttb_real>& xx, bool flag, int iter)
   {
     update(xx, ROL::UpdateType::Accept, iter);
   }
 
-  template <typename ExecSpace, typename LossFunction>
+  template <typename ttb_real, typename ExecSpace, typename LossFunction>
   ttb_real
-  GCP_RolObjective<ExecSpace,LossFunction>::
+  GCP_RolObjective<ttb_real,ExecSpace,LossFunction>::
   value(const ROL::Vector<ttb_real>& xx, ttb_real& tol)
   {
     GENTEN_TIME_MONITOR("GCP_RolObjective::value");
@@ -204,9 +204,9 @@ namespace Genten {
     return res;
   }
 
-  template <typename ExecSpace, typename LossFunction>
+  template <typename ttb_real, typename ExecSpace, typename LossFunction>
   void
-  GCP_RolObjective<ExecSpace,LossFunction>::
+  GCP_RolObjective<ttb_real,ExecSpace,LossFunction>::
   gradient(ROL::Vector<ttb_real>& gg, const ROL::Vector<ttb_real>& xx,
            ttb_real &tol)
   {
@@ -232,28 +232,28 @@ namespace Genten {
     history.lastEntry().grad_norm = g.normInf();
   }
 
-  template <typename ExecSpace, typename LossFunction>
+  template <typename ttb_real, typename ExecSpace, typename LossFunction>
   ttb_real
-  GCP_RolObjective<ExecSpace,LossFunction>::
+  GCP_RolObjective<ttb_real,ExecSpace,LossFunction>::
   computeFit(const ktensor_type& u)
   {
     gcp_model->update(u);
     return gcp_model->computeFit(u);
   }
 
-  template <typename ExecSpace>
-  Teuchos::RCP< GCP_RolObjectiveBase<ExecSpace> >
-  GCP_createRolObjective(const TensorT<ExecSpace>& x,
-                         const KtensorT<ExecSpace>& m,
+  template <typename ttb_real, typename ExecSpace>
+  Teuchos::RCP< GCP_RolObjectiveBase<ttb_real,ExecSpace> >
+  GCP_createRolObjective(const TensorT<ttb_real,ExecSpace>& x,
+                         const KtensorT<ttb_real,ExecSpace>& m,
                          const AlgParams& algParams,
                          PerfHistory& h)
   {
-    Teuchos::RCP< GCP_RolObjectiveBase<ExecSpace> > obj;
-    dispatch_loss(algParams, [&](const auto& loss)
+    Teuchos::RCP< GCP_RolObjectiveBase<ttb_real,ExecSpace> > obj;
+    dispatch_loss<ttb_real>(algParams, [&](const auto& loss)
     {
       using LossType =
         std::remove_cv_t< std::remove_reference_t<decltype(loss)> >;
-      obj = Teuchos::rcp(new GCP_RolObjective<ExecSpace,LossType>(
+      obj = Teuchos::rcp(new GCP_RolObjective<ttb_real,ExecSpace,LossType>(
         x, m, loss, algParams, h));
     });
     return obj;
@@ -261,11 +261,11 @@ namespace Genten {
 
 }
 
-#define INST_MACRO(SPACE)                                               \
-  template Teuchos::RCP< GCP_RolObjectiveBase<SPACE> >                  \
-  GCP_createRolObjective<SPACE>(                                        \
-    const TensorT<SPACE>& x,                                            \
-    const KtensorT<SPACE>& m,                                           \
+#define INST_MACRO(SCALAR,SPACE)                                               \
+  template Teuchos::RCP< GCP_RolObjectiveBase<SCALAR,SPACE> >                  \
+  GCP_createRolObjective<SCALAR,SPACE>(                                  \
+    const TensorT<SCALAR,SPACE>& x,                                            \
+    const KtensorT<SCALAR,SPACE>& m,                                           \
     const AlgParams& algParams,                                         \
     PerfHistory& h);
 

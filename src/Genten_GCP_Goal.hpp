@@ -53,12 +53,12 @@
 namespace Genten {
 
   // Abstract class representing a goal function
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   class GCP_Goal {
   public:
 
     using exec_space = ExecSpace;
-    using ktensor_type = KtensorT<exec_space>;
+    using ktensor_type = KtensorT<ttb_real,exec_space>;
 
     GCP_Goal() = default;
 
@@ -84,15 +84,15 @@ namespace Genten {
 
 #ifdef HAVE_PYTHON_EMBED
   // A goal function implemented as a python object
-  template <typename ExecSpace>
+  template <typename ttb_real, typename ExecSpace>
   class GENTEN_DLL_EXPORT GCP_PythonObjectGoal :
-    public GCP_Goal<ExecSpace> {
+    public GCP_Goal<ttb_real,ExecSpace> {
   public:
 
     using exec_space = ExecSpace;
-    using base_type = GCP_Goal<exec_space>;
+    using base_type = GCP_Goal<ttb_real,exec_space>;
     using ktensor_type = typename base_type::ktensor_type;
-    using tensor_type = TensorT<exec_space>;
+    using tensor_type = TensorT<ttb_real,exec_space>;
 
     GCP_PythonObjectGoal(const tensor_type& X,
                          const ktensor_type& M,
@@ -118,7 +118,7 @@ namespace Genten {
     // when a new design vector is computed
     virtual void update(const ktensor_type& M) override
     {
-      Ktensor Mh = create_mirror_view(Genten::DefaultHostExecutionSpace(), M);
+      KtensorT<ttb_real,DefaultHostExecutionSpace> Mh = create_mirror_view(Genten::DefaultHostExecutionSpace(), M);
       deep_copy(Mh, M);
       try {
         python_object.attr("update")(Mh);
@@ -131,7 +131,7 @@ namespace Genten {
     // Compute value of the objective function:
     virtual ttb_real value(const ktensor_type& M) const override
     {
-      Ktensor Mh = create_mirror_view(Genten::DefaultHostExecutionSpace(), M);
+      KtensorT<ttb_real,DefaultHostExecutionSpace> Mh = create_mirror_view(Genten::DefaultHostExecutionSpace(), M);
       deep_copy(Mh, M);
       ttb_real res = 0.0;
       try {
@@ -146,11 +146,11 @@ namespace Genten {
     // Compute gradient of objective function:
     virtual void gradient(ktensor_type& G, const ktensor_type& M) const override
     {
-      Ktensor Mh = create_mirror_view(Genten::DefaultHostExecutionSpace(), M);
+      KtensorT<ttb_real,DefaultHostExecutionSpace> Mh = create_mirror_view(Genten::DefaultHostExecutionSpace(), M);
       deep_copy(Mh, M);
       try {
-        Ktensor Gh =
-          python_object.attr("gradient")(Mh, algParams).template cast<Ktensor>();
+        KtensorT<ttb_real,DefaultHostExecutionSpace> Gh =
+          python_object.attr("gradient")(Mh, algParams).template cast<KtensorT<ttb_real,DefaultHostExecutionSpace> >();
         deep_copy(G, Gh);
       }
       catch (pybind11::error_already_set& e) {
@@ -162,13 +162,13 @@ namespace Genten {
     virtual void hessvec(ktensor_type& H, const ktensor_type& M,
                         const ktensor_type& V) const override
     {
-      Ktensor Mh = create_mirror_view(Genten::DefaultHostExecutionSpace(), M);
-      Ktensor Vh = create_mirror_view(Genten::DefaultHostExecutionSpace(), V);
+      KtensorT<ttb_real,DefaultHostExecutionSpace> Mh = create_mirror_view(Genten::DefaultHostExecutionSpace(), M);
+      KtensorT<ttb_real,DefaultHostExecutionSpace> Vh = create_mirror_view(Genten::DefaultHostExecutionSpace(), V);
       deep_copy(Mh, M);
       deep_copy(Vh, V);
       try {
-        Ktensor Hh =
-          python_object.attr("hessvec")(Mh, Vh, algParams).template cast<Ktensor>();
+        KtensorT<ttb_real,DefaultHostExecutionSpace> Hh =
+          python_object.attr("hessvec")(Mh, Vh, algParams).template cast<KtensorT<ttb_real,DefaultHostExecutionSpace> >();
         deep_copy(H, Hh);
       }
       catch (pybind11::error_already_set& e) {
@@ -182,18 +182,18 @@ namespace Genten {
   };
 #endif
 
-  template <typename ExecSpace>
-  GCP_Goal<ExecSpace>*
-  goalFactory(const TensorT<ExecSpace>& X,
-              const KtensorT<ExecSpace>& M,
+  template <typename ttb_real, typename ExecSpace>
+  GCP_Goal<ttb_real,ExecSpace>*
+  goalFactory(const TensorT<ttb_real,ExecSpace>& X,
+              const KtensorT<ttb_real,ExecSpace>& M,
               const AlgParams& algParams)
   {
-    GCP_Goal<ExecSpace>* goal = nullptr;
+    GCP_Goal<ttb_real,ExecSpace>* goal = nullptr;
     if (algParams.goal_method == GCP_Goal_Method::None)
       goal = nullptr;
     else if (algParams.goal_method == GCP_Goal_Method::PythonObject) {
 #ifdef HAVE_PYTHON_EMBED
-      goal = new GCP_PythonObjectGoal<ExecSpace>(X, M, algParams, algParams.python_object);
+      goal = new GCP_PythonObjectGoal<ttb_real,ExecSpace>(X, M, algParams, algParams.python_object);
 #else
       Genten::error("Python object goal requires embedded python (configure with ENABLE_PYTHON_EMBED=ON)!");
 #endif
@@ -206,13 +206,13 @@ namespace Genten {
         auto python_object =
           python_module.attr(algParams.python_object_name.c_str());
         if (pybind11::hasattr(python_object, "init")) {
-          Tensor Xh = create_mirror_view(Genten::DefaultHostExecutionSpace(), X);
-          Ktensor Mh = create_mirror_view(Genten::DefaultHostExecutionSpace(), M);
+          TensorT<ttb_real,DefaultHostExecutionSpace> Xh = create_mirror_view(Genten::DefaultHostExecutionSpace(), X);
+          KtensorT<ttb_real,DefaultHostExecutionSpace> Mh = create_mirror_view(Genten::DefaultHostExecutionSpace(), M);
           deep_copy(Xh, X);
           deep_copy(Mh, M);
           python_object.attr("init")(Xh, Mh);
         }
-        goal = new GCP_PythonObjectGoal<ExecSpace>(X, M, algParams, python_object);
+        goal = new GCP_PythonObjectGoal<ttb_real,ExecSpace>(X, M, algParams, python_object);
       }
       catch (pybind11::error_already_set& e) {
         Genten::error(e.what());
@@ -226,13 +226,13 @@ namespace Genten {
     return goal;
   }
 
-  template <typename ExecSpace>
-  GCP_Goal<ExecSpace>*
-  goalFactory(const SptensorT<ExecSpace>& X,
-              const KtensorT<ExecSpace>& M,
+  template <typename ttb_real, typename ExecSpace>
+  GCP_Goal<ttb_real,ExecSpace>*
+  goalFactory(const SptensorT<ttb_real,ExecSpace>& X,
+              const KtensorT<ttb_real,ExecSpace>& M,
               const AlgParams& algParams)
   {
-    GCP_Goal<ExecSpace>* goal = nullptr;
+    GCP_Goal<ttb_real,ExecSpace>* goal = nullptr;
     if (algParams.goal_method == GCP_Goal_Method::None)
       goal = nullptr;
     else

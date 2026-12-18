@@ -57,16 +57,16 @@ namespace Genten {
     // sampling, MTTKRP, step, and project in one kernel that doesn't rely on
     // atomics.
     template <unsigned FBS, unsigned VS,
-              typename ExecSpace, typename loss_type>
+              typename ExecSpace, typename loss_type, typename ttb_real>
     void gcp_sgd_ss_grad_sa_kernel(
-      const SptensorImpl<ExecSpace>& X,
-      const KtensorImpl<ExecSpace>& M,
+      const SptensorImpl<ttb_real,ExecSpace>& X,
+      const KtensorImpl<ttb_real,ExecSpace>& M,
       const loss_type& f,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const KtensorImpl<ExecSpace>& G,
+      const KtensorImpl<ttb_real,ExecSpace>& G,
       const Kokkos::View<ttb_indx**,Kokkos::LayoutLeft,ExecSpace>& Gind,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams,
@@ -236,9 +236,10 @@ namespace Genten {
 
     template <typename ExecSpace, typename loss_type>
     struct GCP_SS_Grad_SA {
+      typedef typename loss_type::value_type ttb_real;
       typedef ExecSpace exec_space;
-      typedef SptensorImpl<exec_space> tensor_type;
-      typedef KtensorImpl<exec_space> Ktensor_type;
+      typedef SptensorImpl<ttb_real,exec_space> tensor_type;
+      typedef KtensorImpl<ttb_real,exec_space> Ktensor_type;
       typedef Kokkos::View<ttb_indx**,Kokkos::LayoutLeft,ExecSpace> grad_index_type;
 
       const tensor_type X;
@@ -286,21 +287,21 @@ namespace Genten {
       }
     };
 
-    template <typename ExecSpace, typename loss_type>
+    template <typename ExecSpace, typename loss_type, typename ttb_real>
     void gcp_sgd_ss_grad_sa(
-      const SptensorT<ExecSpace>& X,
-      const KokkosVector<ExecSpace>& M,
+      const SptensorT<ttb_real,ExecSpace>& X,
+      const KokkosVector<ttb_real,ExecSpace>& M,
       const loss_type& f,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const KokkosVector<ExecSpace>& G,
+      const KokkosVector<ttb_real,ExecSpace>& G,
       const Kokkos::View<ttb_indx**,Kokkos::LayoutLeft,ExecSpace>& Gind,
       const Kokkos::View<ttb_indx*,ExecSpace>& perm,
       const bool use_adam,
-      const KokkosVector<ExecSpace>& adam_m,
-      const KokkosVector<ExecSpace>& adam_v,
+      const KokkosVector<ttb_real,ExecSpace>& adam_m,
+      const KokkosVector<ttb_real,ExecSpace>& adam_v,
       const ttb_real beta1,
       const ttb_real beta2,
       const ttb_real eps,
@@ -318,8 +319,8 @@ namespace Genten {
       const int timer_step)
     {
       // Compute sparse gradient
-      KtensorImpl<ExecSpace> Mt = M.getKtensor().impl();
-      KtensorImpl<ExecSpace> Gt = G.getKtensor().impl();
+      KtensorImpl<ttb_real,ExecSpace> Mt = M.getKtensor().impl();
+      KtensorImpl<ttb_real,ExecSpace> Gt = G.getKtensor().impl();
       GCP_SS_Grad_SA<ExecSpace,loss_type> kernel(
         X.impl(),Mt,f,num_samples_nonzeros,num_samples_zeros,
         weight_nonzeros,weight_zeros,Gt,Gind,rand_pool,algParams,
@@ -335,8 +336,8 @@ namespace Genten {
 
       const ttb_indx ns = Gind.extent(0);
       const ttb_indx nd = Gind.extent(1);
-      KtensorImpl<ExecSpace> mt = adam_m.getKtensor().impl();
-      KtensorImpl<ExecSpace> vt = adam_v.getKtensor().impl();
+      KtensorImpl<ttb_real,ExecSpace> mt = adam_m.getKtensor().impl();
+      KtensorImpl<ttb_real,ExecSpace> vt = adam_v.getKtensor().impl();
       for (ttb_indx n=0; n<nd; ++n) {
         // Keys for dimension n
         Kokkos::View<ttb_indx*,Kokkos::LayoutLeft,ExecSpace> Gind_n =
@@ -408,28 +409,28 @@ namespace Genten {
 
 }
 
-#define LOSS_INST_MACRO(SPACE,LOSS)                                     \
+#define LOSS_INST_MACRO(SCALAR,SPACE,LOSS)                                     \
   template void Impl::gcp_sgd_ss_grad_sa(                               \
-    const SptensorT<SPACE>& X,                                          \
-    const KokkosVector<SPACE>& M,                                       \
+    const SptensorT<SCALAR,SPACE>& X,                                          \
+    const KokkosVector<SCALAR,SPACE>& M,                                       \
     const LOSS& f,                                                      \
     const ttb_indx num_samples_nonzeros,                                \
     const ttb_indx num_samples_zeros,                                   \
-    const ttb_real weight_nonzeros,                                     \
-    const ttb_real weight_zeros,                                        \
-    const KokkosVector<SPACE>& G,                                       \
+    const SCALAR weight_nonzeros,                                     \
+    const SCALAR weight_zeros,                                        \
+    const KokkosVector<SCALAR,SPACE>& G,                                       \
     const Kokkos::View<ttb_indx**,Kokkos::LayoutLeft,SPACE>& Gind,      \
     const Kokkos::View<ttb_indx*,SPACE>& perm,                          \
     const bool use_adam,                                                \
-    const KokkosVector<SPACE>& adam_m,                                  \
-    const KokkosVector<SPACE>& adam_v,                                  \
-    const ttb_real beta1,                                               \
-    const ttb_real beta2,                                               \
-    const ttb_real eps,                                                 \
-    const ttb_real step,                                                \
+    const KokkosVector<SCALAR,SPACE>& adam_m,                                  \
+    const KokkosVector<SCALAR,SPACE>& adam_v,                                  \
+    const SCALAR beta1,                                               \
+    const SCALAR beta2,                                               \
+    const SCALAR eps,                                                 \
+    const SCALAR step,                                                \
     const bool has_bounds,                                              \
-    const ttb_real lb,                                                  \
-    const ttb_real ub,                                                  \
+    const SCALAR lb,                                                  \
+    const SCALAR ub,                                                  \
     Kokkos::Random_XorShift64_Pool<SPACE>& rand_pool,                   \
     const AlgParams& algParams,                                         \
     SystemTimer& timer,                                                 \

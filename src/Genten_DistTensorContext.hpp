@@ -64,10 +64,10 @@ namespace Genten {
 #if defined(HAVE_DIST)
 
 // Forward declarations
-struct SpDataType;
+template <typename ttb_real> struct SpDataType;
 
 // Class to describe and manipulate tensor data in a distributed context
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 class DistTensorContext {
 public:
   DistTensorContext() = default;
@@ -79,25 +79,25 @@ public:
   DistTensorContext& operator=(const DistTensorContext&) = default;
 
   template <typename ExecSpaceSrc>
-  DistTensorContext(const DistTensorContext<ExecSpaceSrc>& src);
+  DistTensorContext(const DistTensorContext<ttb_real,ExecSpaceSrc>& src);
 
-  std::tuple< SptensorT<ExecSpace>, TensorT<ExecSpace> >
+  std::tuple< SptensorT<ttb_real,ExecSpace>, TensorT<ttb_real,ExecSpace> >
   distributeTensor(const ptree& tree,
                    const AlgParams& algParams);
-  std::tuple< SptensorT<ExecSpace>, TensorT<ExecSpace> >
+  std::tuple< SptensorT<ttb_real,ExecSpace>, TensorT<ttb_real,ExecSpace> >
   distributeTensor(const std::string& file,
                    const ttb_indx index_base,
                    const bool compressed,
                    const ptree& tree,
                    const AlgParams& algParams);
   template <typename ExecSpaceSrc>
-  SptensorT<ExecSpace> distributeTensor(const SptensorT<ExecSpaceSrc>& X,
+  SptensorT<ttb_real,ExecSpace> distributeTensor(const SptensorT<ttb_real,ExecSpaceSrc>& X,
                                         const AlgParams& algParams = AlgParams());
   template <typename ExecSpaceSrc>
-  TensorT<ExecSpace> distributeTensor(const TensorT<ExecSpaceSrc>& X,
+  TensorT<ttb_real,ExecSpace> distributeTensor(const TensorT<ttb_real,ExecSpaceSrc>& X,
                                       const AlgParams& algParams = AlgParams());
   template <typename ExecSpaceSrc>
-  TensorT<ExecSpace> distributeTensor(const TensorT<ExecSpaceSrc>& X,
+  TensorT<ttb_real,ExecSpace> distributeTensor(const TensorT<ttb_real,ExecSpaceSrc>& X,
 				      const std::vector<small_vector<ttb_indx>>& global_blocking,
 				      const small_vector<ttb_indx>& parallel_map,
                                       const AlgParams& algParams = AlgParams());
@@ -125,70 +125,70 @@ public:
 #endif
 
   // Sptensor operations
-  ttb_real globalNorm(const SptensorT<ExecSpace>& X) const;
-  ttb_indx globalNNZ(const SptensorT<ExecSpace>& X) const;
-  ttb_real globalNumelFloat(const SptensorT<ExecSpace>& X) const;
+  ttb_real globalNorm(const SptensorT<ttb_real,ExecSpace>& X) const;
+  ttb_indx globalNNZ(const SptensorT<ttb_real,ExecSpace>& X) const;
+  ttb_real globalNumelFloat(const SptensorT<ttb_real,ExecSpace>& X) const;
   template <typename ExecSpaceDst>
-  SptensorT<ExecSpaceDst> importToRoot(const SptensorT<ExecSpace>& u) const;
+  SptensorT<ttb_real,ExecSpaceDst> importToRoot(const SptensorT<ttb_real,ExecSpace>& u) const;
 
   // Tensor operations
-  ttb_real globalNorm(const TensorT<ExecSpace>& X) const;
-  ttb_indx globalNNZ(const TensorT<ExecSpace>& X) const;
-  ttb_real globalNumelFloat(const TensorT<ExecSpace>& X) const;
+  ttb_real globalNorm(const TensorT<ttb_real,ExecSpace>& X) const;
+  ttb_indx globalNNZ(const TensorT<ttb_real,ExecSpace>& X) const;
+  ttb_real globalNumelFloat(const TensorT<ttb_real,ExecSpace>& X) const;
 
   // Ktensor operations
-  ttb_real globalNorm(const KtensorT<ExecSpace>& X) const;
+  ttb_real globalNorm(const KtensorT<ttb_real,ExecSpace>& X) const;
   template <typename ExecSpaceSrc>
-  KtensorT<ExecSpace> exportFromRoot(const KtensorT<ExecSpaceSrc>& u) const;
+  KtensorT<ttb_real,ExecSpace> exportFromRoot(const KtensorT<ttb_real,ExecSpaceSrc>& u) const;
   template <typename ExecSpaceDst>
-  KtensorT<ExecSpaceDst> importToRoot(const KtensorT<ExecSpace>& u) const;
+  KtensorT<ttb_real,ExecSpaceDst> importToRoot(const KtensorT<ttb_real,ExecSpace>& u) const;
   template <typename ExecSpaceDst>
-  KtensorT<ExecSpaceDst> importToAll(const KtensorT<ExecSpace>& u) const;
-  void allReduce(KtensorT<ExecSpace>& u,
+  KtensorT<ttb_real,ExecSpaceDst> importToAll(const KtensorT<ttb_real,ExecSpace>& u) const;
+  void allReduce(KtensorT<ttb_real,ExecSpace>& u,
                  const bool divide_by_grid_size = false) const;
-  void exportToFile(const KtensorT<ExecSpace>& u,
+  void exportToFile(const KtensorT<ttb_real,ExecSpace>& u,
                     const std::string& file_name) const;
 
   // Factor matrix operations
   template <typename ExecSpaceSrc>
-  FacMatrixT<ExecSpace> exportFromRoot(const ttb_indx dim, const FacMatrixT<ExecSpaceSrc>& u) const;
+  FacMatrixT<ttb_real,ExecSpace> exportFromRoot(const ttb_indx dim, const FacMatrixT<ttb_real,ExecSpaceSrc>& u) const;
   template <typename ExecSpaceDst>
-  FacMatrixT<ExecSpaceDst> importToRoot(const ttb_indx dim, const FacMatrixT<ExecSpace>& u) const;
+  FacMatrixT<ttb_real,ExecSpaceDst> importToRoot(const ttb_indx dim, const FacMatrixT<ttb_real,ExecSpace>& u) const;
 
   // Initial guess computations
-  KtensorT<ExecSpace> readInitialGuess(const std::string& file_name) const;
-  KtensorT<ExecSpace> randomInitialGuess(const SptensorT<ExecSpace>& X,
+  KtensorT<ttb_real,ExecSpace> readInitialGuess(const std::string& file_name) const;
+  KtensorT<ttb_real,ExecSpace> randomInitialGuess(const SptensorT<ttb_real,ExecSpace>& X,
                                          const ttb_indx rank,
                                          const ttb_indx seed,
                                          const bool prng,
                                          const bool scale_guess_by_norm_x,
                                          const std::string& dist_method) const;
-  KtensorT<ExecSpace> randomInitialGuess(const TensorT<ExecSpace>& X,
+  KtensorT<ttb_real,ExecSpace> randomInitialGuess(const TensorT<ttb_real,ExecSpace>& X,
                                          const ttb_indx rank,
                                          const ttb_indx seed,
                                          const bool prng,
                                          const bool scale_guess_by_norm_x,
                                          const std::string& dist_method) const;
-  KtensorT<ExecSpace> computeInitialGuess(const SptensorT<ExecSpace>& X,
+  KtensorT<ttb_real,ExecSpace> computeInitialGuess(const SptensorT<ttb_real,ExecSpace>& X,
                                           const ptree& input) const;
 
 private:
-  SptensorT<ExecSpace>
-  distributeTensorImpl(const Sptensor& X, const AlgParams& algParams);
-  TensorT<ExecSpace>
-  distributeTensorImpl(const Tensor& X, const AlgParams& algParams,
+  SptensorT<ttb_real,ExecSpace>
+  distributeTensorImpl(const SptensorT<ttb_real,DefaultHostExecutionSpace>& X, const AlgParams& algParams);
+  TensorT<ttb_real,ExecSpace>
+  distributeTensorImpl(const TensorT<ttb_real,DefaultHostExecutionSpace>& X, const AlgParams& algParams,
                        const std::vector<small_vector<ttb_indx>>& global_blocking=std::vector<small_vector<ttb_indx>>(),
                        const small_vector<ttb_indx>& parallel_map=small_vector<ttb_indx>());
 
 
-  SptensorT<ExecSpace> distributeTensorData(
-    const std::vector<SpDataType>& Tvec,
+  SptensorT<ttb_real,ExecSpace> distributeTensorData(
+    const std::vector<SpDataType<ttb_real>>& Tvec,
     const std::vector<ttb_indx>& TensorDims,
     const std::vector<small_vector<ttb_indx>>& blocking,
     const ProcessorMap& pmap,
     const AlgParams& algParams);
-  TensorT<ExecSpace> distributeTensorData(
-    const std::vector<double>& Tvec,
+  TensorT<ttb_real,ExecSpace> distributeTensorData(
+    const std::vector<ttb_real>& Tvec,
     const ttb_indx global_nnz, const ttb_indx global_offset,
     const std::vector<ttb_indx>& TensorDims,
     const std::vector<small_vector<ttb_indx>>& blocking,
@@ -214,13 +214,13 @@ private:
 
   MPI_Datatype mpiElemType_ = DistContext::toMpiType<ttb_real>();
 
-  template <typename ExecSpaceSrc> friend class DistTensorContext;
+  template <typename T, typename ExecSpaceSrc> friend class DistTensorContext;
 };
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 template <typename ExecSpaceSrc>
-DistTensorContext<ExecSpace>::
-DistTensorContext(const DistTensorContext<ExecSpaceSrc>& src) :
+DistTensorContext<ttb_real,ExecSpace>::
+DistTensorContext(const DistTensorContext<ttb_real,ExecSpaceSrc>& src) :
   local_dims_(src.local_dims_),
   global_dims_(src.global_dims_),
   ktensor_local_dims_(src.ktensor_local_dims_),
@@ -247,35 +247,35 @@ DistTensorContext(const DistTensorContext<ExecSpaceSrc>& src) :
 #endif
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 template <typename ExecSpaceSrc>
-SptensorT<ExecSpace>
-DistTensorContext<ExecSpace>::
-distributeTensor(const SptensorT<ExecSpaceSrc>& X, const AlgParams& algParams)
+SptensorT<ttb_real,ExecSpace>
+DistTensorContext<ttb_real,ExecSpace>::
+distributeTensor(const SptensorT<ttb_real,ExecSpaceSrc>& X, const AlgParams& algParams)
 {
   dist_method = algParams.dist_update_method;
-  Sptensor X_host = create_mirror_view(X);
+  SptensorT<ttb_real,DefaultHostExecutionSpace> X_host = create_mirror_view(X);
   deep_copy(X_host, X);
   return distributeTensorImpl(X_host, algParams);
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 template <typename ExecSpaceSrc>
-TensorT<ExecSpace>
-DistTensorContext<ExecSpace>::
-distributeTensor(const TensorT<ExecSpaceSrc>& X, const AlgParams& algParams)
+TensorT<ttb_real,ExecSpace>
+DistTensorContext<ttb_real,ExecSpace>::
+distributeTensor(const TensorT<ttb_real,ExecSpaceSrc>& X, const AlgParams& algParams)
 {
   dist_method = algParams.dist_update_method;
-  Tensor X_host = create_mirror_view(X);
+  TensorT<ttb_real,DefaultHostExecutionSpace> X_host = create_mirror_view(X);
   deep_copy(X_host, X);
   return distributeTensorImpl(X_host, algParams);
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 template <typename ExecSpaceDst>
-SptensorT<ExecSpaceDst>
-DistTensorContext<ExecSpace>::
-importToRoot(const SptensorT<ExecSpace>& u) const
+SptensorT<ttb_real,ExecSpaceDst>
+DistTensorContext<ttb_real,ExecSpace>::
+importToRoot(const SptensorT<ttb_real,ExecSpace>& u) const
 {
   const int num_procs = pmap_->gridSize();
   const int rank = pmap_->gridRank();
@@ -293,7 +293,7 @@ importToRoot(const SptensorT<ExecSpace>& u) const
   if (rank == 0) {
     for (int i=0; i<num_procs; ++i) {
       total_nnz += nnzs[i];
-      counts[i] = nnzs[i]*sizeof(SpDataType);
+      counts[i] = nnzs[i]*sizeof(SpDataType<ttb_real>);
     }
   
     displs[0] = 0;
@@ -302,7 +302,7 @@ importToRoot(const SptensorT<ExecSpace>& u) const
   }
 
   // Copy u to host
-  Sptensor uh = create_mirror_view(Genten::DefaultHostExecutionSpace(), u);
+  SptensorT<ttb_real,DefaultHostExecutionSpace> uh = create_mirror_view(Genten::DefaultHostExecutionSpace(), u);
   deep_copy(uh,u);
 
   // Copy tensor into send buffer (using GIDs)
@@ -311,7 +311,7 @@ importToRoot(const SptensorT<ExecSpace>& u) const
 #else
   const bool use_tpetra = false;
 #endif
-  std::vector<SpDataType> Tvec(my_nnz);
+  std::vector<SpDataType<ttb_real>> Tvec(my_nnz);
   if (use_tpetra) {
     for (int i=0; i<my_nnz; ++i) {
       Tvec[i].val = uh.value(i);
@@ -333,8 +333,8 @@ importToRoot(const SptensorT<ExecSpace>& u) const
   }
 
   // Gather tensors from all procs
-  std::vector<SpDataType> gatheredTensor(total_nnz);
-  MPI_Gatherv(Tvec.data(), Tvec.size()*sizeof(SpDataType), MPI_BYTE,
+  std::vector<SpDataType<ttb_real>> gatheredTensor(total_nnz);
+  MPI_Gatherv(Tvec.data(), Tvec.size()*sizeof(SpDataType<ttb_real>), MPI_BYTE,
               gatheredTensor.data(), counts.data(), displs.data(),
               MPI_BYTE, 0, pmap_->gridComm());
 
@@ -344,9 +344,9 @@ importToRoot(const SptensorT<ExecSpace>& u) const
     global_size[i] = global_dims_[i];
 
   // Create gathered tensor
-  Sptensor vh;
+  SptensorT<ttb_real,DefaultHostExecutionSpace> vh;
   if (rank == 0) {
-    vh = Sptensor(global_size, total_nnz);
+    vh = SptensorT<ttb_real,DefaultHostExecutionSpace>(global_size, total_nnz);
     for (ttb_indx i=0; i<total_nnz; ++i) {
       vh.value(i) = gatheredTensor[i].val;
       for (int j=0; j<nd; ++j) {
@@ -354,41 +354,41 @@ importToRoot(const SptensorT<ExecSpace>& u) const
       }
     }
   }
-  SptensorT<ExecSpaceDst> v = create_mirror_view(ExecSpaceDst(), vh);
+  SptensorT<ttb_real,ExecSpaceDst> v = create_mirror_view(ExecSpaceDst(), vh);
   deep_copy(v, vh);
 
   return v;
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 template <typename ExecSpaceSrc>
-TensorT<ExecSpace>
-DistTensorContext<ExecSpace>::
-distributeTensor(const TensorT<ExecSpaceSrc>& X, const std::vector<small_vector<ttb_indx>>& global_blocking, const small_vector<ttb_indx>& parallel_map, const AlgParams& algParams)
+TensorT<ttb_real,ExecSpace>
+DistTensorContext<ttb_real,ExecSpace>::
+distributeTensor(const TensorT<ttb_real,ExecSpaceSrc>& X, const std::vector<small_vector<ttb_indx>>& global_blocking, const small_vector<ttb_indx>& parallel_map, const AlgParams& algParams)
 {
   dist_method = algParams.dist_update_method;
-  Tensor X_host = create_mirror_view(X);
+  TensorT<ttb_real,DefaultHostExecutionSpace> X_host = create_mirror_view(X);
   deep_copy(X_host, X);
   return distributeTensorImpl(X_host, algParams, global_blocking, parallel_map);
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 template <typename ExecSpaceSrc>
-KtensorT<ExecSpace>
-DistTensorContext<ExecSpace>::
-exportFromRoot(const KtensorT<ExecSpaceSrc>& u) const
+KtensorT<ttb_real,ExecSpace>
+DistTensorContext<ttb_real,ExecSpace>::
+exportFromRoot(const KtensorT<ttb_real,ExecSpaceSrc>& u) const
 {
   const ttb_indx nd = u.ndims();
   const ttb_indx nc = u.ncomponents();
 
   // Handle case when u is empty
   if (nc == 0 || nd == 0) {
-    return KtensorT<ExecSpace>();
+    return KtensorT<ttb_real,ExecSpace>();
   }
 
   gt_assert(ttb_indx(global_dims_.size()) == nd);
 
-  Genten::KtensorT<ExecSpace> exp = Genten::KtensorT<ExecSpace>(nc, nd);
+  Genten::KtensorT<ttb_real,ExecSpace> exp = Genten::KtensorT<ttb_real,ExecSpace>(nc, nd);
   deep_copy(exp.weights(), u.weights());
 
   // Broadcast ktensor values from 0 to all procs
@@ -403,7 +403,7 @@ exportFromRoot(const KtensorT<ExecSpaceSrc>& u) const
     const ttb_indx my_offset = ktensor_local_offsets_[n];
 
     // Copy our portion of u into exp
-    FacMatrixT<ExecSpace> mat(num_my_rows, nc);
+    FacMatrixT<ttb_real,ExecSpace> mat(num_my_rows, nc);
     auto rng = std::make_pair(my_offset, my_offset+num_my_rows);
     auto sub = Kokkos::subview(u[n].view(), rng, Kokkos::ALL);
     Kokkos::deep_copy(mat.view(), sub);
@@ -425,13 +425,13 @@ template <typename T> bool isValueSame(T x) {
 
 // This check requires parallel communication so turn it off in optimized builds
 #ifdef NDEBUG
-template <typename ExecSpace>
-bool weightsAreSame(const KtensorT<ExecSpace>&) {
+template <typename ttb_real, typename ExecSpace>
+bool weightsAreSame(const KtensorT<ttb_real,ExecSpace>&) {
   return true;
 }
 #else
-template <typename ExecSpace>
-bool weightsAreSame(const KtensorT<ExecSpace> &u) {
+template <typename ttb_real, typename ExecSpace>
+bool weightsAreSame(const KtensorT<ttb_real,ExecSpace> &u) {
   auto w = u.weights();
   const ttb_indx wspan = w.values().span();
   if (!isValueSame(wspan)) {
@@ -450,11 +450,11 @@ bool weightsAreSame(const KtensorT<ExecSpace> &u) {
 
 } // namespace
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 template <typename ExecSpaceDst>
-KtensorT<ExecSpaceDst>
-DistTensorContext<ExecSpace>::
-importToRoot(const KtensorT<ExecSpace>& u) const
+KtensorT<ttb_real,ExecSpaceDst>
+DistTensorContext<ttb_real,ExecSpace>::
+importToRoot(const KtensorT<ttb_real,ExecSpace>& u) const
 {
   const ttb_indx nd = u.ndims();
   const ttb_indx nc = u.ncomponents();
@@ -467,7 +467,7 @@ importToRoot(const KtensorT<ExecSpace>& u) const
   }
   deep_copy(sizes_idx, sizes_idx_host);
 
-  KtensorT<ExecSpaceDst> out(nc, nd, sizes_idx);
+  KtensorT<ttb_real,ExecSpaceDst> out(nc, nd, sizes_idx);
   out.setMatrices(0.0);
 
   if (!weightsAreSame(u)) {
@@ -504,11 +504,11 @@ importToRoot(const KtensorT<ExecSpace>& u) const
   return out;
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 template <typename ExecSpaceDst>
-KtensorT<ExecSpaceDst>
-DistTensorContext<ExecSpace>::
-importToAll(const KtensorT<ExecSpace>& u) const
+KtensorT<ttb_real,ExecSpaceDst>
+DistTensorContext<ttb_real,ExecSpace>::
+importToAll(const KtensorT<ttb_real,ExecSpace>& u) const
 {
   const ttb_indx nd = u.ndims();
   const ttb_indx nc = u.ncomponents();
@@ -521,7 +521,7 @@ importToAll(const KtensorT<ExecSpace>& u) const
   }
   deep_copy(sizes_idx, sizes_idx_host);
 
-  KtensorT<ExecSpaceDst> out(nc, nd, sizes_idx);
+  KtensorT<ttb_real,ExecSpaceDst> out(nc, nd, sizes_idx);
   out.setMatrices(0.0);
 
   if (!weightsAreSame(u)) {
@@ -558,11 +558,11 @@ importToAll(const KtensorT<ExecSpace>& u) const
   return out;
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 template <typename ExecSpaceSrc>
-FacMatrixT<ExecSpace>
-DistTensorContext<ExecSpace>::
-exportFromRoot(const ttb_indx dim, const FacMatrixT<ExecSpaceSrc>& u) const
+FacMatrixT<ttb_real,ExecSpace>
+DistTensorContext<ttb_real,ExecSpace>::
+exportFromRoot(const ttb_indx dim, const FacMatrixT<ttb_real,ExecSpaceSrc>& u) const
 {
   // Broadcast factor matrix values from 0 to all procs
   pmap_->gridBcast(u.view().data(), u.view().span(), 0);
@@ -571,7 +571,7 @@ exportFromRoot(const ttb_indx dim, const FacMatrixT<ExecSpaceSrc>& u) const
   // Copy our portion of u into exp
   const ttb_indx num_my_rows = ktensor_local_dims_[dim];
   const ttb_indx my_offset = ktensor_local_offsets_[dim];
-  FacMatrixT<ExecSpace> exp = FacMatrixT<ExecSpace>(num_my_rows, u.nCols());
+  FacMatrixT<ttb_real,ExecSpace> exp = FacMatrixT<ttb_real,ExecSpace>(num_my_rows, u.nCols());
   auto rng = std::make_pair(my_offset, my_offset+num_my_rows);
   auto sub = Kokkos::subview(u.view(), rng, Kokkos::ALL);
   Kokkos::deep_copy(exp.view(), sub);
@@ -579,13 +579,13 @@ exportFromRoot(const ttb_indx dim, const FacMatrixT<ExecSpaceSrc>& u) const
   return exp;
 }
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 template <typename ExecSpaceDst>
-FacMatrixT<ExecSpaceDst>
-DistTensorContext<ExecSpace>::
-importToRoot(const ttb_indx dim, const FacMatrixT<ExecSpace>& u) const
+FacMatrixT<ttb_real,ExecSpaceDst>
+DistTensorContext<ttb_real,ExecSpace>::
+importToRoot(const ttb_indx dim, const FacMatrixT<ttb_real,ExecSpace>& u) const
 {
-  FacMatrixT<ExecSpaceDst> out(global_dims_[dim], u.nCols());
+  FacMatrixT<ttb_real,ExecSpaceDst> out(global_dims_[dim], u.nCols());
 
   const ttb_indx num_my_rows = ktensor_local_dims_[dim];
   const ttb_indx my_offset = ktensor_local_offsets_[dim];
@@ -614,7 +614,7 @@ importToRoot(const ttb_indx dim, const FacMatrixT<ExecSpace>& u) const
 
 #else
 
-template <typename ExecSpace>
+template <typename ttb_real, typename ExecSpace>
 class DistTensorContext {
 public:
   DistTensorContext() = default;
@@ -626,22 +626,22 @@ public:
   DistTensorContext& operator=(const DistTensorContext&) = default;
 
   template <typename ExecSpaceSrc>
-  DistTensorContext(const DistTensorContext<ExecSpaceSrc>& src) :
+  DistTensorContext(const DistTensorContext<ttb_real,ExecSpaceSrc>& src) :
     global_dims_(src.global_dims_),
     pmap_(src.pmap_),
     ktensor_local_dims_(src.ktensor_local_dims_) {}
 
-  std::tuple< SptensorT<ExecSpace>, TensorT<ExecSpace> >
+  std::tuple< SptensorT<ttb_real,ExecSpace>, TensorT<ttb_real,ExecSpace> >
   distributeTensor(const ptree& tree,
                    const AlgParams& algParams);
-  std::tuple< SptensorT<ExecSpace>, TensorT<ExecSpace> >
+  std::tuple< SptensorT<ttb_real,ExecSpace>, TensorT<ttb_real,ExecSpace> >
   distributeTensor(const std::string& file,
                    const ttb_indx index_base,
                    const bool compressed,
                    const ptree& tree,
                    const AlgParams& algParams);
   template <typename ExecSpaceSrc>
-  SptensorT<ExecSpace> distributeTensor(const SptensorT<ExecSpaceSrc>& X,
+  SptensorT<ttb_real,ExecSpace> distributeTensor(const SptensorT<ttb_real,ExecSpaceSrc>& X,
                                         const AlgParams& algParams = AlgParams())
   {
     dist_method = algParams.dist_update_method;
@@ -652,12 +652,12 @@ public:
       global_dims_[i] = X.size(i);
       ktensor_local_dims_[i] = X.size(i);
     }
-    SptensorT<ExecSpace> X_dst = create_mirror_view(ExecSpace(), X);
+    SptensorT<ttb_real,ExecSpace> X_dst = create_mirror_view(ExecSpace(), X);
     deep_copy(X_dst, X);
     return X_dst;
   }
   template <typename ExecSpaceSrc>
-  TensorT<ExecSpace> distributeTensor(const TensorT<ExecSpaceSrc>& X,
+  TensorT<ttb_real,ExecSpace> distributeTensor(const TensorT<ttb_real,ExecSpaceSrc>& X,
                                       const AlgParams& algParams = AlgParams())
   {
     dist_method = algParams.dist_update_method;
@@ -668,12 +668,12 @@ public:
       global_dims_[i] = X.size(i);
       ktensor_local_dims_[i] = X.size(i);
     }
-    TensorT<ExecSpace> X_dst = create_mirror_view(ExecSpace(), X);
+    TensorT<ttb_real,ExecSpace> X_dst = create_mirror_view(ExecSpace(), X);
     deep_copy(X_dst, X);
     return X_dst;
   }
   template <typename ExecSpaceSrc>
-  TensorT<ExecSpace> distributeTensor(const TensorT<ExecSpaceSrc>& X,
+  TensorT<ttb_real,ExecSpace> distributeTensor(const TensorT<ttb_real,ExecSpaceSrc>& X,
 				      const std::vector<small_vector<ttb_indx>>& /*global_blocking*/,
 				      const small_vector<ttb_indx>& /*parallel_map*/,
                                       const AlgParams& algParams = AlgParams())
@@ -692,74 +692,74 @@ public:
   std::shared_ptr<const ProcessorMap> pmap_ptr() const { return pmap_; }
 
   // Sptensor operations
-  ttb_real globalNorm(const SptensorT<ExecSpace>& X) const { return X.norm(); }
-  ttb_indx globalNNZ(const SptensorT<ExecSpace>& X) const { return X.nnz(); }
-  ttb_real globalNumelFloat(const SptensorT<ExecSpace>& X) const { return X.numel_float(); }
+  ttb_real globalNorm(const SptensorT<ttb_real,ExecSpace>& X) const { return X.norm(); }
+  ttb_indx globalNNZ(const SptensorT<ttb_real,ExecSpace>& X) const { return X.nnz(); }
+  ttb_real globalNumelFloat(const SptensorT<ttb_real,ExecSpace>& X) const { return X.numel_float(); }
   template <typename ExecSpaceDst>
-  SptensorT<ExecSpaceDst> importToRoot(const SptensorT<ExecSpace>& u) const {
-    SptensorT<ExecSpaceDst> v = create_mirror_view(ExecSpaceDst(), u);
+  SptensorT<ttb_real,ExecSpaceDst> importToRoot(const SptensorT<ttb_real,ExecSpace>& u) const {
+    SptensorT<ttb_real,ExecSpaceDst> v = create_mirror_view(ExecSpaceDst(), u);
     deep_copy(v, u);
     return v;
   }
 
   // Tensor operations
-  ttb_real globalNorm(const TensorT<ExecSpace>& X) const { return X.norm(); }
-  ttb_indx globalNNZ(const TensorT<ExecSpace>& X) const { return X.nnz(); }
-  ttb_real globalNumelFloat(const TensorT<ExecSpace>& X) const { return X.numel_float(); }
+  ttb_real globalNorm(const TensorT<ttb_real,ExecSpace>& X) const { return X.norm(); }
+  ttb_indx globalNNZ(const TensorT<ttb_real,ExecSpace>& X) const { return X.nnz(); }
+  ttb_real globalNumelFloat(const TensorT<ttb_real,ExecSpace>& X) const { return X.numel_float(); }
 
   // Ktensor operations
-  ttb_real globalNorm(const KtensorT<ExecSpace>& u) const { return std::sqrt(u.normFsq()); }
+  ttb_real globalNorm(const KtensorT<ttb_real,ExecSpace>& u) const { return std::sqrt(u.normFsq()); }
   template <typename ExecSpaceSrc>
-  KtensorT<ExecSpace> exportFromRoot(const KtensorT<ExecSpaceSrc>& u) const {
-    KtensorT<ExecSpace> v = create_mirror_view(ExecSpace(), u);
+  KtensorT<ttb_real,ExecSpace> exportFromRoot(const KtensorT<ttb_real,ExecSpaceSrc>& u) const {
+    KtensorT<ttb_real,ExecSpace> v = create_mirror_view(ExecSpace(), u);
     deep_copy(v, u);
     return v;
   }
   template <typename ExecSpaceDst>
-  KtensorT<ExecSpaceDst> importToRoot(const KtensorT<ExecSpace>& u) const {
-    KtensorT<ExecSpaceDst> v = create_mirror_view(ExecSpaceDst(), u);
+  KtensorT<ttb_real,ExecSpaceDst> importToRoot(const KtensorT<ttb_real,ExecSpace>& u) const {
+    KtensorT<ttb_real,ExecSpaceDst> v = create_mirror_view(ExecSpaceDst(), u);
     deep_copy(v, u);
     return v;
   }
   template <typename ExecSpaceDst>
-  KtensorT<ExecSpaceDst> importToAll(const KtensorT<ExecSpace>& u) const {
-    KtensorT<ExecSpaceDst> v = create_mirror_view(ExecSpaceDst(), u);
+  KtensorT<ttb_real,ExecSpaceDst> importToAll(const KtensorT<ttb_real,ExecSpace>& u) const {
+    KtensorT<ttb_real,ExecSpaceDst> v = create_mirror_view(ExecSpaceDst(), u);
     deep_copy(v, u);
     return v;
   }
-  void allReduce(KtensorT<ExecSpace>& u,
+  void allReduce(KtensorT<ttb_real,ExecSpace>& u,
                  const bool divide_by_grid_size = false) const {}
-  void exportToFile(const KtensorT<ExecSpace>& out,
+  void exportToFile(const KtensorT<ttb_real,ExecSpace>& out,
                     const std::string& file_name) const;
 
   // Factor matrix operations
   template <typename ExecSpaceSrc>
-  FacMatrixT<ExecSpace> exportFromRoot(const ttb_indx dim, const FacMatrixT<ExecSpaceSrc>& u) const {
-    FacMatrixT<ExecSpace> v = create_mirror_view(ExecSpace(), u);
+  FacMatrixT<ttb_real,ExecSpace> exportFromRoot(const ttb_indx dim, const FacMatrixT<ttb_real,ExecSpaceSrc>& u) const {
+    FacMatrixT<ttb_real,ExecSpace> v = create_mirror_view(ExecSpace(), u);
     deep_copy(v, u);
     return v;
   }
   template <typename ExecSpaceDst>
-  FacMatrixT<ExecSpaceDst> importToRoot(const ttb_indx dim, const FacMatrixT<ExecSpace>& u) const {
-    FacMatrixT<ExecSpaceDst> v = create_mirror_view(ExecSpaceDst(), u);
+  FacMatrixT<ttb_real,ExecSpaceDst> importToRoot(const ttb_indx dim, const FacMatrixT<ttb_real,ExecSpace>& u) const {
+    FacMatrixT<ttb_real,ExecSpaceDst> v = create_mirror_view(ExecSpaceDst(), u);
     deep_copy(v, u);
     return v;
   }
 
-  KtensorT<ExecSpace> readInitialGuess(const std::string& file_name) const;
-  KtensorT<ExecSpace> randomInitialGuess(const SptensorT<ExecSpace>& X,
+  KtensorT<ttb_real,ExecSpace> readInitialGuess(const std::string& file_name) const;
+  KtensorT<ttb_real,ExecSpace> randomInitialGuess(const SptensorT<ttb_real,ExecSpace>& X,
                                          const ttb_indx rank,
                                          const ttb_indx seed,
                                          const bool prng,
                                          const bool scale_guess_by_norm_x,
                                          const std::string& dist_method) const;
-  KtensorT<ExecSpace> randomInitialGuess(const TensorT<ExecSpace>& X,
+  KtensorT<ttb_real,ExecSpace> randomInitialGuess(const TensorT<ttb_real,ExecSpace>& X,
                                          const ttb_indx rank,
                                          const ttb_indx seed,
                                          const bool prng,
                                          const bool scale_guess_by_norm_x,
                                          const std::string& dist_method) const;
-  KtensorT<ExecSpace> computeInitialGuess(const SptensorT<ExecSpace>& X,
+  KtensorT<ttb_real,ExecSpace> computeInitialGuess(const SptensorT<ttb_real,ExecSpace>& X,
                                           const ptree& input) const;
 
 private:
@@ -769,7 +769,7 @@ private:
 
   Dist_Update_Method::type dist_method;
 
-  template <typename ExecSpaceSrc> friend class DistTensorContext;
+  template <typename T, typename ExecSpaceSrc> friend class DistTensorContext;
 };
 
 #endif

@@ -52,8 +52,9 @@
 namespace Genten {
 namespace UnitTests {
 
-template <typename ExecSpace> struct TestGcpOptT : public ::testing::Test {
-  using exec_space = ExecSpace;
+template <typename Config> struct TestGcpOptT : public ::testing::Test {
+  using ttb_real = typename Config::ttb_real;
+  using exec_space = typename Config::exec_space;
 };
 
 TYPED_TEST_SUITE(TestGcpOptT, genten_test_types);
@@ -71,9 +72,10 @@ TYPED_TEST_SUITE(TestGcpOptT, genten_test_types);
  *  solution, just check that when you multiply the factors together, you
  *  get the original tensor.
  */
-template <typename exec_space>
+template <typename ttb_real, typename exec_space>
 void RunGCPOptTest(const std::string &label, MTTKRP_Method::type mttkrp_method,
                    const GCP_LossFunction::type loss_type) {
+  GENTEN_TEST_HOST_TYPES;
   using host_exec_space = DefaultHostExecutionSpace;
 
   INFO_MSG("Creating a sparse tensor with data to model");
@@ -83,7 +85,7 @@ void RunGCPOptTest(const std::string &label, MTTKRP_Method::type mttkrp_method,
   dims[1] = 3;
   dims[2] = 4;
 
-  SptensorT<host_exec_space> X(dims, 11);
+  SptensorT<ttb_real,host_exec_space> X(dims, 11);
   X.subscript(0, 0) = 0;
   X.subscript(0, 1) = 0;
   X.subscript(0, 2) = 0;
@@ -131,7 +133,7 @@ void RunGCPOptTest(const std::string &label, MTTKRP_Method::type mttkrp_method,
 
   GENTEN_EQ(X.nnz(), 11, "Data tensor has 11 nonzeroes");
 
-  SptensorT<exec_space> X_dev = create_mirror_view(exec_space(), X);
+  SptensorT<ttb_real,exec_space> X_dev = create_mirror_view(exec_space(), X);
   deep_copy(X_dev, X);
   if (mttkrp_method == MTTKRP_Method::Perm) {
     X_dev.createPermutation();
@@ -145,7 +147,7 @@ void RunGCPOptTest(const std::string &label, MTTKRP_Method::type mttkrp_method,
   initialBasis.setMatricesScatter(false, false, cRMT);
   initialBasis.setWeights(1.0);
 
-  KtensorT<exec_space> initialBasis_dev =
+  KtensorT<ttb_real,exec_space> initialBasis_dev =
       create_mirror_view(exec_space(), initialBasis);
   deep_copy(initialBasis_dev, initialBasis);
 
@@ -154,11 +156,11 @@ void RunGCPOptTest(const std::string &label, MTTKRP_Method::type mttkrp_method,
   algParams.tol = 1.0e-6;
   algParams.maxiters = 100;
   algParams.mttkrp_method = mttkrp_method;
-  KtensorT<exec_space> result_dev;
+  KtensorT<ttb_real,exec_space> result_dev;
   std::ostream *stream = nullptr;
   EXPECT_NO_THROW({
     result_dev = initialBasis_dev;
-    gcp_opt<SptensorT<exec_space>>(X_dev, result_dev, algParams, stream);
+    gcp_opt<SptensorT<ttb_real,exec_space>>(X_dev, result_dev, algParams, stream);
   });
 
   Ktensor result = initialBasis;
@@ -177,6 +179,7 @@ void RunGCPOptTest(const std::string &label, MTTKRP_Method::type mttkrp_method,
 }
 
 TYPED_TEST(TestGcpOptT, GCPOpt) {
+  GENTEN_TEST_TYPES;
   using exec_space = typename TestFixture::exec_space;
 
   struct TestCase {
@@ -198,7 +201,7 @@ TYPED_TEST(TestGcpOptT, GCPOpt) {
                                  GCP_LossFunction::Gaussian}};
 
   for (const auto &tc : test_cases) {
-    RunGCPOptTest<exec_space>(tc.label, tc.mttkrp_method, tc.loss_type);
+    RunGCPOptTest<ttb_real,exec_space>(tc.label, tc.mttkrp_method, tc.loss_type);
   }
 }
 

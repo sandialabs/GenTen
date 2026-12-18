@@ -48,8 +48,8 @@
 
 namespace Genten {
 
-template <class ExecSpace>
-TensorT<Kokkos::DefaultHostExecutionSpace> create_and_compute_moment_tensor(
+template <class ExecSpace, typename ttb_real>
+TensorT<ttb_real,Kokkos::DefaultHostExecutionSpace> create_and_compute_moment_tensor(
   Kokkos::View<ttb_real**, Kokkos::LayoutLeft, ExecSpace> x,
   const int blockSize, const int teamSize
 );

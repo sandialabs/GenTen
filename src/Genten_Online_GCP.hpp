@@ -57,8 +57,9 @@ namespace Genten {
   template <typename TensorT, typename ExecSpace, typename LossFunction>
   class OnlineGCP {
   public:
+    typedef typename TensorT::value_type ttb_real;
     OnlineGCP(TensorT& Xinit,
-              const KtensorT<ExecSpace>& u0,
+              const KtensorT<ttb_real,ExecSpace>& u0,
               const LossFunction& loss_func,
               const AlgParams& algParams,
               const AlgParams& temporalAlgParams,
@@ -66,19 +67,19 @@ namespace Genten {
               std::ostream& out);
 
     void processSlice(TensorT& X,
-                      KtensorT<ExecSpace>& u,
+                      KtensorT<ttb_real,ExecSpace>& u,
                       ttb_real& fest,
                       ttb_real& ften,
                       std::ostream& out,
                       const bool print);
 
-    void init(const TensorT& X, KtensorT<ExecSpace>& u);
+    void init(const TensorT& X, KtensorT<ttb_real,ExecSpace>& u);
 
   protected:
 
     void leastSquaresSolve(const bool temporal,
                            TensorT& X,
-                           KtensorT<ExecSpace>& u,
+                           KtensorT<ttb_real,ExecSpace>& u,
                            ttb_real& fest,
                            ttb_real& ften,
                            std::ostream& out,
@@ -90,21 +91,21 @@ namespace Genten {
     GCPSGD<TensorT,LossFunction> temporalSolver;
     GCPSGD<TensorT,LossFunction> spatialSolver;
     std::default_random_engine generator;  // Random number generator
-    FacMatrixT<ExecSpace> A, tmp; // Temp space needed for least-squares
-    std::vector< FacMatrixT<ExecSpace> > P, Q; // Temp space needed for OnlineCP
-    StreamingHistory<ExecSpace> hist; // history data
+    FacMatrixT<ttb_real,ExecSpace> A, tmp; // Temp space needed for least-squares
+    std::vector< FacMatrixT<ttb_real,ExecSpace> > P, Q; // Temp space needed for OnlineCP
+    StreamingHistory<ttb_real,ExecSpace> hist; // history data
   };
 
   //! Compute the generalized CP decomposition of a tensor using SGD approach
-  template<typename TensorT, typename ExecSpace>
+  template <typename TensorT, typename ExecSpace, typename ttb_real>
   void online_gcp(std::vector<TensorT>& x,
                   TensorT& x_init,
-                  KtensorT<ExecSpace>& u,
+                  KtensorT<ttb_real,ExecSpace>& u,
                   const AlgParams& algParams,
                   const AlgParams& temporalAlgParams,
                   const AlgParams& spatialAlgParams,
                   std::ostream& out,
-                  Array& fest,
-                  Array& ften);
+                  ArrayT<ttb_real,DefaultHostExecutionSpace>& fest,
+                  ArrayT<ttb_real,DefaultHostExecutionSpace>& ften);
 
 }

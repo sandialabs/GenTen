@@ -67,6 +67,7 @@ jobs:
         -DKokkos_ENABLE_OPENMP=${{ matrix.openmp }}
         -DKokkos_ENABLE_SERIAL=${{ matrix.serial }}
         -DENABLE_PYTHON=ON
+        -DSCALAR_TYPES="double;float"
         -S ${{ github.workspace }}
 
     - name: Build
@@ -80,3 +81,93 @@ jobs:
       # Execute tests defined by the CMake configuration. Note that --build-config is needed because the default Windows generator is a multi-config generator (Visual Studio generator).
       # See https://cmake.org/cmake/help/latest/manual/ctest.1.html for more detail
       run: ctest --build-config ${{ matrix.build_type }} --output-on-failure
+
+  # Build with Trilinos (Teuchos, Tpetra and ROL) and MPI
+  build-trilinos:
+    # Trilinos 16.0 doesn't compile with GCC 15 (the default in ubuntu-26.04)
+    runs-on: ubuntu-24.04
+    env:
+      TRILINOS_BRANCH: trilinos-release-16-0-branch
+      TRILINOS_INSTALL: ${{ github.workspace }}/trilinos-install
+      BUILD_DIR: ${{ github.workspace }}/build
+      # GitHub runners may have fewer cores than the MPI tests use
+      OMPI_MCA_rmaps_base_oversubscribe: 1
+      PRTE_MCA_rmaps_default_mapping_policy: :oversubscribe
+      OMP_NUM_THREADS: 1
+      OMP_PROC_BIND: false
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: 3.11
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install pytest pyttb
+        sudo apt-get update --yes
+        sudo apt-get install --yes libblas-dev liblapack-dev libopenmpi-dev openmpi-bin gfortran ninja-build
+
+    - name: Restore Trilinos
+      id: cache-trilinos
+      uses: actions/cache@v4
+      with:
+        path: ${{ env.TRILINOS_INSTALL }}
+        key: trilinos-${{ env.TRILINOS_BRANCH }}-${{ runner.os }}-${{ hashFiles('.github/workflows/build_linux.yml') }}
+
+    - name: Build Trilinos
+      if: steps.cache-trilinos.outputs.cache-hit != 'true'
+      run: |
+        git clone --depth 1 --single-branch --branch ${TRILINOS_BRANCH} https://github.com/trilinos/Trilinos.git ${{ runner.temp }}/trilinos-src
+        cmake -G Ninja -S ${{ runner.temp }}/trilinos-src -B ${{ runner.temp }}/trilinos-build \
+          -D CMAKE_INSTALL_PREFIX=${TRILINOS_INSTALL} \
+          -D CMAKE_BUILD_TYPE=RELEASE \
+          -D BUILD_SHARED_LIBS=ON \
+          -D CMAKE_CXX_COMPILER=mpicxx \
+          -D CMAKE_C_COMPILER=mpicc \
+          -D CMAKE_Fortran_COMPILER=mpif90 \
+          -D TPL_ENABLE_MPI=ON \
+          -D TPL_ENABLE_BinUtils=OFF \
+          -D TPL_ENABLE_Pthread=OFF \
+          -D Trilinos_ENABLE_EXPLICIT_INSTANTIATION=ON \
+          -D Trilinos_WARNINGS_AS_ERRORS_FLAGS="" \
+          -D Trilinos_ENABLE_ALL_PACKAGES=OFF \
+          -D Trilinos_ENABLE_ALL_OPTIONAL_PACKAGES=OFF \
+          -D Trilinos_ENABLE_TESTS=OFF \
+          -D Trilinos_ENABLE_EXAMPLES=OFF \
+          -D Trilinos_ENABLE_OpenMP=ON \
+          -D Kokkos_ENABLE_OPENMP=ON \
+          -D Kokkos_ENABLE_SERIAL=OFF \
+          -D Trilinos_ENABLE_ROL=ON \
+          -D Trilinos_ENABLE_Tpetra=ON \
+          -D Teuchos_ENABLE_FLOAT=ON \
+          -D Tpetra_INST_FLOAT=ON \
+          -D Tpetra_INST_DOUBLE=ON
+        cmake --build ${{ runner.temp }}/trilinos-build --target install
+
+    - name: Configure CMake
+      run: >
+        cmake -G Ninja -B ${BUILD_DIR}
+        -DBUILD_SHARED_LIBS=ON
+        -DCMAKE_BUILD_TYPE=Release
+        -DCMAKE_CXX_COMPILER=mpicxx
+        -DCMAKE_C_COMPILER=mpicc
+        -DENABLE_TRILINOS=ON
+        -DTrilinos_DIR=${TRILINOS_INSTALL}/lib/cmake/Trilinos
+        -DENABLE_MPI=ON
+        -DENABLE_PYTHON=ON
+        -DSCALAR_TYPES="double;float"
+        -S ${{ github.workspace }}
+
+    - name: Build
+      run: cmake --build ${BUILD_DIR}
+
+    - name: Test
+      working-directory: ${{ env.BUILD_DIR }}
+      env:
+        PYTHONPATH: ${{ env.BUILD_DIR }}/python
+        LD_LIBRARY_PATH: ${{ env.TRILINOS_INSTALL }}/lib
+      run: ctest --output-on-failure

@@ -53,47 +53,47 @@ namespace Genten {
 
   namespace Impl {
 
-    template <typename ExecSpace, typename loss_type>
+    template <typename ExecSpace, typename loss_type, typename ttb_real>
     void gcp_sgd_ss_grad(
-      const SptensorT<ExecSpace>& X,
-      const KtensorT<ExecSpace>& M,
+      const SptensorT<ttb_real,ExecSpace>& X,
+      const KtensorT<ttb_real,ExecSpace>& M,
       const loss_type& f,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const KtensorT<ExecSpace>& G,
+      const KtensorT<ttb_real,ExecSpace>& G,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams,
       SystemTimer& timer,
       const int timer_nzs,
       const int timer_zs);
 
-    template <typename ExecSpace, typename loss_type>
+    template <typename ExecSpace, typename loss_type, typename ttb_real>
     void gcp_sgd_ss_grad(
-      const SptensorT<ExecSpace>& X,
-      const KtensorT<ExecSpace>& M,
-      const KtensorT<ExecSpace>& Mt,
-      const KtensorT<ExecSpace>& Mprev,
+      const SptensorT<ttb_real,ExecSpace>& X,
+      const KtensorT<ttb_real,ExecSpace>& M,
+      const KtensorT<ttb_real,ExecSpace>& Mt,
+      const KtensorT<ttb_real,ExecSpace>& Mprev,
       const loss_type& f,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
       const ttb_real weight_nonzeros,
       const ttb_real weight_zeros,
-      const ArrayT<ExecSpace>& window,
+      const ArrayT<ttb_real,ExecSpace>& window,
       const ttb_real window_penalty,
       const IndxArrayT<ExecSpace>& modes,
-      const KtensorT<ExecSpace>& G,
+      const KtensorT<ttb_real,ExecSpace>& G,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool,
       const AlgParams& algParams,
       SystemTimer& timer,
       const int timer_nzs,
       const int timer_zs);
 
-    template <typename ExecSpace, typename Searcher, typename Gradient>
+    template <typename ExecSpace, typename Searcher, typename Gradient, typename ttb_real>
     void gcp_sgd_ss_grad_onesided(
-      const SptensorT<ExecSpace>& Xd,
-      const KtensorT<ExecSpace>& ud,
+      const SptensorT<ttb_real,ExecSpace>& Xd,
+      const KtensorT<ttb_real,ExecSpace>& ud,
       const Searcher& searcher,
       const ttb_indx num_samples_nonzeros,
       const ttb_indx num_samples_zeros,
@@ -101,12 +101,12 @@ namespace Genten {
       const ttb_real weight_zeros,
       const Gradient& gradient,
       const AlgParams& algParams,
-      DistKtensorUpdate<ExecSpace> *dku_ptr,
-      SptensorT<ExecSpace>& Yd,
-      ArrayT<ExecSpace>& w,
-      KtensorT<ExecSpace>& ud_overlapped,
-      const KtensorT<ExecSpace>& Gd,
-      const KtensorT<ExecSpace>& Gd_overlap,
+      DistKtensorUpdate<ttb_real,ExecSpace> *dku_ptr,
+      SptensorT<ttb_real,ExecSpace>& Yd,
+      ArrayT<ttb_real,ExecSpace>& w,
+      KtensorT<ttb_real,ExecSpace>& ud_overlapped,
+      const KtensorT<ttb_real,ExecSpace>& Gd,
+      const KtensorT<ttb_real,ExecSpace>& Gd_overlap,
       Kokkos::Random_XorShift64_Pool<ExecSpace>& rand_pool);
 
   }

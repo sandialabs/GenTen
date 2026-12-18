@@ -49,17 +49,17 @@
 namespace Genten {
   namespace Impl {
 
-    template <typename LossFunction, typename ExecSpace>
-    GCP_SGD_Iter<SptensorT<ExecSpace>,LossFunction>*
-    createIter(const SptensorT<ExecSpace>& X,
-               const KtensorT<ExecSpace>& u0,
-               const StreamingHistory<ExecSpace>& hist,
+    template <typename LossFunction, typename ExecSpace, typename ttb_real>
+    GCP_SGD_Iter<SptensorT<ttb_real,ExecSpace>,LossFunction>*
+    createIter(const SptensorT<ttb_real,ExecSpace>& X,
+               const KtensorT<ttb_real,ExecSpace>& u0,
+               const StreamingHistory<ttb_real,ExecSpace>& hist,
                const ttb_real penalty,
                const ttb_indx mode_beg,
                const ttb_indx mode_end,
                const AlgParams& algParams)
     {
-      using tensor_type = SptensorT<ExecSpace>;
+      using tensor_type = SptensorT<ttb_real,ExecSpace>;
       GCP_SGD_Iter<tensor_type,LossFunction> *itp = nullptr;
       if (algParams.async)
         itp = new GCP_SGD_Iter_Async<ExecSpace,LossFunction>(
@@ -70,17 +70,17 @@ namespace Genten {
       return itp;
     }
 
-    template <typename LossFunction, typename ExecSpace>
-    GCP_SGD_Iter<TensorT<ExecSpace>,LossFunction>*
-    createIter(const TensorT<ExecSpace>& X,
-               const KtensorT<ExecSpace>& u0,
-               const StreamingHistory<ExecSpace>& hist,
+    template <typename LossFunction, typename ExecSpace, typename ttb_real>
+    GCP_SGD_Iter<TensorT<ttb_real,ExecSpace>,LossFunction>*
+    createIter(const TensorT<ttb_real,ExecSpace>& X,
+               const KtensorT<ttb_real,ExecSpace>& u0,
+               const StreamingHistory<ttb_real,ExecSpace>& hist,
                const ttb_real penalty,
                const ttb_indx mode_beg,
                const ttb_indx mode_end,
                const AlgParams& algParams)
     {
-      using tensor_type = TensorT<ExecSpace>;
+      using tensor_type = TensorT<ttb_real,ExecSpace>;
       if (algParams.async)
         Genten::error("Genten::gcp_sgd - cannot use asynchronous iterator with dense tensor!");
       GCP_SGD_Iter<tensor_type,LossFunction> *itp =

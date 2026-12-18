@@ -51,9 +51,9 @@ DLL_EXPORT_SYM void mexFunction(int nlhs, mxArray *plhs[],
                                 int nrhs, const mxArray *prhs[])
 {
   typedef Genten::DefaultExecutionSpace ExecSpace;
-  typedef Genten::SptensorT<ExecSpace> Sptensor_type;
-  typedef Genten::KtensorT<ExecSpace> Ktensor_type;
-  typedef Genten::ArrayT<ExecSpace> array_type;
+  typedef Genten::SptensorT<ttb_real,ExecSpace> Sptensor_type;
+  typedef Genten::KtensorT<ttb_real,ExecSpace> Ktensor_type;
+  typedef Genten::ArrayT<ttb_real,ExecSpace> array_type;
 
   GentenInitialize();
 
@@ -64,7 +64,7 @@ DLL_EXPORT_SYM void mexFunction(int nlhs, mxArray *plhs[],
     }
 
     Genten::AlgParams algParams;
-    algParams.fixup<ExecSpace>(std::cout);
+    algParams.template fixup<ttb_real,ExecSpace>(std::cout);
 
     // Parse inputs
     int arg = 0;
@@ -89,7 +89,7 @@ DLL_EXPORT_SYM void mexFunction(int nlhs, mxArray *plhs[],
     // Dispatch implementation based on loss function type
     ttb_real ften = 0.0;
     ttb_real fhis = 0.0;
-    Genten::dispatch_loss(algParams, [&](const auto& loss)
+    Genten::dispatch_loss<ttb_real>(algParams, [&](const auto& loss)
     {
       Genten::Impl::gcp_value(
         X, u, uprev, window, window_penalty, w, loss, ften, fhis);

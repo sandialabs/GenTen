@@ -51,7 +51,8 @@ using namespace std;
 //-----------------------------------------------------------------------------
 //  Constructor
 //-----------------------------------------------------------------------------
-Genten::DiscreteCDF::DiscreteCDF (void)
+template <typename ttb_real>
+Genten::DiscreteCDF<ttb_real>::DiscreteCDF (void)
 {
   return;
 }
@@ -60,7 +61,8 @@ Genten::DiscreteCDF::DiscreteCDF (void)
 //-----------------------------------------------------------------------------
 //  Destructor
 //-----------------------------------------------------------------------------
-Genten::DiscreteCDF::~DiscreteCDF (void)
+template <typename ttb_real>
+Genten::DiscreteCDF<ttb_real>::~DiscreteCDF (void)
 {
   return;
 }
@@ -69,7 +71,8 @@ Genten::DiscreteCDF::~DiscreteCDF (void)
 //-----------------------------------------------------------------------------
 //  Public method
 //-----------------------------------------------------------------------------
-bool Genten::DiscreteCDF::load (const Array &  cPDF)
+template <typename ttb_real>
+bool Genten::DiscreteCDF<ttb_real>::load (const Array &  cPDF)
 {
   _cCDF = Array (cPDF.size());
 
@@ -111,7 +114,8 @@ bool Genten::DiscreteCDF::load (const Array &  cPDF)
 //-----------------------------------------------------------------------------
 //  Public method
 //-----------------------------------------------------------------------------
-bool Genten::DiscreteCDF::load (const FacMatrix &  cPDF,
+template <typename ttb_real>
+bool Genten::DiscreteCDF<ttb_real>::load (const FacMatrix &  cPDF,
                                 const ttb_indx     nColumn)
 {
   _cCDF = Array (cPDF.nRows());
@@ -148,7 +152,8 @@ bool Genten::DiscreteCDF::load (const FacMatrix &  cPDF,
 //-----------------------------------------------------------------------------
 //  Public method
 //-----------------------------------------------------------------------------
-ttb_indx  Genten::DiscreteCDF::getRandomSample (ttb_real  dRandomNumber)
+template <typename ttb_real>
+ttb_indx  Genten::DiscreteCDF<ttb_real>::getRandomSample (ttb_real  dRandomNumber)
 {
   const ttb_indx  nMAXLEN_FULLSEARCH = 16;
 
@@ -182,3 +187,6 @@ ttb_indx  Genten::DiscreteCDF::getRandomSample (ttb_real  dRandomNumber)
       nStart = nMiddle;
   }
 }
+
+#define INST_MACRO(SCALAR) template class Genten::DiscreteCDF<SCALAR>;
+GENTEN_INST_SCALAR(INST_MACRO)

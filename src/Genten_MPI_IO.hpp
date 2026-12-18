@@ -50,7 +50,7 @@
 
 namespace Genten {
 
-struct SpDataType;
+template <typename ttb_real> struct SpDataType;
 struct SptnFileHeader;
 struct DntnFileHeader;
 
@@ -63,8 +63,13 @@ MPI_File openFile(MPI_Comm comm, std::string const &file_name,
 SptnFileHeader readSparseHeader(MPI_Comm comm, MPI_File fh);
 DntnFileHeader readDenseHeader(MPI_Comm comm, MPI_File fh);
 
-std::vector<SpDataType>
+// Read sparse tensor elements.  Must call as parallelReadElements<ttb_real>()
+template <typename ttb_real>
+std::vector<SpDataType<ttb_real>>
 parallelReadElements(MPI_Comm comm, MPI_File fh, SptnFileHeader const &h);
+
+// Read dense tensor elements.  Must call as parallelReadElements<ttb_real>()
+template <typename ttb_real>
 std::vector<ttb_real>
 parallelReadElements(MPI_Comm comm, MPI_File fh, DntnFileHeader const &h);
 

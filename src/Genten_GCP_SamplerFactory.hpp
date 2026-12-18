@@ -51,12 +51,12 @@
 
 namespace Genten {
 
-  template <typename LossFunction, typename ExecSpace>
-  Sampler<SptensorT<ExecSpace>,LossFunction>*
-  createSampler(const SptensorT<ExecSpace>& X, const KtensorT<ExecSpace>& u0,
+  template <typename LossFunction, typename ExecSpace, typename ttb_real>
+  Sampler<SptensorT<ttb_real,ExecSpace>,LossFunction>*
+  createSampler(const SptensorT<ttb_real,ExecSpace>& X, const KtensorT<ttb_real,ExecSpace>& u0,
                 const AlgParams& algParams)
   {
-    using tensor_type = SptensorT<ExecSpace>;
+    using tensor_type = SptensorT<ttb_real,ExecSpace>;
     Sampler<tensor_type,LossFunction> *sampler = nullptr;
     if (algParams.sampling_type == GCP_Sampling::Uniform)
       sampler = new Genten::UniformSampler<tensor_type,LossFunction>(
@@ -76,12 +76,12 @@ namespace Genten {
     return sampler;
   }
 
-  template <typename LossFunction, typename ExecSpace>
-  Sampler<TensorT<ExecSpace>,LossFunction>*
-  createSampler(const TensorT<ExecSpace>& X, const KtensorT<ExecSpace>& u0,
+  template <typename LossFunction, typename ExecSpace, typename ttb_real>
+  Sampler<TensorT<ttb_real,ExecSpace>,LossFunction>*
+  createSampler(const TensorT<ttb_real,ExecSpace>& X, const KtensorT<ttb_real,ExecSpace>& u0,
                 const AlgParams& algParams)
   {
-    using tensor_type = TensorT<ExecSpace>;
+    using tensor_type = TensorT<ttb_real,ExecSpace>;
     Sampler<tensor_type,LossFunction> *sampler = nullptr;
     if (algParams.sampling_type == GCP_Sampling::Uniform ||
         algParams.sampling_type == GCP_Sampling::Stratified ||

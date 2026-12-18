@@ -16,10 +16,10 @@ jobs:
       fail-fast: false
 
       matrix:
-        os: [macos-14]
+        os: [macos-15]
         build_type: [Release]
         include:
-          - os: macos-14
+          - os: macos-15
             openmp: ON
             serial: OFF
     steps:
@@ -59,6 +59,7 @@ jobs:
         -DKokkos_ENABLE_OPENMP=${{ matrix.openmp }}
         -DKokkos_ENABLE_SERIAL=${{ matrix.serial }}
         -DENABLE_PYTHON=ON
+        -DSCALAR_TYPES="double;float"
         -S ${{ github.workspace }}
 
     - name: Build

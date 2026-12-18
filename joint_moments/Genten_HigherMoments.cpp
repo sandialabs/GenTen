@@ -115,8 +115,8 @@ void rankToBlockIndex(
   blockIndex[3] = indexArray(startPos+3);
 }
 
-template<typename ViewT>
-TensorT<Kokkos::DefaultHostExecutionSpace> cokurtosis_impl(
+template<typename ViewT, typename ttb_real = typename ViewT::non_const_value_type>
+TensorT<ttb_real,Kokkos::DefaultHostExecutionSpace> cokurtosis_impl(
   ViewT dataMatrix, int stdBlockSize, int tileSize, int teamSize
 ) {
   using exec_space = typename ViewT::execution_space;
@@ -264,12 +264,12 @@ TensorT<Kokkos::DefaultHostExecutionSpace> cokurtosis_impl(
             KokkosBatched::TeamGemm<
               member_type, KokkosBatched::Trans::Transpose,
               KokkosBatched::Trans::NoTranspose, KokkosBatched::Algo::Gemm::Unblocked
-            >::invoke(teamMember, 1.0, krp1SubView, krp2SubView, 1.0, gemmResult);
+            >::invoke(teamMember, ttb_real(1.0), krp1SubView, krp2SubView, ttb_real(1.0), gemmResult);
           } else {
             KokkosBatched::TeamGemm<
               member_type, KokkosBatched::Trans::Transpose,
               KokkosBatched::Trans::NoTranspose, KokkosBatched::Algo::Gemm::Unblocked
-            >::invoke(teamMember, alpha, krp1, krp2, 1.0, gemmResult);
+            >::invoke(teamMember, alpha, krp1, krp2, ttb_real(1.0), gemmResult);
           }
         }
       }
@@ -279,7 +279,7 @@ TensorT<Kokkos::DefaultHostExecutionSpace> cokurtosis_impl(
   Kokkos::fence();
 
   // Reconstruct tensor
-  TensorT<Kokkos::DefaultHostExecutionSpace> moment(
+  TensorT<ttb_real,Kokkos::DefaultHostExecutionSpace> moment(
     IndxArrayT<Kokkos::DefaultHostExecutionSpace>{
       XnCol, XnCol, XnCol, XnCol
     }
@@ -385,8 +385,8 @@ TensorT<Kokkos::DefaultHostExecutionSpace> cokurtosis_impl(
 
 } // namespace impl
 
-template <typename ExecSpace>
-TensorT<Kokkos::DefaultHostExecutionSpace> create_and_compute_moment_tensor(
+template <typename ExecSpace, typename ttb_real>
+TensorT<ttb_real,Kokkos::DefaultHostExecutionSpace> create_and_compute_moment_tensor(
   Kokkos::View<ttb_real**, Kokkos::LayoutLeft, ExecSpace> dataMatrix,
   const int blockSize, const int teamSize
 ) {
@@ -398,44 +398,30 @@ TensorT<Kokkos::DefaultHostExecutionSpace> create_and_compute_moment_tensor(
   return refactoredAlgoRes;
 }
 
+#define JM_INST(SPACE,SCALAR)                                           \
+  template TensorT<SCALAR,Kokkos::DefaultHostExecutionSpace>            \
+  create_and_compute_moment_tensor<SPACE>(                              \
+    Kokkos::View<SCALAR**, Kokkos::LayoutLeft, SPACE> x,                \
+    const int blockSize, const int teamSize);
+
 #ifdef KOKKOS_ENABLE_CUDA
-template TensorT<Kokkos::DefaultHostExecutionSpace>
-create_and_compute_moment_tensor<Kokkos::Cuda>(
-  Kokkos::View<ttb_real**, Kokkos::LayoutLeft, Kokkos::Cuda> x,
-  const int blockSize, const int teamSize
-);
+GENTEN_FOR_EACH_SCALAR_TYPE(JM_INST,Kokkos::Cuda)
 #endif
 
 #ifdef KOKKOS_ENABLE_HIP
-template TensorT<Kokkos::DefaultHostExecutionSpace>
-create_and_compute_moment_tensor<Kokkos::Experimental::HIP>(
-  Kokkos::View<ttb_real**, Kokkos::LayoutLeft, Kokkos::Experimental::HIP> x,
-  const int blockSize, const int teamSize
-);
+GENTEN_FOR_EACH_SCALAR_TYPE(JM_INST,Kokkos::Experimental::HIP)
 #endif
 
 #ifdef KOKKOS_ENABLE_OPENMP
-template TensorT<Kokkos::DefaultHostExecutionSpace>
-create_and_compute_moment_tensor<Kokkos::OpenMP>(
-  Kokkos::View<ttb_real**, Kokkos::LayoutLeft, Kokkos::OpenMP> x,
-  const int blockSize, const int teamSize
-);
+GENTEN_FOR_EACH_SCALAR_TYPE(JM_INST,Kokkos::OpenMP)
 #endif
 
 #ifdef KOKKOS_ENABLE_THREADS
-template TensorT<Kokkos::DefaultHostExecutionSpace>
-create_and_compute_moment_tensor<Kokkos::Threads>(
-  Kokkos::View<ttb_real**, Kokkos::LayoutLeft, Kokkos::Threads> x,
-  const int blockSize, const int teamSize
-);
+GENTEN_FOR_EACH_SCALAR_TYPE(JM_INST,Kokkos::Threads)
 #endif
 
 #ifdef KOKKOS_ENABLE_SERIAL
-template TensorT<Kokkos::DefaultHostExecutionSpace>
-create_and_compute_moment_tensor<Kokkos::Serial>(
-  Kokkos::View<ttb_real**, Kokkos::LayoutLeft, Kokkos::Serial> x,
-  const int blockSize, const int teamSize
-);
+GENTEN_FOR_EACH_SCALAR_TYPE(JM_INST,Kokkos::Serial)
 #endif
 
 } // namespace Genten
