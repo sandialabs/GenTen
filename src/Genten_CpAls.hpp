@@ -102,7 +102,7 @@ namespace Genten {
                    KtensorT<ttb_real,ExecSpace>& u,
                    const AlgParams& algParams,
                    ttb_indx& numIters,
-                   ttb_real& resNorm,
+                   magnitude_t<ttb_real>& resNorm,
                    const ttb_indx perfIter,
                    PerfHistory& perfInfo,
                    std::ostream& out);
@@ -112,7 +112,7 @@ namespace Genten {
                    KtensorT<ttb_real,ExecSpace>& u,
                    const AlgParams& algParams,
                    ttb_indx& numIters,
-                   ttb_real& resNorm,
+                   magnitude_t<ttb_real>& resNorm,
                    const ttb_indx perfIter,
                    PerfHistory& perfInfo) {
     cpals_core(x,u,algParams,numIters,resNorm,perfIter,perfInfo,std::cout);

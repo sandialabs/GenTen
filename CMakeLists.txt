@@ -103,21 +103,44 @@ ENDIF()
 # All of the scalar types GenTen is instantiated on.  The default scalar type is
 # always included, so by default GenTen is only instantiated on that type.  Add
 # other types here to instantiate on them as well, e.g.,
-# -D SCALAR_TYPES="double;float".
+# -D SCALAR_TYPES="double;float".  The complex types complex_float and
+# complex_double (Kokkos::complex<float> and Kokkos::complex<double>) are
+# supported by the core data structures, CP-ALS and CP-OPT (with ROL), while
+# the remaining algorithms (e.g., GCP and CP-APR) are only instantiated on the
+# real types.
 SET(SCALAR_TYPES "" CACHE STRING
-  "Additional scalar types to instantiate GenTen on, besides FLOAT_TYPE (semicolon separated list of float and/or double)")
+  "Additional scalar types to instantiate GenTen on, besides FLOAT_TYPE (semicolon separated list of float, double, complex_float and/or complex_double)")
+IF(NOT ((GENTEN_FLOAT_TYPE STREQUAL "double") OR (GENTEN_FLOAT_TYPE STREQUAL "float")))
+  MESSAGE(FATAL_ERROR "Unsupported FLOAT_TYPE ${GENTEN_FLOAT_TYPE} (must be float or double)")
+ENDIF()
 SET(GENTEN_SCALAR_TYPES ${GENTEN_FLOAT_TYPE} ${SCALAR_TYPES})
 LIST(REMOVE_DUPLICATES GENTEN_SCALAR_TYPES)
+SET(GENTEN_REAL_SCALAR_TYPES "")
 SET(GENTEN_FOR_EACH_SCALAR_TYPE_BODY "")
+SET(GENTEN_FOR_EACH_REAL_SCALAR_TYPE_BODY "")
+SET(GENTEN_FOR_EACH_COMPLEX_SCALAR_TYPE_BODY "")
 SET(GENTEN_HAVE_SCALAR_TYPE_DEFINES "")
 FOREACH(SCALAR ${GENTEN_SCALAR_TYPES})
-  IF(NOT ((SCALAR STREQUAL "double") OR (SCALAR STREQUAL "float")))
-    MESSAGE(FATAL_ERROR "Unsupported scalar type ${SCALAR} in SCALAR_TYPES/FLOAT_TYPE (must be float or double)")
+  IF((SCALAR STREQUAL "double") OR (SCALAR STREQUAL "float"))
+    SET(SCALAR_CXX_TYPE ${SCALAR})
+    LIST(APPEND GENTEN_REAL_SCALAR_TYPES ${SCALAR})
+    STRING(APPEND GENTEN_FOR_EACH_REAL_SCALAR_TYPE_BODY " MACRO(ARG,${SCALAR_CXX_TYPE})")
+  ELSEIF(SCALAR STREQUAL "complex_float")
+    SET(SCALAR_CXX_TYPE "Kokkos::complex<float>")
+    STRING(APPEND GENTEN_FOR_EACH_COMPLEX_SCALAR_TYPE_BODY " MACRO(ARG,${SCALAR_CXX_TYPE})")
+  ELSEIF(SCALAR STREQUAL "complex_double")
+    SET(SCALAR_CXX_TYPE "Kokkos::complex<double>")
+    STRING(APPEND GENTEN_FOR_EACH_COMPLEX_SCALAR_TYPE_BODY " MACRO(ARG,${SCALAR_CXX_TYPE})")
+  ELSE()
+    MESSAGE(FATAL_ERROR "Unsupported scalar type ${SCALAR} in SCALAR_TYPES (must be float, double, complex_float or complex_double)")
   ENDIF()
-  STRING(APPEND GENTEN_FOR_EACH_SCALAR_TYPE_BODY " MACRO(ARG,${SCALAR})")
+  STRING(APPEND GENTEN_FOR_EACH_SCALAR_TYPE_BODY " MACRO(ARG,${SCALAR_CXX_TYPE})")
   STRING(TOUPPER ${SCALAR} SCALAR_UPPER)
   STRING(APPEND GENTEN_HAVE_SCALAR_TYPE_DEFINES "#define HAVE_SCALAR_${SCALAR_UPPER}\n")
 ENDFOREACH()
+IF(NOT (GENTEN_REAL_SCALAR_TYPES STREQUAL GENTEN_SCALAR_TYPES))
+  SET(HAVE_COMPLEX_SCALAR_TYPES ON)
+ENDIF()
 MESSAGE(STATUS "GenTen scalar types:  ${GENTEN_SCALAR_TYPES} (default ${GENTEN_FLOAT_TYPE})")
 
 IF(INDEX_TYPE)
@@ -1374,12 +1397,13 @@ function(add_genten_mpi_tests name cmd args spaces dists)
   endforeach()
 endfunction(add_genten_mpi_tests)
 
-# Driver tests for each scalar type.  Tests with the default scalar type keep
+# Driver tests for each real scalar type (the driver only supports real
+# types).  Tests with the default scalar type keep
 # the given name, tests with other scalar types have the type appended.
 function(add_genten_driver_scalar_args name args out_names out_args)
   set(names "")
   set(all_args "")
-  foreach(scalar ${GENTEN_SCALAR_TYPES})
+  foreach(scalar ${GENTEN_REAL_SCALAR_TYPES})
     if (scalar STREQUAL GENTEN_FLOAT_TYPE)
       list(APPEND names "${name}")
       list(APPEND all_args "${args}")

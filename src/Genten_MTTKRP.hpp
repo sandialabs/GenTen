@@ -324,8 +324,8 @@ struct MTTKRP_Kernel {
       const ttb_indx P = SpaceProperties<ExecSpace>::concurrency();
       const ttb_indx nnz = X.nnz();
       const ttb_indx N = X.size(n);
-      const ttb_real gamma = algParams.mttkrp_duplicated_threshold;
-      if (gamma < 0.0 || (static_cast<ttb_real>(N*P) <= gamma*nnz))
+      const double gamma = algParams.mttkrp_duplicated_threshold;
+      if (gamma < 0.0 || (static_cast<double>(N*P) <= gamma*nnz))
         mttkrp_kernel<ScatterDuplicated,ScatterNonAtomic,FBS,VS>(
           X,u,n,v,algParams,zero_v);
       else
@@ -751,15 +751,17 @@ void orig_kokkos_mttkrp(const SptensorImpl<ttb_real,ExecSpace>& X,
 
 }
 
+namespace Impl {
+
+// MTTKRP without conjugating u for complex scalar types
 template <typename ttb_real, typename ExecSpace>
-void mttkrp(const SptensorT<ttb_real,ExecSpace>& X,
-            const KtensorT<ttb_real,ExecSpace>& u,
-            const ttb_indx n,
-            const FacMatrixT<ttb_real,ExecSpace>& v,
-            const AlgParams& algParams,
-            const bool zero_v)
+void mttkrp_no_conj(const SptensorT<ttb_real,ExecSpace>& X,
+                    const KtensorT<ttb_real,ExecSpace>& u,
+                    const ttb_indx n,
+                    const FacMatrixT<ttb_real,ExecSpace>& v,
+                    const AlgParams& algParams,
+                    const bool zero_v)
 {
-  GENTEN_TIME_MONITOR("MTTKRP");
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::mttkrp");
 #endif
@@ -786,6 +788,23 @@ void mttkrp(const SptensorT<ttb_real,ExecSpace>& X,
   }
 }
 
+}
+
+// For complex scalar types, MTTKRP uses the complex conjugate of the factor
+// matrices and weights of u, i.e., v = X_(n) * conj(KR(u)).  This is what
+// CP-ALS and the gradient of the CP least-squares objective require.
+template <typename ttb_real, typename ExecSpace>
+void mttkrp(const SptensorT<ttb_real,ExecSpace>& X,
+            const KtensorT<ttb_real,ExecSpace>& u,
+            const ttb_indx n,
+            const FacMatrixT<ttb_real,ExecSpace>& v,
+            const AlgParams& algParams,
+            const bool zero_v)
+{
+  GENTEN_TIME_MONITOR("MTTKRP");
+  Impl::mttkrp_no_conj(X, Genten::conj(u), n, v, algParams, zero_v);
+}
+
 template <typename ttb_real, typename ExecSpace>
 void mttkrp_all(const SptensorT<ttb_real,ExecSpace>& X,
                 const KtensorT<ttb_real,ExecSpace>& u,
@@ -799,6 +818,17 @@ void mttkrp_all(const SptensorT<ttb_real,ExecSpace>& X,
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::mttkrp_all");
 #endif
+
+  // See mttkrp() above for complex scalar types
+  if constexpr (is_complex_v<ttb_real>) {
+    // The default method is iterated for complex types
+    if (algParams.mttkrp_all_method != MTTKRP_All_Method::Iterated &&
+        algParams.mttkrp_all_method != MTTKRP_All_Method::Default)
+      Genten::error("Only the iterated MTTKRP-All method is supported for complex scalar types");
+    for (ttb_indx n=mode_beg; n<mode_end; ++n)
+      mttkrp(X, u, n, v[n-mode_beg], algParams, zero_v);
+    return;
+  }
 
   const ttb_indx nc = u.ncomponents();     // Number of components
   const ttb_indx nd = u.ndims();           // Number of dimensions

@@ -699,6 +699,9 @@ int main(int argc, char* argv[])
       else if (scalar_type == Genten::Scalar_Type::Float)
         ret = run_space(TypeTag<float>());
 #endif
+      else if (scalar_type == Genten::Scalar_Type::ComplexFloat ||
+               scalar_type == Genten::Scalar_Type::ComplexDouble)
+        Genten::error("The driver does not support complex scalar type " + std::string(Genten::Scalar_Type::names[scalar_type]) + " (complex types are only supported through the library API)");
       else
         Genten::error("Scalar type " + std::string(Genten::Scalar_Type::names[scalar_type]) + " is not available (configure GenTen with it in SCALAR_TYPES)");
     }

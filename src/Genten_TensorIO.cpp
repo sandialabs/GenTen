@@ -428,6 +428,19 @@ void writeDataValue(std::ostream& outFile, const double value,
   }
 }
 
+// The binary formats only support real scalar types
+template <typename T>
+void writeDataValue(std::ostream&, const Kokkos::complex<T>&,
+                    const uint64_t) {
+  Genten::error("Binary tensor files are not supported for complex scalar types");
+}
+
+template <typename ttb_real>
+void check_binary_scalar_type() {
+  if constexpr (Genten::is_complex_v<ttb_real>)
+    Genten::error("Binary tensor files are not supported for complex scalar types");
+}
+
 double readDataValue(std::istream& inFile, const uint64_t size) {
   float fp32;
   double fp64 = 0.0;
@@ -452,6 +465,7 @@ double readDataValue(std::istream& inFile, const uint64_t size) {
 template <typename ttb_real>
 Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_sparse_tensor(const std::string& filename)
 {
+  check_binary_scalar_type<ttb_real>();
   std::ifstream infile(filename, std::ios::binary);
   if (!infile)
     Genten::error("Could not open input file " + filename);
@@ -479,6 +493,7 @@ template <typename ttb_real>
 Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_sparse_tensor(const std::string& filename,
                                            const Genten::SptnFileHeader& h)
 {
+  check_binary_scalar_type<ttb_real>();
   std::ifstream infile(filename, std::ios::binary);
   if (!infile)
     Genten::error("Could not open input file " + filename);
@@ -502,6 +517,7 @@ Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_sparse
 template <typename ttb_real>
 Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_dense_tensor(const std::string& filename)
 {
+  check_binary_scalar_type<ttb_real>();
   std::ifstream infile(filename, std::ios::binary);
   if (!infile)
     Genten::error("Could not open input file " + filename);
@@ -526,6 +542,7 @@ template <typename ttb_real>
 Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_dense_tensor(const std::string& filename,
                                           const Genten::DntnFileHeader& h)
 {
+  check_binary_scalar_type<ttb_real>();
   std::ifstream infile(filename, std::ios::binary);
   if (!infile)
     Genten::error("Could not open input file " + filename);
@@ -658,6 +675,7 @@ void write_binary_sparse_tensor(const std::string filename,
                                 const bool write_header = true,
                                 Genten::SptnFileHeader::float_size_type float_data_size = 64)
 {
+  check_binary_scalar_type<ttb_real>();
   /*
    * The output file will have the following form:
    * 73 70 74 6e                   -> 4 char 'sptn'
@@ -695,6 +713,7 @@ void write_binary_dense_tensor(const std::string filename,
                                const bool write_header = true,
                                Genten::DntnFileHeader::float_size_type float_data_size = 64)
 {
+  check_binary_scalar_type<ttb_real>();
   /*
    * The output file will have the following form:
    * 73 70 74 6e                   -> 4 char 'dntn'
@@ -987,6 +1006,7 @@ SptnFileHeader
 TensorReader<ttb_real,ExecSpace>::
 readBinarySparseHeader() const
 {
+  check_binary_scalar_type<ttb_real>();
   std::ifstream infile(filename, std::ios::binary);
   if (!infile)
     Genten::error("Could not open input file " + filename);
@@ -1002,6 +1022,7 @@ DntnFileHeader
 TensorReader<ttb_real,ExecSpace>::
 readBinaryDenseHeader() const
 {
+  check_binary_scalar_type<ttb_real>();
   std::ifstream infile(filename, std::ios::binary);
   if (!infile)
     Genten::error("Could not open input file " + filename);

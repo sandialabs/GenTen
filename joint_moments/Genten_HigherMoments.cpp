@@ -405,23 +405,23 @@ TensorT<ttb_real,Kokkos::DefaultHostExecutionSpace> create_and_compute_moment_te
     const int blockSize, const int teamSize);
 
 #ifdef KOKKOS_ENABLE_CUDA
-GENTEN_FOR_EACH_SCALAR_TYPE(JM_INST,Kokkos::Cuda)
+GENTEN_FOR_EACH_REAL_SCALAR_TYPE(JM_INST,Kokkos::Cuda)
 #endif
 
 #ifdef KOKKOS_ENABLE_HIP
-GENTEN_FOR_EACH_SCALAR_TYPE(JM_INST,Kokkos::Experimental::HIP)
+GENTEN_FOR_EACH_REAL_SCALAR_TYPE(JM_INST,Kokkos::Experimental::HIP)
 #endif
 
 #ifdef KOKKOS_ENABLE_OPENMP
-GENTEN_FOR_EACH_SCALAR_TYPE(JM_INST,Kokkos::OpenMP)
+GENTEN_FOR_EACH_REAL_SCALAR_TYPE(JM_INST,Kokkos::OpenMP)
 #endif
 
 #ifdef KOKKOS_ENABLE_THREADS
-GENTEN_FOR_EACH_SCALAR_TYPE(JM_INST,Kokkos::Threads)
+GENTEN_FOR_EACH_REAL_SCALAR_TYPE(JM_INST,Kokkos::Threads)
 #endif
 
 #ifdef KOKKOS_ENABLE_SERIAL
-GENTEN_FOR_EACH_SCALAR_TYPE(JM_INST,Kokkos::Serial)
+GENTEN_FOR_EACH_REAL_SCALAR_TYPE(JM_INST,Kokkos::Serial)
 #endif
 
 } // namespace Genten

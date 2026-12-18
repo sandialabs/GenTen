@@ -95,9 +95,11 @@ namespace Genten {
   template <typename T>
   using magnitude_t = typename ScalarTraits<T>::magnitude_type;
 
-  // Whether a scalar type is complex
+  // Whether a type is complex (usable with any type, not just scalar types)
   template <typename T>
-  inline constexpr bool is_complex_v = ScalarTraits<T>::is_complex;
+  inline constexpr bool is_complex_v = false;
+  template <typename T>
+  inline constexpr bool is_complex_v< Kokkos::complex<T> > = true;
 
   // Element-wise operations that work for real and complex scalars.  For real
   // types conj() returns its argument (unlike Kokkos::conj(), which returns a

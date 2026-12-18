@@ -1734,4 +1734,4 @@ namespace {
 #define INST_MACRO(SCALAR,SPACE)                                               \
   GENTEN_INST_LOSS(SCALAR,SPACE,LOSS_INST_MACRO)
 
-GENTEN_INST(INST_MACRO)
+GENTEN_INST_REAL(INST_MACRO)

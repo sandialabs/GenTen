@@ -53,10 +53,15 @@ namespace Genten {
   // Ktensor from the underlying view.  This appears to be more efficient
   // for the vector operations, with the tradeoff of not creating a Ktensor
   // with padded data.
+  //
+  // For complex scalar types, the vector is a real vector space (ROL requires
+  // an ordered real scalar type), with each complex value providing two real
+  // degrees of freedom and the real inner product Re<x,y> = Re(sum conj(x)*y).
   template <typename ttb_real, typename ExecSpace>
-  class RolKokkosVector : public ROL::Vector<ttb_real> {
+  class RolKokkosVector : public ROL::Vector<magnitude_t<ttb_real>> {
   public:
 
+    typedef magnitude_t<ttb_real> real_type;
     typedef KokkosVector<ttb_real,ExecSpace> kokkos_vector;
     typedef ExecSpace exec_space;
     typedef typename kokkos_vector::view_type view_type;
@@ -107,47 +112,47 @@ namespace Genten {
       kv.copyFromKtensor(Kt);
     }
 
-    virtual void plus(const ROL::Vector<ttb_real>& xx)
+    virtual void plus(const ROL::Vector<real_type>& xx)
     {
       TEUCHOS_FUNC_TIME_MONITOR("ROL::Vector::plus");
       const RolKokkosVector& x = dynamic_cast<const RolKokkosVector&>(xx);
       kv.plus(x.kv);
     }
 
-    virtual void scale(const ttb_real alpha)
+    virtual void scale(const real_type alpha)
     {
       TEUCHOS_FUNC_TIME_MONITOR("ROL::Vector::scale");
-      kv.scale(alpha);
+      kv.scale(ttb_real(alpha));
     }
 
-    virtual ttb_real dot(const ROL::Vector<ttb_real>& xx) const
+    virtual real_type dot(const ROL::Vector<real_type>& xx) const
     {
       TEUCHOS_FUNC_TIME_MONITOR("ROL::Vector::dot");
       const RolKokkosVector& x = dynamic_cast<const RolKokkosVector&>(xx);
-      return kv.dot(x.kv);
+      return Genten::real(kv.dot(x.kv));
     }
 
-    virtual ttb_real norm() const
+    virtual real_type norm() const
     {
       return kv.norm();
     }
 
-    ttb_real normInf() const
+    real_type normInf() const
     {
       return kv.normInf();
     }
 
-    virtual ROL::Ptr< ROL::Vector<ttb_real> > clone() const
+    virtual ROL::Ptr< ROL::Vector<real_type> > clone() const
     {
       TEUCHOS_FUNC_TIME_MONITOR("ROL::Vector::clone");
       return clone_vector();
     }
 
-    virtual void axpy(const ttb_real alpha, const ROL::Vector<ttb_real>& xx)
+    virtual void axpy(const real_type alpha, const ROL::Vector<real_type>& xx)
     {
       TEUCHOS_FUNC_TIME_MONITOR("ROL::Vector::axpy");
       const RolKokkosVector& x = dynamic_cast<const RolKokkosVector&>(xx);
-      kv.axpy(alpha,x.kv);
+      kv.axpy(ttb_real(alpha),x.kv);
     }
 
     virtual void zero()
@@ -156,32 +161,44 @@ namespace Genten {
       kv.zero();
     }
 
-    virtual ROL::Ptr< ROL::Vector<ttb_real> > basis(const int i) const
+    virtual ROL::Ptr< ROL::Vector<real_type> > basis(const int i) const
     {
       TEUCHOS_FUNC_TIME_MONITOR("ROL::Vector::basis");
       ROL::Ptr<RolKokkosVector> x = clone_vector();
+      x->zero();
       view_type xv = x->kv.getView();
+      // For complex types, the first half of the basis vectors are the real
+      // parts and the second half the imaginary parts
+      const int n = kv.dimension();
       Kokkos::parallel_for(Kokkos::RangePolicy<exec_space>(0,1),
                            KOKKOS_LAMBDA(const ttb_indx)
       {
-        xv(i) = 1.0;
+        if constexpr (is_complex_v<ttb_real>) {
+          if (i < n)
+            xv(i) = ttb_real(1.0, 0.0);
+          else
+            xv(i-n) = ttb_real(0.0, 1.0);
+        }
+        else
+          xv(i) = 1.0;
       });
       return x;
     }
 
+    // The real dimension (twice the number of values for complex types)
     virtual int dimension() const
     {
-      return kv.dimension();
+      return is_complex_v<ttb_real> ? 2*kv.dimension() : kv.dimension();
     }
 
-    virtual void set(const ROL::Vector<ttb_real>& xx)
+    virtual void set(const ROL::Vector<real_type>& xx)
     {
       TEUCHOS_FUNC_TIME_MONITOR("ROL::Vector::set");
       const RolKokkosVector& x = dynamic_cast<const RolKokkosVector&>(xx);
       kv.set(x.kv);
     }
 
-    virtual const ROL::Vector<ttb_real>& dual() const
+    virtual const ROL::Vector<real_type>& dual() const
     {
       return *this;
     }
@@ -208,7 +225,7 @@ namespace Genten {
 
     virtual void applyBinary(
       const ROL::Elementwise::BinaryFunction<ttb_real>& f,
-      const ROL::Vector<ttb_real>& xx)
+      const ROL::Vector<real_type>& xx)
     {
       const RolKokkosVector& x = dynamic_cast<const RolKokkosVector&>(xx);
 
@@ -246,15 +263,21 @@ namespace Genten {
       kv.print(outStream);
     }
 
-    virtual void setScalar(const ttb_real C) {
+    // For complex types, sets the real part to C and imaginary part to zero
+    virtual void setScalar(const real_type C) {
       TEUCHOS_FUNC_TIME_MONITOR("ROL::Vector::setScalar");
-      kv.setScalar(C);
+      kv.setScalar(ttb_real(C));
     }
 
-    virtual void randomize(const ttb_real l = 0.0, const ttb_real u = 1.0)
+    // For complex types, the real and imaginary parts are each uniformly
+    // distributed in [l,u]
+    virtual void randomize(const real_type l = 0.0, const real_type u = 1.0)
     {
       TEUCHOS_FUNC_TIME_MONITOR("ROL::Vector::randomize");
-      kv.randomize(l,u);
+      if constexpr (is_complex_v<ttb_real>)
+        kv.randomize(ttb_real(l,l), ttb_real(u,u));
+      else
+        kv.randomize(l,u);
     }
 
   protected:

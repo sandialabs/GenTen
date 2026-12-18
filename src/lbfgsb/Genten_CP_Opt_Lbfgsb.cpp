@@ -400,4 +400,4 @@ namespace Genten {
     const AlgParams& algParms,                                          \
     PerfHistory& history);
 
-GENTEN_INST(INST_MACRO)
+GENTEN_INST_REAL(INST_MACRO)

@@ -361,7 +361,9 @@ namespace Genten {
     }
 
     // Compute default MTTKRP-All method
-    if (mttkrp_all_method == MTTKRP_All_Method::Default && use_sparse) {
+    // Only the iterated MTTKRP-All method supports complex types
+    if (mttkrp_all_method == MTTKRP_All_Method::Default && use_sparse &&
+        !is_complex_v<ttb_real>) {
 
       // Always use Single if there is only a single thread
       if (space_prop::concurrency() == 1)
@@ -397,7 +399,7 @@ namespace Genten {
           mttkrp_all_method = MTTKRP_All_Method::Iterated;
       }
     }
-    else if (mttkrp_all_method == MTTKRP_All_Method::Default && !use_sparse) {
+    else if (mttkrp_all_method == MTTKRP_All_Method::Default) {
       mttkrp_all_method = MTTKRP_All_Method::Iterated;
     }
 

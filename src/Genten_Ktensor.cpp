@@ -54,7 +54,7 @@ Genten::KtensorImpl<ttb_real,ExecSpace>::
 KtensorImpl(ttb_indx nc, ttb_indx nd, const ProcessorMap* pmap_):
   lambda(nc), data(nd), pmap(pmap_)
 {
-  setWeights(1.0);
+  setWeights(ttb_real(1.0));
 }
 
 template <typename ttb_real, typename ExecSpace>
@@ -63,7 +63,7 @@ KtensorImpl(ttb_indx nc, ttb_indx nd, const Genten::IndxArrayT<ExecSpace> & sz,
          const ProcessorMap* pmap_):
   lambda(nc), data(nd,sz,nc,pmap_), pmap(pmap_)
 {
-  setWeights(1.0);
+  setWeights(ttb_real(1.0));
 }
 
 template <typename ttb_real, typename ExecSpace>
@@ -123,10 +123,10 @@ setRandomUniform (const bool bUseMatlabRNG,
   ttb_indx nComps = lambda.size();
   ttb_indx nd = data.size();
   ArrayT<ttb_real,ExecSpace>  cTotals(nComps);
-  setWeights (1.0);
+  setWeights (ttb_real(1.0));
   for(ttb_indx  n = 0; n < nd; n++)
   {
-    cTotals = 0.0;
+    cTotals = ttb_real(0.0);
     for (ttb_indx  c = 0; c < nComps; c++)
     {
       ttb_indx nRows = data[n].nRows();
@@ -175,7 +175,7 @@ setRandomUniform (const bool bUseMatlabRNG,
 // Only called by Ben Allan's parallel test code.
 template <typename ttb_real, typename ExecSpace>
 void Genten::KtensorImpl<ttb_real,ExecSpace>::
-scaleRandomElements(ttb_real fraction, ttb_real scale, bool columnwise) const
+scaleRandomElements(magnitude_type fraction, ttb_real scale, bool columnwise) const
 {
   for (ttb_indx i =0; i< data.size(); i++) {
     data[i].scaleRandomElements(fraction, scale, columnwise);
@@ -246,7 +246,7 @@ isNonnegative(bool bDisplayErrors) const
     {
       for (ttb_indx  j = 0; j < ncomponents(); j++)
       {
-        if (factors()[n].entry(i,j) < 0.0)
+        if (Genten::real(factors()[n].entry(i,j)) < 0.0)
         {
           if (bDisplayErrors)
           {
@@ -262,7 +262,7 @@ isNonnegative(bool bDisplayErrors) const
   }
   for (ttb_indx  r = 0; r < ncomponents(); r++)
   {
-    if (weights(r) < 0.0)
+    if (Genten::real(weights(r)) < 0.0)
     {
       if (bDisplayErrors)
       {
@@ -278,7 +278,7 @@ isNonnegative(bool bDisplayErrors) const
 
 template <typename ttb_real, typename ExecSpace>
 bool Genten::KtensorImpl<ttb_real,ExecSpace>::
-isEqual(const Genten::KtensorImpl<ttb_real,ExecSpace> & b, ttb_real tol) const
+isEqual(const Genten::KtensorImpl<ttb_real,ExecSpace> & b, magnitude_type tol) const
 {
   // Check for equal sizes.
   if ((this->ndims() != b.ndims()) || (this->ncomponents() != b.ncomponents()))
@@ -326,7 +326,7 @@ distribute() const
     data[i].colScale(lambda, false);
 
   // Reset weights to 1
-  lambda = 1.0;
+  lambda = ttb_real(1.0);
 }
 
 template <typename ttb_real, typename ExecSpace>
@@ -334,7 +334,7 @@ void Genten::KtensorImpl<ttb_real,ExecSpace>::
 distribute(ttb_indx i) const
 {
   data[i].colScale(lambda,false);
-  lambda = 1.0;
+  lambda = ttb_real(1.0);
 }
 
 template <typename ttb_real, typename ExecSpace>
@@ -383,9 +383,10 @@ arrange() const
   // sort lambda by value and keep track of sort index
   auto lambda_host = create_mirror_view(lambda);
   deep_copy(lambda_host, lambda);
-  std::vector<std::pair<ttb_real,ttb_indx> > lambda_pair;
+  // (sorted by real part, since the weights should be real)
+  std::vector<std::pair<magnitude_type,ttb_indx> > lambda_pair;
   for (ttb_indx i = 0 ; i != lambda_host.size() ; i++) {
-    lambda_pair.push_back(std::make_pair(lambda_host[i], i));
+    lambda_pair.push_back(std::make_pair(Genten::real(lambda_host[i]), i));
   }
   sort(lambda_pair.begin(),lambda_pair.end(),greater_than());
 
@@ -417,14 +418,15 @@ arrange(const Genten::IndxArray& permutation_indices) const
 }
 
 template <typename ttb_real, typename ExecSpace>
-ttb_real Genten::KtensorImpl<ttb_real,ExecSpace>::
+typename Genten::KtensorImpl<ttb_real,ExecSpace>::magnitude_type
+Genten::KtensorImpl<ttb_real,ExecSpace>::
 normFsq() const
 {
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::Ktensor::normFsq");
 #endif
 
-  ttb_real  dResult = 0.0;
+  magnitude_type  dResult = 0.0;
 
   // This technique computes an RxR matrix of dot products between all factor
   // column vectors of each mode, then forms the Hadamard product of these
@@ -451,12 +453,14 @@ normFsq() const
   Genten::ArrayT<ttb_real,ExecSpace> l = lambda;
   Kokkos::parallel_reduce("Genten::Ktensor::normFsq_kernel",
                           Kokkos::RangePolicy<ExecSpace>(0,n),
-                          KOKKOS_LAMBDA(const ttb_indx r, ttb_real& d)
+                          KOKKOS_LAMBDA(const ttb_indx r, magnitude_type& d)
   {
+    // sum_{r,q} conj(l_r) * l_q * H(r,q) for Hermitian H
     const ttb_real lr = l[r];
-    d += lr * lr * cH.entry(r,r);
+    d += Genten::abs2(lr) * Genten::real(cH.entry(r,r));
     for (ttb_indx q=r+1; q<n; ++q)
-      d += ttb_real(2) * lr * l[q] * cH.entry(r,q);
+      d += magnitude_type(2) *
+        Genten::real(Genten::conj(lr) * l[q] * cH.entry(r,q));
   }, dResult);
   Kokkos::fence();
 
@@ -464,14 +468,15 @@ normFsq() const
 }
 
 template <typename ttb_real, typename ExecSpace>
-ttb_real Genten::KtensorImpl<ttb_real,ExecSpace>::
+typename Genten::KtensorImpl<ttb_real,ExecSpace>::magnitude_type
+Genten::KtensorImpl<ttb_real,ExecSpace>::
 normFsq(const Genten::ArrayT<ttb_real,ExecSpace>& l) const
 {
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::Ktensor::normFsq");
 #endif
 
-  ttb_real  dResult = 0.0;
+  magnitude_type  dResult = 0.0;
 
   // This technique computes an RxR matrix of dot products between all factor
   // column vectors of each mode, then forms the Hadamard product of these
@@ -497,12 +502,14 @@ normFsq(const Genten::ArrayT<ttb_real,ExecSpace>& l) const
   // }
   Kokkos::parallel_reduce("Genten::Ktensor::normFsq_kernel",
                           Kokkos::RangePolicy<ExecSpace>(0,n),
-                          KOKKOS_LAMBDA(const ttb_indx r, ttb_real& d)
+                          KOKKOS_LAMBDA(const ttb_indx r, magnitude_type& d)
   {
+    // sum_{r,q} conj(l_r) * l_q * H(r,q) for Hermitian H
     const ttb_real lr = l[r];
-    d += lr * lr * cH.entry(r,r);
+    d += Genten::abs2(lr) * Genten::real(cH.entry(r,r));
     for (ttb_indx q=r+1; q<n; ++q)
-      d += ttb_real(2) * lr * l[q] * cH.entry(r,q);
+      d += magnitude_type(2) *
+        Genten::real(Genten::conj(lr) * l[q] * cH.entry(r,q));
   }, dResult);
   Kokkos::fence();
 

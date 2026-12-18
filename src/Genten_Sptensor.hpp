@@ -173,7 +173,7 @@ public:
   // Create tensor from dense tensor
   // tol is a tolerance for deciding whether values are "zero" or not.  Only values
   // with a magnitude larger than tol are included as non-zeros.
-  SptensorImpl(const TensorT<ttb_real,ExecSpace>& x, const ttb_real tol = 0.0);
+  SptensorImpl(const TensorT<ttb_real,ExecSpace>& x, const magnitude_t<ttb_real> tol = 0.0);
 
   // Create a sparse tensor from a ktensor using an existing sparsity pattern
   // This uses the sparsity pattern in x, regardless of what values are nonzero in the reconstruction
@@ -275,7 +275,7 @@ public:
         ---------------------------------   < TOL .
         max(1, fabs(a(i,j)), fabs(b(i,j))
   */
-  bool isEqual(const SptensorT<ttb_real,ExecSpace> & b, ttb_real tol) const;
+  bool isEqual(const SptensorT<ttb_real,ExecSpace> & b, magnitude_t<ttb_real> tol) const;
 
   // Return reference to i-th nonzero
   KOKKOS_INLINE_FUNCTION
@@ -375,7 +375,7 @@ public:
   subs_view_type getGlobalSubscripts() const { return subs_gids; }
 
   // Return the norm (sqrt of the sum of the squares of all entries).
-  ttb_real norm() const
+  magnitude_t<ttb_real> norm() const
   {
     return values.norm(NormTwo);
   }
@@ -548,7 +548,7 @@ public:
     impl_type(d,vals,s,p,sorted,s_g,l,u), dist_type(d.size()) {}
   SptensorT(const IndxArrayT<ExecSpace>& d, const subs_view_type& s) :
     impl_type(d,s), dist_type(d.size()) {}
-  SptensorT(const TensorT<ttb_real,ExecSpace>& x, const ttb_real tol = 0.0) :
+  SptensorT(const TensorT<ttb_real,ExecSpace>& x, const magnitude_t<ttb_real> tol = 0.0) :
     impl_type(x, tol), dist_type(x.ndims()) {}
   SptensorT(const SptensorT& x, const KtensorT<ttb_real,ExecSpace>& u) :
     impl_type(x.impl(), u.impl()) {}
@@ -586,9 +586,10 @@ public:
     return nnz;
   }
 
-  ttb_real global_norm() const
+  magnitude_t<ttb_real> global_norm() const
   {
-    ttb_real nrm_sqrd = this->values.dot(this->values);
+    magnitude_t<ttb_real> nrm_sqrd = this->values.norm(NormTwo);
+    nrm_sqrd = nrm_sqrd*nrm_sqrd;
     if (this->pmap != nullptr)
       nrm_sqrd = this->pmap->gridAllReduce(nrm_sqrd);
     return std::sqrt(nrm_sqrd);

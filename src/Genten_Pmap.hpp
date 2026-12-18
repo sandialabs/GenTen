@@ -52,6 +52,11 @@
 
 namespace Genten {
 
+// Scalar types that can be communicated by ProcessorMap:  arithmetic types and
+// complex types (for which only the Sum reduction is valid)
+template <typename T>
+constexpr bool is_mpi_scalar_v = std::is_arithmetic_v<T> || is_complex_v<T>;
+
 class ProcessorMap {
 public:
   ProcessorMap(std::vector<ttb_indx> const &tensor_dims,
@@ -96,7 +101,7 @@ public:
   static MPI_Op convertOp(MpiOp op) { return op == Sum ? MPI_SUM : MPI_MAX; }
 
   template <typename T> T gridAllReduce(T element, MpiOp op = Sum) const {
-    static_assert(std::is_arithmetic<T>::value,
+    static_assert(is_mpi_scalar_v<T>,
                   "gridAllReduce requires something like a double, or int");
 
     if (grid_nprocs_ > 1) {
@@ -107,7 +112,7 @@ public:
   }
 
   template <typename T> void gridAllReduce(T* element, ttb_indx n, MpiOp op = Sum) const {
-    static_assert(std::is_arithmetic<T>::value,
+    static_assert(is_mpi_scalar_v<T>,
                   "gridAllReduce requires something like a double, or int");
 
     if (grid_nprocs_ > 1) {
@@ -117,7 +122,7 @@ public:
   }
 
   template <typename T> void subGridAllReduce(ttb_indx i, T* element, ttb_indx n, MpiOp op = Sum) const {
-    static_assert(std::is_arithmetic<T>::value,
+    static_assert(is_mpi_scalar_v<T>,
                   "subGridAllReduce requires something like a double, or int");
 
     if (sub_comm_sizes_[i] > 1) {
@@ -127,7 +132,7 @@ public:
   }
 
   template <typename T> void gridReduce(T* element, ttb_indx n, ttb_indx root, MpiOp op = Sum) const {
-    static_assert(std::is_arithmetic<T>::value,
+    static_assert(is_mpi_scalar_v<T>,
                   "subGridAllReduce requires something like a double, or int");
 
     if (grid_nprocs_ > 1) {
@@ -141,7 +146,7 @@ public:
   }
 
   template <typename T> void subGridReduce(ttb_indx i, T* element, ttb_indx n, ttb_indx root, MpiOp op = Sum) const {
-    static_assert(std::is_arithmetic<T>::value,
+    static_assert(is_mpi_scalar_v<T>,
                   "subGridAllReduce requires something like a double, or int");
 
     if (sub_comm_sizes_[i] > 1) {
@@ -159,9 +164,9 @@ public:
     using scalar_type2 = typename ViewT2::non_const_value_type;
     static_assert(std::is_same_v<scalar_type1,scalar_type2>,
                   "Views must have the same scalar type.");
-    static_assert(std::is_arithmetic<scalar_type1>::value,
+    static_assert(is_mpi_scalar_v<scalar_type1>,
                   "subGridAllReduce requires something like a double, or int");
-    static_assert(std::is_arithmetic<scalar_type2>::value,
+    static_assert(is_mpi_scalar_v<scalar_type2>,
                   "subGridAllReduce requires something like a double, or int");
 
     scalar_type2* recv_data = nullptr;
@@ -173,7 +178,7 @@ public:
   }
 
   template <typename T> void gridBcast(T* element, ttb_indx n, ttb_indx root) const {
-    static_assert(std::is_arithmetic<T>::value,
+    static_assert(is_mpi_scalar_v<T>,
                   "gridBcast requires something like a double, or int");
 
     if (grid_nprocs_ > 1) {
@@ -182,7 +187,7 @@ public:
   }
 
   template <typename T> void subGridBcast(ttb_indx i, T* element, ttb_indx n, ttb_indx root) const {
-    static_assert(std::is_arithmetic<T>::value,
+    static_assert(is_mpi_scalar_v<T>,
                   "subGridBcast requires something like a double, or int");
 
     if (sub_comm_sizes_[i] > 1) {
@@ -192,7 +197,7 @@ public:
 
   // In-place Allgather
   template <typename T> void gridAllGather(T* element, const ttb_indx count) const {
-    static_assert(std::is_arithmetic<T>::value,
+    static_assert(is_mpi_scalar_v<T>,
                   "gridAllGather requires something like a double, or int");
 
     if (grid_nprocs_ > 1) {
@@ -203,7 +208,7 @@ public:
 
   // In-place Allgather
   template <typename T> void subGridAllGather(ttb_indx i, T* element, const ttb_indx count) const {
-    static_assert(std::is_arithmetic<T>::value,
+    static_assert(is_mpi_scalar_v<T>,
                   "subGridAllGather requires something like a double, or int");
 
     if (sub_comm_sizes_[i] > 1) {
@@ -214,7 +219,7 @@ public:
 
   // In-place Allgatherv
   template <typename T> void gridAllGather(T* element, const int counts[], const int offsets[]) const {
-    static_assert(std::is_arithmetic<T>::value,
+    static_assert(is_mpi_scalar_v<T>,
                   "gridAllGather requires something like a double, or int");
 
     if (grid_nprocs_ > 1) {
@@ -227,7 +232,7 @@ public:
 
   // In-place Allgatherv
   template <typename T> void subGridAllGather(ttb_indx i, T* element, const int counts[], const int offsets[]) const {
-    static_assert(std::is_arithmetic<T>::value,
+    static_assert(is_mpi_scalar_v<T>,
                   "subGridAllGather requires something like a double, or int");
 
     if (sub_comm_sizes_[i] > 1) {
@@ -244,9 +249,9 @@ public:
     using scalar_type2 = typename ViewT2::non_const_value_type;
     static_assert(std::is_same_v<scalar_type1,scalar_type2>,
                   "Views must have the same scalar type.");
-    static_assert(std::is_arithmetic<scalar_type1>::value,
+    static_assert(is_mpi_scalar_v<scalar_type1>,
                   "subGridAllGather requires something like a double, or int");
-    static_assert(std::is_arithmetic<scalar_type2>::value,
+    static_assert(is_mpi_scalar_v<scalar_type2>,
                   "subGridAllGather requires something like a double, or int");
 
     MPI_Allgatherv(send.data(), send.span(),
@@ -256,7 +261,7 @@ public:
   }
 
   template <typename T> void gridScan(T* element, ttb_indx n, MpiOp op = Sum) const {
-    static_assert(std::is_arithmetic<T>::value,
+    static_assert(is_mpi_scalar_v<T>,
                   "subGridAllReduce requires something like a double, or int");
 
     if (grid_nprocs_ > 1) {
@@ -266,7 +271,7 @@ public:
   }
 
   template <typename T> void subGridScan(ttb_indx i, T* element, ttb_indx n, ttb_indx root, MpiOp op = Sum) const {
-    static_assert(std::is_arithmetic<T>::value,
+    static_assert(is_mpi_scalar_v<T>,
                   "subGridAllReduce requires something like a double, or int");
 
     if (sub_comm_sizes_[i] > 1) {
@@ -280,7 +285,7 @@ public:
     ttb_indx i,
     const T* send, const ttb_indx count_send,
           T* recv, const ttb_indx count_recv) const {
-    static_assert(std::is_arithmetic<T>::value,
+    static_assert(is_mpi_scalar_v<T>,
                   "subGridAllToAll requires something like a double, or int");
 
     MPI_Alltoall(
@@ -294,7 +299,7 @@ public:
     ttb_indx i,
     const T* send, const int counts_send[], const int offsets_send[],
           T* recv, const int counts_recv[], const int offsets_recv[]) const {
-    static_assert(std::is_arithmetic<T>::value,
+    static_assert(is_mpi_scalar_v<T>,
                   "subGridAllToAll requires something like a double, or int");
 
     MPI_Alltoallv(
@@ -318,7 +323,7 @@ public:
     ttb_indx size() const { return size_; }
     ttb_indx rank() const { return rank_; }
     template <typename T> T allReduce(T element, MpiOp op = Sum) const {
-      static_assert(std::is_arithmetic<T>::value,
+      static_assert(is_mpi_scalar_v<T>,
                     "allReduce requires something like a double, or int");
 
       if (size_ > 1) {
@@ -329,7 +334,7 @@ public:
     }
 
     template <typename T> void allReduce(T* element, ttb_indx n, MpiOp op = Sum) const {
-      static_assert(std::is_arithmetic<T>::value,
+      static_assert(is_mpi_scalar_v<T>,
                     "allReduce requires something like a double, or int");
 
       if (size_ > 1) {
@@ -340,7 +345,7 @@ public:
 
     // In-place Allgatherv
     template <typename T> void allGather(T* element, const int counts[], const int offsets[]) const {
-      static_assert(std::is_arithmetic<T>::value,
+      static_assert(is_mpi_scalar_v<T>,
                     "allGather requires something like a double, or int");
 
       // Note, 2nd argument (send_count) is ignored in this version and

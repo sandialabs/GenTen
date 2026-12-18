@@ -725,12 +725,12 @@ distributeTensorImpl(const TensorT<ttb_real,DefaultHostExecutionSpace>& X, const
 }
 
 template <typename ttb_real, typename ExecSpace>
-ttb_real
+magnitude_t<ttb_real>
 DistTensorContext<ttb_real,ExecSpace>::
 globalNorm(const SptensorT<ttb_real,ExecSpace>& X) const
 {
   const auto& values = X.getValArray();
-  ttb_real norm2 = values.dot(values);
+  magnitude_t<ttb_real> norm2 = Genten::real(values.dot(values));
   norm2 = pmap_->gridAllReduce(norm2);
   return std::sqrt(norm2);
 }
@@ -752,12 +752,12 @@ globalNumelFloat(const SptensorT<ttb_real,ExecSpace>& X) const
 }
 
 template <typename ttb_real, typename ExecSpace>
-ttb_real
+magnitude_t<ttb_real>
 DistTensorContext<ttb_real,ExecSpace>::
 globalNorm(const TensorT<ttb_real,ExecSpace>& X) const
 {
   const auto& values = X.getValues();
-  ttb_real norm2 = values.dot(values);
+  magnitude_t<ttb_real> norm2 = Genten::real(values.dot(values));
   norm2 = pmap_->gridAllReduce(norm2);
   return std::sqrt(norm2);
 }
@@ -779,7 +779,7 @@ globalNumelFloat(const TensorT<ttb_real,ExecSpace>& X) const
 }
 
 template <typename ttb_real, typename ExecSpace>
-ttb_real
+magnitude_t<ttb_real>
 DistTensorContext<ttb_real,ExecSpace>::
 globalNorm(const KtensorT<ttb_real,ExecSpace>& u) const
 {
@@ -1487,7 +1487,7 @@ randomInitialGuess(const SptensorT<ttb_real,ExecSpace>& X,
     deep_copy(sz,hsz);
     Genten::KtensorT<ttb_real,ExecSpace> u0(rank, nd, sz);
     if (pmap_->gridRank() == 0) {
-      u0.setWeights(1.0);
+      u0.setWeights(ttb_real(1.0));
       u0.setMatricesScatter(false, prng, cRMT);
     }
     u = exportFromRoot(u0);
@@ -1501,7 +1501,7 @@ randomInitialGuess(const SptensorT<ttb_real,ExecSpace>& X,
       hsz[i] = ktensor_local_dims_[i];
     deep_copy(sz,hsz);
     u = KtensorT<ttb_real,ExecSpace>(rank, nd, sz);
-    u.setWeights(1.0);
+    u.setWeights(ttb_real(1.0));
     u.setMatricesScatter(false, prng, cRMT);
     u.setProcessorMap(&pmap());
     if (dist_method == Dist_Update_Method::AllReduce) {
@@ -1548,7 +1548,7 @@ randomInitialGuess(const TensorT<ttb_real,ExecSpace>& X,
     deep_copy(sz,hsz);
     Genten::KtensorT<ttb_real,ExecSpace> u0(rank, nd, sz);
     if (pmap_->gridRank() == 0) {
-      u0.setWeights(1.0);
+      u0.setWeights(ttb_real(1.0));
       u0.setMatricesScatter(false, prng, cRMT);
     }
     u = exportFromRoot(u0);
@@ -1562,7 +1562,7 @@ randomInitialGuess(const TensorT<ttb_real,ExecSpace>& X,
       hsz[i] = ktensor_local_dims_[i];
     deep_copy(sz,hsz);
     u = KtensorT<ttb_real,ExecSpace>(rank, nd, sz);
-    u.setWeights(1.0);
+    u.setWeights(ttb_real(1.0));
     u.setMatricesScatter(false, prng, cRMT);
     u.setProcessorMap(&pmap());
     if (dist_method == Dist_Update_Method::AllReduce) {
