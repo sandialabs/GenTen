@@ -24,6 +24,7 @@
 #include <Genten_CP_Model.hpp>
 #include <Genten_CpAls.hpp>
 #include <Genten_DistTensorContext.hpp>
+#include <Genten_IOtext.hpp>
 #include <Genten_Kokkos.hpp>
 #include <Genten_Ktensor.hpp>
 #include <Genten_MixedFormatOps.hpp>
@@ -227,6 +228,123 @@ TYPED_TEST(TestComplexT, TensorOps) {
         }
       }
     }
+  }
+}
+
+TYPED_TEST(TestComplexT, TextIO) {
+  GENTEN_TEST_TYPES;
+  using mag_type = magnitude_t<ttb_real>;
+  using real_type = DefaultScalarType;
+  const mag_type tol = complex_test_tol<ttb_real>();
+
+  const ttb_indx nc = 2;
+  const IndxArray dims = {4, 3, 2};
+  std::mt19937 gen(97);
+  Ktensor u(nc, 3, dims);
+  fill_random(u, gen);
+  Tensor X(u);
+  Sptensor Xs(X);
+
+  auto first_line = [](const std::string &str) {
+    return str.substr(0, str.find('\n'));
+  };
+
+  // Dense tensor round trip
+  {
+    std::stringstream ss;
+    export_tensor(ss, X);
+    EXPECT_EQ(first_line(ss.str()), "tensor complex");
+    Tensor Y;
+    import_tensor(ss, Y);
+    ASSERT_EQ(Y.numel(), X.numel());
+    for (ttb_indx i = 0; i < X.numel(); ++i)
+      EXPECT_TRUE(complex_near(Y[i], X[i], tol));
+  }
+
+  // Sparse tensor round trip, with one-based indices
+  {
+    std::stringstream ss;
+    export_sptensor(ss, Xs, true, 15, false);
+    EXPECT_EQ(first_line(ss.str()), "sptensor indices-start-at-one complex");
+    Sptensor Ys;
+    import_sptensor(ss, Ys);
+    ASSERT_EQ(Ys.nnz(), Xs.nnz());
+    for (ttb_indx i = 0; i < Xs.nnz(); ++i) {
+      for (ttb_indx j = 0; j < Xs.ndims(); ++j)
+        EXPECT_EQ(Ys.subscript(i, j), Xs.subscript(i, j));
+      EXPECT_TRUE(complex_near(Ys.value(i), Xs.value(i), tol));
+    }
+  }
+
+  // Ktensor round trip (export_ktensor() requires a file).  Each MPI rank
+  // uses its own file.
+  {
+    const std::string fname = std::string("complex_ktensor_") +
+                              ScalarTypeTraits<ttb_real>::name + "_" +
+                              std::to_string(DistContext::rank()) + ".txt";
+    export_ktensor(fname, u);
+    Ktensor v;
+    import_ktensor(fname, v);
+    std::remove(fname.c_str());
+    ASSERT_EQ(v.ndims(), u.ndims());
+    ASSERT_EQ(v.ncomponents(), u.ncomponents());
+    for (ttb_indx r = 0; r < nc; ++r)
+      EXPECT_TRUE(complex_near(v.weights(r), u.weights(r), tol));
+    for (ttb_indx n = 0; n < u.ndims(); ++n)
+      for (ttb_indx i = 0; i < u[n].nRows(); ++i)
+        for (ttb_indx r = 0; r < nc; ++r)
+          EXPECT_TRUE(complex_near(v[n](i, r), u[n](i, r), tol));
+  }
+
+  // Real data read into a complex type has zero imaginary parts
+  {
+    std::stringstream ss("tensor\n1\n2\n1.5\n-2.0\n");
+    Tensor Y;
+    import_tensor(ss, Y);
+    EXPECT_EQ(Y[0], ttb_real(1.5));
+    EXPECT_EQ(Y[1], ttb_real(-2.0));
+
+    std::stringstream ss2("sptensor\n2\n3 4\n1\n2 1 4.0\n");
+    Sptensor Ys;
+    import_sptensor(ss2, Ys);
+    ASSERT_EQ(Ys.nnz(), ttb_indx(1));
+    EXPECT_EQ(Ys.value(0), ttb_real(4.0));
+
+    // Without a header, values are real
+    std::stringstream ss3("0 1 2.5\n2 0 -1.0\n");
+    import_sptensor(ss3, Ys);
+    ASSERT_EQ(Ys.nnz(), ttb_indx(2));
+    EXPECT_EQ(Ys.size(0), ttb_indx(3));
+    EXPECT_EQ(Ys.value(0), ttb_real(2.5));
+    EXPECT_EQ(Ys.value(1), ttb_real(-1.0));
+  }
+
+  // Modifiers may appear in any order
+  {
+    std::stringstream ss("sptensor complex indices-start-at-one\n"
+                         "2\n3 4\n1\n3 4 1.0 -2.0\n");
+    Sptensor Ys;
+    import_sptensor(ss, Ys);
+    ASSERT_EQ(Ys.nnz(), ttb_indx(1));
+    EXPECT_EQ(Ys.subscript(0, 0), ttb_indx(2));
+    EXPECT_EQ(Ys.subscript(0, 1), ttb_indx(3));
+    EXPECT_EQ(Ys.value(0), ttb_real(1.0, -2.0));
+  }
+
+  // Complex data cannot be read into a real type, and unknown modifiers
+  // are errors
+  {
+    std::stringstream ss("tensor complex\n1\n1\n1.0 2.0\n");
+    TensorT<real_type, DefaultHostExecutionSpace> Y;
+    EXPECT_ANY_THROW(import_tensor(ss, Y));
+
+    std::stringstream ss2("sptensor complex\n1\n2\n1\n0 1.0 2.0\n");
+    SptensorT<real_type, DefaultHostExecutionSpace> Ys;
+    EXPECT_ANY_THROW(import_sptensor(ss2, Ys));
+
+    std::stringstream ss3("tensor imaginary\n1\n1\n1.0\n");
+    Tensor Z;
+    EXPECT_ANY_THROW(import_tensor(ss3, Z));
   }
 }
 

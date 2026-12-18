@@ -581,7 +581,7 @@ void Genten::AlgParams::print_help(std::ostream& out)
       out << ", ";
   }
   out << " (default is " << GENTEN_STRINGIFY(GENTEN_DEFAULT_SCALAR_TYPE)
-      << ")" << std::endl;
+      << "; complex types support cp-als and cp-opt with rol)" << std::endl;
   out << "  --proc-grid <array>  number of MPI processors in each dimension"
       << std::endl;
   out << "  --sparse           whether tensor is sparse or dense" << std::endl;

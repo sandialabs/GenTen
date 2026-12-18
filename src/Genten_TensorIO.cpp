@@ -1075,14 +1075,18 @@ queryFile()
       std::ifstream file(filename);
       std::getline(file, header);
     }
-    if (header == "sptensor") {
+    // The type keyword may be followed by modifiers (index base, complex)
+    std::vector<std::string> header_tokens;
+    Genten::splitStr(header, header_tokens, " \t\r");
+    const std::string type = header_tokens.empty() ? "" : header_tokens[0];
+    if (type == "sptensor") {
       is_sparse = true;
       is_dense  = false;
       is_binary = false;
       is_text   = true;
       return;
     }
-    else if (header == "tensor") {
+    else if (type == "tensor") {
       is_sparse = false;
       is_dense  = true;
       is_binary = false;
@@ -1094,11 +1098,9 @@ queryFile()
       // into a tuple of coordinates and a value.  stol/stod throw if the
       // conversion is invalid, so if they all succeed, we assume it is a
       // valid sparse entry.
-      std::vector<std::string> tokens;
-      std::stringstream ss(header);
-      std::string t;
-      while (std::getline(ss,t,' '))
-        tokens.push_back(t);
+      const std::vector<std::string>& tokens = header_tokens;
+      if (tokens.size() < 2)
+        Genten::error("not a sparse tensor entry");
       for (unsigned i=0; i<tokens.size()-1; ++i) {
         long l = std::stol(tokens[i]);
         (void) l;

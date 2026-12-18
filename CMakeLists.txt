@@ -116,6 +116,7 @@ ENDIF()
 SET(GENTEN_SCALAR_TYPES ${GENTEN_FLOAT_TYPE} ${SCALAR_TYPES})
 LIST(REMOVE_DUPLICATES GENTEN_SCALAR_TYPES)
 SET(GENTEN_REAL_SCALAR_TYPES "")
+SET(GENTEN_COMPLEX_SCALAR_TYPES "")
 SET(GENTEN_FOR_EACH_SCALAR_TYPE_BODY "")
 SET(GENTEN_FOR_EACH_REAL_SCALAR_TYPE_BODY "")
 SET(GENTEN_FOR_EACH_COMPLEX_SCALAR_TYPE_BODY "")
@@ -126,9 +127,11 @@ FOREACH(SCALAR ${GENTEN_SCALAR_TYPES})
     LIST(APPEND GENTEN_REAL_SCALAR_TYPES ${SCALAR})
     STRING(APPEND GENTEN_FOR_EACH_REAL_SCALAR_TYPE_BODY " MACRO(ARG,${SCALAR_CXX_TYPE})")
   ELSEIF(SCALAR STREQUAL "complex_float")
+    LIST(APPEND GENTEN_COMPLEX_SCALAR_TYPES ${SCALAR})
     SET(SCALAR_CXX_TYPE "Kokkos::complex<float>")
     STRING(APPEND GENTEN_FOR_EACH_COMPLEX_SCALAR_TYPE_BODY " MACRO(ARG,${SCALAR_CXX_TYPE})")
   ELSEIF(SCALAR STREQUAL "complex_double")
+    LIST(APPEND GENTEN_COMPLEX_SCALAR_TYPES ${SCALAR})
     SET(SCALAR_CXX_TYPE "Kokkos::complex<double>")
     STRING(APPEND GENTEN_FOR_EACH_COMPLEX_SCALAR_TYPE_BODY " MACRO(ARG,${SCALAR_CXX_TYPE})")
   ELSE()
@@ -1360,6 +1363,10 @@ if (HAVE_TPETRA)
   list(APPEND dist_methods "tpetra")
 endif()
 
+# Complex scalar types do not use the tpetra method, which requires Trilinos
+# configured with complex instantiations
+set(dist_methods_complex "all-reduce" "two-sided")
+
 # GCP-SGD tests with two-sided/tpetra on the GPU can be very slow, so only run all-reduce there
 set(dist_methods_gcpsgd "")
 list(APPEND dist_methods_gcpsgd "all-reduce")
@@ -1397,9 +1404,10 @@ function(add_genten_mpi_tests name cmd args spaces dists)
   endforeach()
 endfunction(add_genten_mpi_tests)
 
-# Driver tests for each real scalar type (the driver only supports real
-# types).  Tests with the default scalar type keep
-# the given name, tests with other scalar types have the type appended.
+# Driver tests for each real scalar type.  Tests with the default scalar
+# type keep the given name, tests with other scalar types have the type
+# appended.  Only some methods support complex types, so tests of complex
+# types are added separately (see add_genten_driver_complex_mpi_tests).
 function(add_genten_driver_scalar_args name args out_names out_args)
   set(names "")
   set(all_args "")
@@ -1438,6 +1446,14 @@ function(add_genten_driver_mpi_tests name cmd args spaces dists)
   endforeach()
 endfunction(add_genten_driver_mpi_tests)
 
+# Driver tests for each complex scalar type, with the type appended to the
+# test name
+function(add_genten_driver_complex_mpi_tests name cmd args spaces dists)
+  foreach(scalar ${GENTEN_COMPLEX_SCALAR_TYPES})
+    add_genten_mpi_tests("${name}_${scalar}" "${cmd}" "${args} --scalar-type ${scalar}" "${spaces}" "${dists}")
+  endforeach()
+endfunction(add_genten_driver_complex_mpi_tests)
+
 add_genten_perf_tests(Genten_MTTKRP_random_atomic "${Genten_BINARY_DIR}/bin/perf_MTTKRP" "--nc 16 --dims [300,400,500] --nnz 1000 --mttkrp-method atomic" "${kokkos_devices}")
 add_genten_perf_tests(Genten_MTTKRP_random_dupl "${Genten_BINARY_DIR}/bin/perf_MTTKRP" "--nc 16 --dims [300,400,500] --nnz 1000 --mttkrp-method duplicated" "${kokkos_devices}")
 add_genten_perf_tests(Genten_MTTKRP_random_perm "${Genten_BINARY_DIR}/bin/perf_MTTKRP" "--nc 16 --dims [300,400,500] --nnz 1000 --mttkrp-method perm" "${kokkos_devices}")
@@ -1470,6 +1486,14 @@ if (HAVE_GCP)
     # L-BFGS-B does not work with MPI (implements its own vector operations)
     add_genten_driver_perf_tests(Genten_driver_aminoacid_gcpopt_lbfgsb "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/aminoacid-gcpopt-lbfgsb.json" "${kokkos_devices}")
   endif()
+endif()
+
+# Complex scalar types (only CP-ALS and CP-OPT with ROL support them)
+add_genten_driver_complex_mpi_tests(Genten_driver_complex_cpals "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/complex-cpals.json" "${kokkos_devices}" "${dist_methods_complex}")
+add_genten_driver_complex_mpi_tests(Genten_driver_complex_cpals_dense "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/complex-cpals-dense.json" "${kokkos_devices}" "${dist_methods_complex}")
+if (HAVE_ROL)
+  add_genten_driver_complex_mpi_tests(Genten_driver_complex_cpopt_rol "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/complex-cpopt-rol.json" "${kokkos_devices}" "${dist_methods_complex}")
+  add_genten_driver_complex_mpi_tests(Genten_driver_complex_cpopt_rol_dense "${Genten_BINARY_DIR}/bin/genten" "--json ${Genten_BINARY_DIR}/data/complex-cpopt-rol-dense.json" "${kokkos_devices}" "${dist_methods_complex}")
 endif()
 
 # python tests

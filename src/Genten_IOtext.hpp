@@ -76,6 +76,14 @@ namespace Genten
    *  determined by the storage sequence of the Tensor class.
    *  No index values are given, and rows are assumed to be dense.
    *
+   *  The keyword on the 1st line may be followed by the keyword 'complex'
+   *  (a GenTen extension of the Tensor Toolbox format), in which case each
+   *  value is given as two numbers, its real and imaginary parts.  Complex
+   *  data can only be read into a complex scalar type, while real data
+   *  read into a complex scalar type has zero imaginary parts.  The same
+   *  applies to the other text formats (sptensor, matrix and ktensor), and
+   *  export of a complex scalar type writes the 'complex' keyword.
+   *
    *  @param[in] fName  Input filename.
    *  @param[in,out] X  Tensor resized and filled with data.
    *  @throws string    for any error.
@@ -141,14 +149,18 @@ namespace Genten
   /*!
    *  <pre>
    *  The file should have four header lines followed by the entries.
-   *    1st line must be the keyword 'sptensor', optionally followed by the keyword 'indices-start-at-one'.
+   *    1st line must be the keyword 'sptensor', optionally followed by the keywords 'indices-start-at-one' (or 'indices-start-at-zero') and 'complex' in any order.
    *    2nd line must provide the number of modes.
    *    3rd line must provide the sizes of all modes.
    *    4th line must provide the number of nonzero elements.
    *  </pre>
    *  Each subsequent line provides values for one nonzero element, with
-   *  indices followed by the value.  Indices start numbering at zero.
-   *  The elements can be in any order.
+   *  indices followed by the value (two numbers, the real and imaginary
+   *  parts, if 'complex' is given; see import_tensor()).  Indices start
+   *  numbering at zero.  The elements can be in any order.
+   *
+   *  The header lines may be omitted, in which case the dimensions are
+   *  computed from the nonzeros and the values are real.
    *
    *  @param[in] fName  Input filename.
    *  @param[in,out] X  Sptensor resized and filled with data.
