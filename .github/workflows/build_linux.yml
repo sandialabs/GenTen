@@ -25,6 +25,8 @@ jobs:
             cpp_compiler: g++
             openmp: ON
             serial: OFF
+            # Treat warnings as errors in one build to keep new warnings out
+            cxx_flags: -Wall -Werror
           - os: ubuntu-latest
             c_compiler: clang
             cpp_compiler: clang++
@@ -64,6 +66,7 @@ jobs:
         -DCMAKE_CXX_COMPILER=${{ matrix.cpp_compiler }}
         -DCMAKE_C_COMPILER=${{ matrix.c_compiler }}
         -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+        -DCMAKE_CXX_FLAGS="${{ matrix.cxx_flags }}"
         -DKokkos_ENABLE_OPENMP=${{ matrix.openmp }}
         -DKokkos_ENABLE_SERIAL=${{ matrix.serial }}
         -DENABLE_PYTHON=ON

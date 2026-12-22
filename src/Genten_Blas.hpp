@@ -236,15 +236,25 @@ namespace Genten {
       return c ? BlasOp::ConjTrans : BlasOp::Trans;
     }
 
-    // Returns A if conj is false, otherwise a conjugated copy of A (see the
-    // performance note on gemm() below for when a copy is made)
+    // The view type returned by maybe_conj()
     template <typename View>
-    auto maybe_conj(const View& A, const bool conj) {
+    using conj_view_t =
+      Kokkos::View<const typename View::non_const_value_type**,
+                   typename View::array_layout, typename View::device_type>;
+
+    // Returns A if conj is false, otherwise a conjugated copy of A (see the
+    // performance note on gemm() below for when a copy is made).
+    //
+    // Note:  the return type must be explicit, since nvcc does not allow
+    // an extended __host__ __device__ lambda (KOKKOS_LAMBDA) in a function
+    // with a deduced return type.
+    template <typename View>
+    conj_view_t<View> maybe_conj(const View& A, const bool conj) {
       using Scalar = typename View::non_const_value_type;
       using ExecSpace = typename View::execution_space;
       using Layout = typename View::array_layout;
       using Device = typename View::device_type;
-      using ConstView = Kokkos::View<const Scalar**, Layout, Device>;
+      using ConstView = conj_view_t<View>;
       if (!conj)
         return ConstView(A);
       Kokkos::View<Scalar**, Layout, Device> B(

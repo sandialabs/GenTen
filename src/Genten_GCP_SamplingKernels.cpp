@@ -770,8 +770,9 @@ namespace {
             }, found);
           }
 
-          // Compute Ktensor value
-          ttb_real m_val;
+          // Compute Ktensor value (only used when computing the gradient,
+          // but initialized to avoid a -Wmaybe-uninitialized warning)
+          ttb_real m_val = 0.0;
           if (compute_gradient)
             m_val =
               compute_Ktensor_value<ExecSpace,FacBlockSize,VectorSize>(team, u, ind);
