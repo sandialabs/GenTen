@@ -404,13 +404,10 @@ template <typename ttb_real>
 void pygenten_ktensor(py::module &m){
   using Ktensor_t = Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace>;
   using Tensor_t = Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace>;
-  using Sptensor_t = Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>;
   using Array_t = Genten::ArrayT<ttb_real,Genten::DefaultHostExecutionSpace>;
   using FacMatrix_t = Genten::FacMatrixT<ttb_real,Genten::DefaultHostExecutionSpace>;
   using FacMatArray_t = Genten::FacMatArrayT<ttb_real,Genten::DefaultHostExecutionSpace>;
-  using DTC_t = Genten::DistTensorContext<ttb_real,Genten::DefaultHostExecutionSpace>;
   using np_t = Genten::Python::numpy_scalar_t<ttb_real>;
-  using mag_t = Genten::magnitude_t<ttb_real>;
   {
     py::class_<Ktensor_t, std::shared_ptr<Ktensor_t>> cl(m, Genten::Python::class_name<ttb_real>("Ktensor"),R"(
     Class for Kruskal tensors in GenTen mirroring pyttb::ktensor.
@@ -625,11 +622,7 @@ void pygenten_tensor(py::module &m){
   using Tensor_t = Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace>;
   using Sptensor_t = Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>;
   using Array_t = Genten::ArrayT<ttb_real,Genten::DefaultHostExecutionSpace>;
-  using FacMatrix_t = Genten::FacMatrixT<ttb_real,Genten::DefaultHostExecutionSpace>;
-  using FacMatArray_t = Genten::FacMatArrayT<ttb_real,Genten::DefaultHostExecutionSpace>;
-  using DTC_t = Genten::DistTensorContext<ttb_real,Genten::DefaultHostExecutionSpace>;
   using np_t = Genten::Python::numpy_scalar_t<ttb_real>;
-  using mag_t = Genten::magnitude_t<ttb_real>;
   {
     py::class_<Tensor_t, std::shared_ptr<Tensor_t>> cl(m, Genten::Python::class_name<ttb_real>("Tensor"),R"(
     Class for dense tensors in GenTen mirroring pyttb::tensor.
@@ -778,8 +771,6 @@ void pygenten_sptensor(py::module &m){
   using Tensor_t = Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace>;
   using Sptensor_t = Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>;
   using Array_t = Genten::ArrayT<ttb_real,Genten::DefaultHostExecutionSpace>;
-  using FacMatrix_t = Genten::FacMatrixT<ttb_real,Genten::DefaultHostExecutionSpace>;
-  using FacMatArray_t = Genten::FacMatArrayT<ttb_real,Genten::DefaultHostExecutionSpace>;
   using DTC_t = Genten::DistTensorContext<ttb_real,Genten::DefaultHostExecutionSpace>;
   using np_t = Genten::Python::numpy_scalar_t<ttb_real>;
   using mag_t = Genten::magnitude_t<ttb_real>;

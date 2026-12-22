@@ -525,6 +525,23 @@ KtensorT<ttb_real,ExecSpace> clone(const KtensorT<ttb_real,ExecSpace>& u)
   return v;
 }
 
+namespace Impl {
+// dst = conj(src) for views src and dst with the same (contiguous) layout.
+// This is a named function rather than a lambda since nvcc does not allow
+// an extended __host__ __device__ lambda (KOKKOS_LAMBDA) inside another
+// lambda.
+template <typename ExecSpace, typename SrcView, typename DstView>
+void conj_view(const SrcView& src, const DstView& dst)
+{
+  Kokkos::parallel_for("Genten::Ktensor::conj",
+                       Kokkos::RangePolicy<ExecSpace>(0,src.span()),
+                       KOKKOS_LAMBDA(const ttb_indx i)
+  {
+    dst.data()[i] = Genten::conj(src.data()[i]);
+  });
+}
+}
+
 // Ktensor with the complex conjugate of the weights and factor matrices of
 // u (a shallow copy of u for real scalar types)
 template <typename ttb_real, typename ExecSpace>
@@ -536,20 +553,12 @@ KtensorT<ttb_real,ExecSpace> conj(const KtensorT<ttb_real,ExecSpace>& u)
     const ttb_indx nd = u.ndims();
     const ttb_indx nc = u.ncomponents();
     KtensorT<ttb_real,ExecSpace> v(nc,nd,u.getProcessorMap());
-    auto conj_view = [](const auto& src, const auto& dst) {
-      Kokkos::parallel_for("Genten::Ktensor::conj",
-                           Kokkos::RangePolicy<ExecSpace>(0,src.span()),
-                           KOKKOS_LAMBDA(const ttb_indx i)
-      {
-        dst.data()[i] = Genten::conj(src.data()[i]);
-      });
-    };
     for (ttb_indx i=0; i<nd; ++i) {
       FacMatrixT<ttb_real,ExecSpace> mat(u[i].nRows(), nc);
-      conj_view(u[i].view(), mat.view());
+      Impl::conj_view<ExecSpace>(u[i].view(), mat.view());
       v.set_factor(i,mat);
     }
-    conj_view(u.weights().values(), v.weights().values());
+    Impl::conj_view<ExecSpace>(u.weights().values(), v.weights().values());
     v.setProcessorMap(u.getProcessorMap());
     return v;
   }
