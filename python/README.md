@@ -61,6 +61,8 @@ Any CMake define accepted by GenTen/Kokkos/KokkosKernels can be passed this way.
 | PYGENTEN_HIP    | Enable HIP parallelism for AMD GPU architectures |
 | PYGENTEN_SYCL   | Enable SYCL parallelism for Intel GPU architectures |
 
+By default pygenten only supports `double` values.  Additional scalar types are enabled with the `SCALAR_TYPES` CMake define, a semicolon-separated list of `float`, `double`, `complex_float` and `complex_double`, e.g., `-C cmake.args=-DSCALAR_TYPES="float;complex_double"`, and the default scalar type can be changed to `float` with `FLOAT_TYPE=float`.  See [Scalar types](#scalar-types) below.
+
 When enabling GPU architectures, one also needs to specify the corresponding architecture via `Kokkos_ARCH_*` defines described [here](https://kokkos.org/kokkos-core-wiki/keywords.html#architectures). 
 
 For example, an MPI+CUDA build for a Volta V100 GPU architecture can be obtained with
@@ -76,3 +78,18 @@ pygenten relies on numpy, both of which are compiled extension libraries leverag
 pip install --no-binary numpy -Csetup-args=-Dblas=my_blas -Csetup-args=-Dlapack=my_lapack numpy
 ```
 to specify the appropriate BLAS and LAPACK libraries (called `my_blas` and `my_lapack` in this case).  Compilers can be specified through the `CC`, `CXX`, and `FC` environment variables.  More details can be found [here](https://numpy.org/doc/stable/building/compilers_and_options.html).  However, we only recommend doing this if you see errors when importing pygenten or you observe slower performance than what would be observed with the `genten` command-line tool.
+
+# Scalar types
+
+pygenten provides its tensor classes for each scalar type GenTen was built with (listed in `pygenten.scalar_types`).  The classes for the default scalar type (`pygenten.default_scalar_type`, normally `double`) have the plain names `Tensor`, `Sptensor`, `Ktensor` and `DistTensorContext`, while those for other scalar types append the type name, e.g., `Tensor_float` or `Ktensor_complex_double`.  Each class has a `scalar_type` attribute, and `pygenten.get_class(base, scalar_type)` returns the class for a given base name and scalar type.  The values of each class are numpy arrays of the corresponding dtype (`float32`, `float64`, `complex64` or `complex128`):
+```python
+import numpy as np
+import pygenten as gt
+
+a = np.random.rand(10,20,30) + 1j*np.random.rand(10,20,30)
+X = gt.Tensor_complex_double(a, copy=False)
+u,u0,perf = gt.cp_als(X, rank=5)  # u is a pygenten.Ktensor_complex_double
+```
+The solvers compute in the scalar type of the tensor they are given, and return a Ktensor of the same type.  The import functions and `read_and_distribute_tensor()` take a `scalar_type` argument choosing the type of tensor to read, e.g., `gt.import_tensor("file.tns", scalar_type="float")`.  Tensors converted from pyttb by `make_gt_tensor()` and friends (or passed to the solvers directly) use the scalar type matching the dtype of their values.
+
+Complex scalar types are supported by CP-ALS and CP-OPT (with ROL), while the remaining algorithms are only available for real types.  Since `pyttb.ktensor` only supports `float64` values, solutions for `float32` pyttb tensors are returned as `float64` pyttb ktensors, and complex pyttb tensors must be converted with `make_gt_tensor()` (or `make_gt_sptensor()`) to obtain the solution as a pygenten Ktensor.

@@ -12,6 +12,8 @@
 
 #include <pybind11/iostream.h>
 
+#include "Genten_Pybind11_scalar.hpp"
+
 // Scalar type used by this (non-templated) file
 typedef Genten::DefaultScalarType ttb_real;
 
@@ -398,9 +400,19 @@ void pygenten_proc_map(py::module &m){
   }
 }
 
+template <typename ttb_real>
 void pygenten_ktensor(py::module &m){
+  using Ktensor_t = Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using Tensor_t = Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using Sptensor_t = Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using Array_t = Genten::ArrayT<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using FacMatrix_t = Genten::FacMatrixT<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using FacMatArray_t = Genten::FacMatArrayT<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using DTC_t = Genten::DistTensorContext<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using np_t = Genten::Python::numpy_scalar_t<ttb_real>;
+  using mag_t = Genten::magnitude_t<ttb_real>;
   {
-    py::class_<Genten::Ktensor, std::shared_ptr<Genten::Ktensor>> cl(m, "Ktensor",R"(
+    py::class_<Ktensor_t, std::shared_ptr<Ktensor_t>> cl(m, Genten::Python::class_name<ttb_real>("Ktensor"),R"(
     Class for Kruskal tensors in GenTen mirroring pyttb::ktensor.
 
     Contains the following data members:
@@ -415,24 +427,30 @@ void pygenten_ktensor(py::module &m){
      Note that while factor_matrices, as a tuple is read-only, the
      individual factor matrices within the tuple can be written to using slice
      syntax.)");
-    cl.def(py::init([](){ return new Genten::Ktensor(); }),R"(
+    cl.attr("scalar_type") = Genten::ScalarTypeTraits<ttb_real>::name;
+    cl.def(py::init([](){ return new Ktensor_t(); }),R"(
      Constructor that returns an empty Ktensor.)");
-    cl.def(py::init([](const py::array_t<ttb_real>& w, const py::list& f, const bool copy=true) {
+    cl.def(py::init([](const py::array_t<np_t>& w, const py::list& f, const bool copy=true) {
           // Get weights
           py::buffer_info w_info = w.request();
           if (w_info.ndim != 1)
             throw std::runtime_error("Incompatible buffer dimension!");
           const ttb_indx nc = w_info.shape[0];
-          Genten::Array weights(nc, static_cast<ttb_real *>(w_info.ptr), !copy);
+          Array_t weights;
+          if (!copy && Genten::Python::can_alias<ttb_real>(w_info.ptr) &&
+              (nc <= 1 || w_info.strides[0] == sizeof(ttb_real)))
+            weights = Array_t(nc, reinterpret_cast<ttb_real *>(w_info.ptr), true);
+          else
+            weights = Genten::Python::copy_values<ttb_real>(w_info.ptr, nc, w_info.strides[0]);
 
           // Get factors
           const ttb_indx nd = f.size();
-          Genten::FacMatArray factors(nd);
+          FacMatArray_t factors(nd);
           for (ttb_indx i=0; i<nd; ++i) {
             auto mat = py::cast<py::buffer>(f[i]);
             py::buffer_info mat_info = mat.request();
-            if (mat_info.format != py::format_descriptor<ttb_real>::format())
-                throw std::runtime_error("Incompatible format: expected a ttb_real array!");
+            if (mat_info.format != py::format_descriptor<np_t>::format())
+                throw std::runtime_error(std::string("Incompatible format: expected a ") + Genten::ScalarTypeTraits<ttb_real>::name + " array!");
             if (mat_info.ndim != 2)
               throw std::runtime_error("Incompatible buffer dimension!");
             const ttb_indx nrow = mat_info.shape[0];
@@ -440,22 +458,28 @@ void pygenten_ktensor(py::module &m){
               throw std::runtime_error("Invalid number of columns!");
             const ttb_indx s0 = mat_info.strides[0]/sizeof(ttb_real);
             const ttb_indx s1 = mat_info.strides[1]/sizeof(ttb_real);
-            ttb_real *ptr = static_cast<ttb_real *>(mat_info.ptr);
-            if (s0 == nc && s1 == 1) { // LayoutRight case
+            ttb_real *ptr = reinterpret_cast<ttb_real *>(mat_info.ptr);
+            if (!Genten::Python::can_alias<ttb_real>(mat_info.ptr)) {
+              // Insufficiently aligned (complex) values are always copied
+              FacMatrix_t A(nrow, nc);
+              Genten::Python::copy_matrix(A, mat_info.ptr, mat_info.strides[0], mat_info.strides[1]);
+              factors.set_factor(i, A);
+            }
+            else if (s0 == nc && s1 == 1) { // LayoutRight case
               Kokkos::View<ttb_real**, Kokkos::LayoutRight, Genten::DefaultHostExecutionSpace> v(ptr, nrow, nc);
-              Genten::FacMatrix A;
+              FacMatrix_t A;
               if (copy) {
-                A = Genten::FacMatrix(nrow, nc);
+                A = FacMatrix_t(nrow, nc);
                 deep_copy(A.view(), v);
               }
               else {
-                A = Genten::FacMatrix(nrow, nc, v);
+                A = FacMatrix_t(nrow, nc, v);
               }
               factors.set_factor(i, A);
             }
             else if (s0 == 1 && s1 == nrow) { // LayoutLeft case
               Kokkos::View<ttb_real**, Kokkos::LayoutLeft, Genten::DefaultHostExecutionSpace> v(ptr, nrow, nc);
-              Genten::FacMatrix A(nrow, nc);
+              FacMatrix_t A(nrow, nc);
               deep_copy(A.view(), v);
               factors.set_factor(i, A);
             }
@@ -466,12 +490,12 @@ void pygenten_ktensor(py::module &m){
               layout.stride[0] = s0;
               layout.stride[1] = s1;
               Kokkos::View<ttb_real**, Kokkos::LayoutStride, Genten::DefaultHostExecutionSpace> v(ptr, layout);
-              Genten::FacMatrix A(nrow, nc);
+              FacMatrix_t A(nrow, nc);
               deep_copy(A.view(), v);
               factors.set_factor(i, A);
             }
           }
-          Genten::Ktensor u(weights, factors);
+          Ktensor_t u(weights, factors);
 
           // Tie w and f to u to prevent python from deleting them
           // Because each matrix could have a different layout, we set the
@@ -492,50 +516,50 @@ void pygenten_ktensor(py::module &m){
       * copy: bool
           Whether to copy weights and factor_matrices or alias the given ones.)", py::arg("weights"), py::arg("factor_matrices"), py::arg("copy") = true);
 
-    cl.def("__getitem__", [](const Genten::Ktensor&u, ttb_indx dim) {
+    cl.def("__getitem__", [](const Ktensor_t&u, ttb_indx dim) {
         const auto mat = u[dim];
         const ttb_indx m = mat.nRows();
         const ttb_indx n = mat.nCols();
         const ttb_indx s0 = mat.view().stride(0)*sizeof(ttb_real);
         const ttb_indx s1 = mat.view().stride(1)*sizeof(ttb_real);
-        py::capsule capsule(new Genten::FacMatrix(mat), [](void *v) { delete reinterpret_cast<Genten::FacMatrix*>(v); });
-        auto fac_mat = py::array_t<ttb_real>({m, n}, {s0, s1}, mat.view().data(), capsule);
+        py::capsule capsule(new FacMatrix_t(mat), [](void *v) { delete reinterpret_cast<FacMatrix_t*>(v); });
+        auto fac_mat = py::array_t<np_t>({m, n}, {s0, s1}, reinterpret_cast<const np_t*>(mat.view().data()), capsule);
         return fac_mat;
       }, R"(
     Return the n-th factor matrix as a numpy.ndarray.
 
     The returned numpy.ndarray aliases the internal factor matrices and thus may
     be used to change their values.)", py::arg("n"));
-    cl.def("copy", [](const Genten::Ktensor& u){ 
-      Genten::Ktensor v = Genten::clone(u); 
+    cl.def("copy", [](const Ktensor_t& u){ 
+      Ktensor_t v = Genten::clone(u); 
       deep_copy(v,u);
       return v;
     },R"(
      Constructor a new Ktensor with values copied from this Ktensor.)");
-    cl.def("full", [](const Genten::Ktensor& u){ return new Genten::Tensor(u); },R"(
+    cl.def("full", [](const Ktensor_t& u){ return new Tensor_t(u); },R"(
      Constructor a dense tensor from this Ktensor u.
 
      The Ktensor is multiplied out to reconstruct the full, dense tensor.)");
-    cl.def_property_readonly("is_values_view", [](const Genten::Ktensor& u) {
+    cl.def_property_readonly("is_values_view", [](const Ktensor_t& u) {
         return u.has_extra_data();
       }, R"(
     Return whether this Ktensor is a view of numpy arrays for weights and
     factor matrices (i.e., constructed with copy=False).)");
-    cl.def("__str__", [](const Genten::Ktensor& u) {
+    cl.def("__str__", [](const Ktensor_t& u) {
         std::stringstream ss;
         Genten::print_ktensor(u, ss);
         return ss.str();
       }, R"(
     Returns a string representation of the Ktensor.)");
-    cl.def_property_readonly("pmap", &Genten::Ktensor::getProcessorMap, py::return_value_policy::reference, R"(
+    cl.def_property_readonly("pmap", &Ktensor_t::getProcessorMap, py::return_value_policy::reference, R"(
     Processor map for distributed memory parallelism.)");
-    cl.def_property_readonly("ndims", &Genten::Ktensor::ndims, R"(
+    cl.def_property_readonly("ndims", &Ktensor_t::ndims, R"(
     Number of dimensions of the Ktensor as determined by the length of
     the factor_matrices property.)");
-    cl.def_property_readonly("ncomponents", &Genten::Ktensor::ncomponents, R"(
+    cl.def_property_readonly("ncomponents", &Ktensor_t::ncomponents, R"(
     The rank of the Ktensor as determined by the length of weights and the
     number of columns of each factor matrix.)");
-    cl.def_property_readonly("shape", [](const Genten::Ktensor& u) {
+    cl.def_property_readonly("shape", [](const Ktensor_t& u) {
         const ttb_indx nd = u.ndims();
         auto sz = py::tuple(nd);
         for (ttb_indx i=0; i<nd; ++i)
@@ -544,29 +568,29 @@ void pygenten_ktensor(py::module &m){
       }, R"(
     The dimensions of the Ktensor as determined by the number of rows of each
     factor matrix.)");
-    cl.def_property("weights",[](const Genten::Ktensor& u) {
+    cl.def_property("weights",[](const Ktensor_t& u) {
         const ttb_indx nc = u.ncomponents();
         // From https://github.com/pybind/pybind11/issues/1042, use a
         // py::capsule to (1) make w a view of u.weights instead of a copy and
         // (2) ensure the memory w wraps does not get deleted out from
         // underneath it by incrementing the reference count now and
         // decrementing it when w is destroyed in python
-        Genten::Array weights = u.weights();
-        py::capsule capsule(new Genten::Array(weights), [](void *v) { delete reinterpret_cast<Genten::Array*>(v); });
-        auto w = py::array_t<ttb_real>({nc}, {sizeof(ttb_real)}, weights.ptr(), capsule);
+        Array_t weights = u.weights();
+        py::capsule capsule(new Array_t(weights), [](void *v) { delete reinterpret_cast<Array_t*>(v); });
+        auto w = py::array_t<np_t>({nc}, {sizeof(ttb_real)}, reinterpret_cast<const np_t*>(weights.ptr()), capsule);
         return w;
-      }, [](const Genten::Ktensor& u, const py::array_t<ttb_real>& w) {
+      }, [](const Ktensor_t& u, const py::array_t<np_t>& w) {
         py::buffer_info w_info = w.request();
         if (w_info.ndim != 1)
           throw std::runtime_error("Incompatible buffer dimension!");
         const ttb_indx nc = u.ncomponents();
         if (nc != static_cast<ttb_indx>(w_info.shape[0]))
           throw std::runtime_error("Incompatible buffer length!");
-        Genten::Array weights(nc, static_cast<ttb_real *>(w_info.ptr), true);
+        Array_t weights = Genten::Python::copy_values<ttb_real>(w_info.ptr, nc, w_info.strides[0]);
         deep_copy(u.weights(), weights);
       }, R"(
     The weights array as a (read-write) numpy.ndarray.)");
-    cl.def_property_readonly("factor_matrices",[](const Genten::Ktensor& u) {
+    cl.def_property_readonly("factor_matrices",[](const Ktensor_t& u) {
         const ttb_indx nd = u.ndims();
         // Return u.factor_matrices as a tuple instead of a list to make it
         // immutable because while we alias each factor matrix, we don't (and
@@ -582,8 +606,8 @@ void pygenten_ktensor(py::module &m){
           const ttb_indx n = mat.nCols();
           const ttb_indx s0 = mat.view().stride(0)*sizeof(ttb_real);
           const ttb_indx s1 = mat.view().stride(1)*sizeof(ttb_real);
-          py::capsule capsule(new Genten::FacMatrix(mat), [](void *v) { delete reinterpret_cast<Genten::FacMatrix*>(v); });
-          auto fac_mat = py::array_t<ttb_real>({m, n}, {s0, s1}, mat.view().data(), capsule);
+          py::capsule capsule(new FacMatrix_t(mat), [](void *v) { delete reinterpret_cast<FacMatrix_t*>(v); });
+          auto fac_mat = py::array_t<np_t>({m, n}, {s0, s1}, reinterpret_cast<const np_t*>(mat.view().data()), capsule);
           fac_mats[dim] = fac_mat;
         }
         return fac_mats;
@@ -595,21 +619,36 @@ void pygenten_ktensor(py::module &m){
   }
 }
 
+template <typename ttb_real>
 void pygenten_tensor(py::module &m){
+  using Ktensor_t = Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using Tensor_t = Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using Sptensor_t = Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using Array_t = Genten::ArrayT<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using FacMatrix_t = Genten::FacMatrixT<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using FacMatArray_t = Genten::FacMatArrayT<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using DTC_t = Genten::DistTensorContext<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using np_t = Genten::Python::numpy_scalar_t<ttb_real>;
+  using mag_t = Genten::magnitude_t<ttb_real>;
   {
-    py::class_<Genten::Tensor, std::shared_ptr<Genten::Tensor>> cl(m, "Tensor",R"(
+    py::class_<Tensor_t, std::shared_ptr<Tensor_t>> cl(m, Genten::Python::class_name<ttb_real>("Tensor"),R"(
     Class for dense tensors in GenTen mirroring pyttb::tensor.
 
     Contains the following data members:
       * data: n-D numpy.ndarray where n is the dimension of the tensor.)");
-    cl.def(py::init([](){ return new Genten::Tensor(); }),R"(
+    cl.attr("scalar_type") = Genten::ScalarTypeTraits<ttb_real>::name;
+    cl.def(py::init([](){ return new Tensor_t(); }),R"(
      Constructor that returns an empty tensor.)");
     cl.def(py::init([](const py::buffer& b, const bool copy=true) {
-        // Initialize a Genten::Tensor from a numpy array
+        // Initialize a Tensor_t from a numpy array
 	      py::buffer_info info = b.request();
 
-        if (info.format != py::format_descriptor<ttb_real>::format())
-          throw std::runtime_error("Incompatible format: expected a ttb_real array!");
+        if (info.format != py::format_descriptor<np_t>::format())
+          throw std::runtime_error(std::string("Incompatible format: expected a ") + Genten::ScalarTypeTraits<ttb_real>::name + " array!");
+
+        // Alias the buffer if requested and possible, otherwise copy it
+        // (complex values that are not sufficiently aligned are copied)
+        const bool alias = !copy && Genten::Python::can_alias<ttb_real>(info.ptr);
 
         // Tensor size
         const ttb_indx nd = info.ndim;
@@ -620,7 +659,7 @@ void pygenten_tensor(py::module &m){
           numel *= sz[i];
         }
 
-        Genten::Tensor x;
+        Tensor_t x;
 
         // Check for empty tensor (nd may be > 0 in this case)
         if (numel == 0)
@@ -628,18 +667,22 @@ void pygenten_tensor(py::module &m){
 
         if (info.strides[0]/sizeof(ttb_real) == 1) {
           // The 'F' layout case
-          Genten::Array vals(numel, static_cast<ttb_real*>(info.ptr), !copy);
-          x = Genten::Tensor(sz, vals, Genten::TensorLayout::Left);
+          Array_t vals = alias ?
+            Array_t(numel, reinterpret_cast<ttb_real*>(info.ptr), true) :
+            Genten::Python::copy_values<ttb_real>(info.ptr, numel);
+          x = Tensor_t(sz, vals, Genten::TensorLayout::Left);
 
-          if (!copy)
+          if (alias)
             x.set_extra_data(b);
         }
         else if (info.strides[nd-1]/sizeof(ttb_real) == 1) {
           // The 'C' layout case
-          Genten::Array vals(numel, static_cast<ttb_real*>(info.ptr), !copy);
-          x = Genten::Tensor(sz, vals, Genten::TensorLayout::Right);
+          Array_t vals = alias ?
+            Array_t(numel, reinterpret_cast<ttb_real*>(info.ptr), true) :
+            Genten::Python::copy_values<ttb_real>(info.ptr, numel);
+          x = Tensor_t(sz, vals, Genten::TensorLayout::Right);
 
-          if (!copy)
+          if (alias)
             x.set_extra_data(b);
         }
         else
@@ -649,18 +692,18 @@ void pygenten_tensor(py::module &m){
     Constructor from the given buffer such as a numpy.ndarray.
 
     Both 'F' and 'C' orderings are supported, but not a general strided ordering.)", py::arg("b"), py::arg("copy") = true);
-    cl.def(py::init([](const Genten::Ktensor& u){ return new Genten::Tensor(u); }),R"(
+    cl.def(py::init([](const Ktensor_t& u){ return new Tensor_t(u); }),R"(
      Constructor that creates a dense tensor from the supplied Ktensor u.
 
      The Ktensor is multiplied out to reconstruct the full, dense tensor.)", py::arg("u"));
-    cl.def(py::init([](const Genten::Sptensor& X){ return new Genten::Tensor(X); }),R"(
+    cl.def(py::init([](const Sptensor_t& X){ return new Tensor_t(X); }),R"(
      Constructor that creates a dense tensor from the supplied sparse tensor X.)", py::arg("X"));
 
-    cl.def_property_readonly("pmap", &Genten::Tensor::getProcessorMap, py::return_value_policy::reference, R"(
+    cl.def_property_readonly("pmap", &Tensor_t::getProcessorMap, py::return_value_policy::reference, R"(
     Processor map for distributed memory parallelism.)");
-    cl.def_property_readonly("ndims", &Genten::Tensor::ndims, R"(
+    cl.def_property_readonly("ndims", &Tensor_t::ndims, R"(
     Number of dimensions of the tensor.)");
-    cl.def_property_readonly("shape", [](const Genten::Tensor& X) {
+    cl.def_property_readonly("shape", [](const Tensor_t& X) {
         const ttb_indx nd = X.ndims();
         auto sz = py::tuple(nd);
         for (ttb_indx i=0; i<nd; ++i)
@@ -668,9 +711,9 @@ void pygenten_tensor(py::module &m){
         return sz;
       }, R"(
     The dimensions of the tensor.)");
-    cl.def_property_readonly("data",[](const Genten::Tensor& X) {
-        Genten::Array vals = X.getValues();
-        py::capsule capsule(new Genten::Array(vals), [](void *v) { delete reinterpret_cast<Genten::Array*>(v); });
+    cl.def_property_readonly("data",[](const Tensor_t& X) {
+        Array_t vals = X.getValues();
+        py::capsule capsule(new Array_t(vals), [](void *v) { delete reinterpret_cast<Array_t*>(v); });
         const ttb_indx nd = X.ndims();
         std::vector<ttb_indx> shape(nd), strides(nd);
         for (ttb_indx i=0; i<nd; ++i)
@@ -685,43 +728,43 @@ void pygenten_tensor(py::module &m){
           for (ttb_indx i=nd-1; i>0; --i)
             strides[i-1] = strides[i]*shape[i];
         }
-        return py::array_t<ttb_real>(shape, strides, vals.ptr(), capsule);
+        return py::array_t<np_t>(shape, strides, reinterpret_cast<const np_t*>(vals.ptr()), capsule);
       }, R"(
     The tensor data returned as a numpy.ndarray.
 
     The property is read-only, meaning the ndarray cannot be changed, but values
     may be changed using index/slice syntax.)");
-    cl.def_property_readonly("nnz", [](const Genten::Tensor& X) {
+    cl.def_property_readonly("nnz", [](const Tensor_t& X) {
         return X.nnz();
       }, R"(
     Returns the total number of elements in the tensor.)");
-    cl.def_property_readonly("is_values_view", [](const Genten::Tensor& X) {
+    cl.def_property_readonly("is_values_view", [](const Tensor_t& X) {
         return X.has_extra_data();
       }, R"(
     Return whether this tensor is a view of a numpy array (i.e., constructed
     with copy=False).)");
-    cl.def_property_readonly("layout", [](const Genten::Tensor& X) {
+    cl.def_property_readonly("layout", [](const Tensor_t& X) {
         if (X.has_left_impl())
           return std::string("F");
         return std::string("C");
       }, R"(
     Return memory layout of the tensor ('F' or 'C').)");
-    cl.def("__str__", [](const Genten::Tensor& X) {
+    cl.def("__str__", [](const Tensor_t& X) {
         std::stringstream ss;
         Genten::print_tensor(X, ss);
         return ss.str();
       }, R"(
     Returns a string representation of the tensor.)");
-    cl.def("mttkrps", [](const Genten::Tensor& X, const Genten::Ktensor& u) {
-        Genten::Ktensor v = clone(u);
+    cl.def("mttkrps", [](const Tensor_t& X, const Ktensor_t& u) {
+        Ktensor_t v = clone(u);
         Genten::AlgParams algParams;
         algParams.template fixup<ttb_real,Genten::DefaultHostExecutionSpace>(std::cout);
         Genten::mttkrp_all(X,u,v,algParams);
         return v;
       }, R"(
     Compute MTTKRP with the supplied Ktensor.)");
-    cl.def("mttkrps", [](const Genten::Tensor& X, const Genten::Ktensor& u, const Genten::AlgParams& algParams) {
-        Genten::Ktensor v = clone(u);
+    cl.def("mttkrps", [](const Tensor_t& X, const Ktensor_t& u, const Genten::AlgParams& algParams) {
+        Ktensor_t v = clone(u);
         Genten::mttkrp_all(X,u,v,algParams);
         return v;
       }, R"(
@@ -729,9 +772,19 @@ void pygenten_tensor(py::module &m){
   }
 }
 
+template <typename ttb_real>
 void pygenten_sptensor(py::module &m){
+  using Ktensor_t = Genten::KtensorT<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using Tensor_t = Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using Sptensor_t = Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using Array_t = Genten::ArrayT<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using FacMatrix_t = Genten::FacMatrixT<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using FacMatArray_t = Genten::FacMatArrayT<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using DTC_t = Genten::DistTensorContext<ttb_real,Genten::DefaultHostExecutionSpace>;
+  using np_t = Genten::Python::numpy_scalar_t<ttb_real>;
+  using mag_t = Genten::magnitude_t<ttb_real>;
   {
-    py::class_<Genten::Sptensor, std::shared_ptr<Genten::Sptensor>> cl(m, "Sptensor", "Tensor",R"(
+    py::class_<Sptensor_t, std::shared_ptr<Sptensor_t>> cl(m, Genten::Python::class_name<ttb_real>("Sptensor"),R"(
     Class for sparse tensors in GenTen mirroring pyttb::sptensor.
 
     Contains the following data members:
@@ -741,19 +794,20 @@ void pygenten_sptensor(py::module &m){
         columns, where n is the number of dimensions.  Each row contains the
         coordinates of the corresponding nonzero.
 )");
-    cl.def(py::init([](){ return new Genten::Sptensor(); }),R"(
+    cl.attr("scalar_type") = Genten::ScalarTypeTraits<ttb_real>::name;
+    cl.def(py::init([](){ return new Sptensor_t(); }),R"(
      Constructor that returns an empty sptensor.)");
     cl.def(py::init([](const py::tuple& sizes, const py::buffer& subs, const py::buffer& vals, const bool copy=true) {
           // Sizes
           // Check for empty tensor (nd may be > 0 in this case)
           const ttb_indx nd = sizes.size();
           if (nd == 0)
-            return Genten::Sptensor();
+            return Sptensor_t();
           Genten::IndxArray sz(nd);
           for (ttb_indx i=0; i<nd; ++i) {
             sz[i] = py::cast<ttb_indx>(sizes[i]);
             if (sz[i] == 0)
-              return Genten::Sptensor();
+              return Sptensor_t();
           }
 
           // Subscripts.  We support nearly any type of ordinal, but only
@@ -764,9 +818,9 @@ void pygenten_sptensor(py::module &m){
           if (static_cast<ttb_indx>(subs_info.shape[1]) != nd)
             throw std::runtime_error("Invalid number of subscript columns!");
           const ttb_indx nnz = subs_info.shape[0];
-          typename Genten::Sptensor::subs_view_type s;
+          typename Sptensor_t::subs_view_type s;
           auto copy_subs = [=](const auto* subs_ptr) {
-            typename Genten::Sptensor::subs_view_type s("subs", nnz, nd);
+            typename Sptensor_t::subs_view_type s("subs", nnz, nd);
             for (ttb_indx i=0; i<nnz; ++i)
               for (ttb_indx j=0; j<nd; ++j)
                 s(i,j) = subs_ptr[i*nd+j];
@@ -786,12 +840,12 @@ void pygenten_sptensor(py::module &m){
               throw std::runtime_error("Subscript array must have 'C' layout!=");
             ttb_indx* subs_ptr = static_cast<ttb_indx *>(subs_info.ptr);
             if (copy) {
-              s = typename Genten::Sptensor::subs_view_type("subs", nnz, nd);
-              typename Genten::Sptensor::subs_view_type s2(subs_ptr, nnz, nd);
+              s = typename Sptensor_t::subs_view_type("subs", nnz, nd);
+              typename Sptensor_t::subs_view_type s2(subs_ptr, nnz, nd);
               deep_copy(s, s2);
             }
             else {
-              s = typename Genten::Sptensor::subs_view_type(subs_ptr, nnz, nd);
+              s = typename Sptensor_t::subs_view_type(subs_ptr, nnz, nd);
               copied_subs = false;
             }
           }
@@ -825,27 +879,30 @@ void pygenten_sptensor(py::module &m){
 
           // Values.  TTB stores it as a 2-D array for some reason
           py::buffer_info vals_info = vals.request();
-          if (vals_info.format != py::format_descriptor<ttb_real>::format())
-            throw std::runtime_error("Incompatible value format:  expected a ttb_real array!");
+          if (vals_info.format != py::format_descriptor<np_t>::format())
+            throw std::runtime_error(std::string("Incompatible value format:  expected a ") + Genten::ScalarTypeTraits<ttb_real>::name + " array!");
           if (vals_info.ndim != 1 && vals_info.ndim != 2)
             throw std::runtime_error("Incompatible vals dimension!");
           if (static_cast<ttb_indx>(vals_info.shape[0]) != nnz)
             throw std::runtime_error("Invalid number of value rows!");
           if (vals_info.ndim == 2 && vals_info.shape[1] != 1)
             throw std::runtime_error("Invalid number of value columns!");
-          ttb_real *vals_ptr = static_cast<ttb_real *>(vals_info.ptr);
-          typename Genten::Sptensor::vals_view_type v(vals_ptr, nnz);
 
-          Genten::Sptensor x;
+          // Alias the values if requested and possible, otherwise copy them
+          // (complex values that are not sufficiently aligned are copied)
+          Sptensor_t x;
           bool copied_vals = true;
-          if (copy) {
-            typename Genten::Sptensor::vals_view_type v2("vals", nnz);
-            deep_copy(v2,v);
-            x = Genten::Sptensor(sz, v2, s);
+          if (!copy && Genten::Python::can_alias<ttb_real>(vals_info.ptr) &&
+              (nnz <= 1 || vals_info.strides[0] == sizeof(ttb_real))) {
+            ttb_real *vals_ptr = reinterpret_cast<ttb_real *>(vals_info.ptr);
+            typename Sptensor_t::vals_view_type v(vals_ptr, nnz);
+            x = Sptensor_t(sz, v, s);
+            copied_vals = false;
           }
           else {
-            x = Genten::Sptensor(sz, v, s);
-            copied_vals = false;
+            Array_t v = Genten::Python::copy_values<ttb_real>(
+              vals_info.ptr, nnz, vals_info.strides[0]);
+            x = Sptensor_t(sz, v.values(), s);
           }
 
           // Tie original subs/vals to x to prevent python from deleteing them
@@ -865,24 +922,24 @@ void pygenten_sptensor(py::module &m){
       * subs: 2-D numpy.ndarray of signed or unsigned 32-bit or 64-bit integers
         containing coordinates of each nonzero.
       * vals: 1-D numpy.ndarray containing values of each nonzero.)", py::arg("sizes"), py::arg("subs"), py::arg("vals"), py::arg("copy") = true);
-    cl.def(py::init([](const Genten::Ktensor& u){ return new Genten::Sptensor(Genten::Tensor(u)); }),R"(
+    cl.def(py::init([](const Ktensor_t& u){ return new Sptensor_t(Tensor_t(u)); }),R"(
      Constructor that creates a sparse tensor from the supplied Ktensor u.
 
      The Ktensor is multiplied out to reconstruct a full, dense tensor, which
      is then scanned for zeros when producing the sparse tensor.)", py::arg("u"));
-    cl.def(py::init([](const Genten::Tensor& X, const ttb_real tol=0.0){ return new Genten::Sptensor(X,tol); }),R"(
+    cl.def(py::init([](const Tensor_t& X, const mag_t tol=0.0){ return new Sptensor_t(X,tol); }),R"(
      Constructor that creates a sparse tensor from the supplied dense tensor X.
 
      The dense tensor is scanned for zeros which are excluded from the resulting
      sparse tensor.  Values are considered to be non-zero if they are larger in
      magnitude than the supplied tolerance.)", py::arg("X"), py::arg("tol") = 0.0);
-    cl.def(py::init([](const Genten::Sptensor& x, const Genten::Ktensor& u){ return new Genten::Sptensor(x,u); }),R"(
+    cl.def(py::init([](const Sptensor_t& x, const Ktensor_t& u){ return new Sptensor_t(x,u); }),R"(
      Constructor that creates a sparse tensor from the supplied Ktensor u using the nonzero pattern in x.)", py::arg("x"), py::arg("u"));
-    cl.def_property_readonly("pmap", &Genten::Sptensor::getProcessorMap, py::return_value_policy::reference, R"(
+    cl.def_property_readonly("pmap", &Sptensor_t::getProcessorMap, py::return_value_policy::reference, R"(
     Processor map for distributed memory parallelism.)");
-    cl.def_property_readonly("ndims", &Genten::Sptensor::ndims, R"(
+    cl.def_property_readonly("ndims", &Sptensor_t::ndims, R"(
     Number of dimensions of the sptensor.)");
-    cl.def_property_readonly("shape", [](const Genten::Sptensor& X) {
+    cl.def_property_readonly("shape", [](const Sptensor_t& X) {
         const ttb_indx nd = X.ndims();
         auto sz = py::tuple(nd);
         for (ttb_indx i=0; i<nd; ++i)
@@ -890,7 +947,7 @@ void pygenten_sptensor(py::module &m){
         return sz;
       }, R"(
     The dimensions of the sptensor.)");
-    cl.def_property_readonly("subs",[](const Genten::Sptensor& X) {
+    cl.def_property_readonly("subs",[](const Sptensor_t& X) {
         auto subs = X.getSubscripts();
         using subs_type = decltype(subs);
         py::capsule capsule(new subs_type(subs), [](void *s) { delete reinterpret_cast<subs_type*>(s); });
@@ -899,41 +956,41 @@ void pygenten_sptensor(py::module &m){
         return py::array_t<ttb_indx,py::array::c_style>({nz, nd}, subs.data(), capsule);
       }, R"(
     The 2-D numpy.ndarray of nonzero coordinates.)");
-    cl.def_property_readonly("vals",[](const Genten::Sptensor& X) {
-        Genten::Array vals = X.getValues();
-        py::capsule capsule(new Genten::Array(vals), [](void *v) { delete reinterpret_cast<Genten::Array*>(v); });
+    cl.def_property_readonly("vals",[](const Sptensor_t& X) {
+        Array_t vals = X.getValues();
+        py::capsule capsule(new Array_t(vals), [](void *v) { delete reinterpret_cast<Array_t*>(v); });
         const pybind11::ssize_t nz = X.nnz();
-        return py::array_t<ttb_real,py::array::c_style>(nz, vals.ptr(), capsule);
+        return py::array_t<np_t,py::array::c_style>(nz, reinterpret_cast<const np_t*>(vals.ptr()), capsule);
       }, R"(
     The 1-D numpy.ndarray of nonzero values.)");
-    cl.def_property_readonly("nnz", [](const Genten::Sptensor& X) {
+    cl.def_property_readonly("nnz", [](const Sptensor_t& X) {
         return X.nnz();
       }, R"(
     Returns the total number of elements in the sptensor.)");
-    cl.def_property_readonly("is_values_view", [](const Genten::Sptensor& X) {
+    cl.def_property_readonly("is_values_view", [](const Sptensor_t& X) {
         // X has a values view if it has a pair of buffers for extra data,
         // or one buffer that with ttb_real scalar type (can't use dimension
         // since pyttb passes in values arrays that are 2-D sometimes).
         if (X.has_extra_data()) {
-          if (X.has_extra_data_type< std::pair<py::buffer,py::buffer> >())
+          if (X.template has_extra_data_type< std::pair<py::buffer,py::buffer> >())
             return true;
-          py::buffer b = X.get_extra_data<py::buffer>();
+          py::buffer b = X.template get_extra_data<py::buffer>();
           py::buffer_info info = b.request();
-          if (info.format == py::format_descriptor<ttb_real>::format())
+          if (info.format == py::format_descriptor<np_t>::format())
             return true;
         }
         return false;
       }, R"(
     Return whether whether the values array is a view of a numpy array (i.e.,
     constructed with copy=False).)");
-    cl.def_property_readonly("is_subs_view", [](const Genten::Sptensor& X) {
+    cl.def_property_readonly("is_subs_view", [](const Sptensor_t& X) {
         // X has a subs view if it has a pair of buffers for extra data,
         // or one buffer that with ttb_indx scalar type (can't use dimension
         // since pyttb passes in values arrays that are 2-D sometimes).
         if (X.has_extra_data()) {
-          if (X.has_extra_data_type< std::pair<py::buffer,py::buffer> >())
+          if (X.template has_extra_data_type< std::pair<py::buffer,py::buffer> >())
             return true;
-          py::buffer b = X.get_extra_data<py::buffer>();
+          py::buffer b = X.template get_extra_data<py::buffer>();
           py::buffer_info info = b.request();
           if (info.format == py::format_descriptor<ttb_indx>::format() ||
               (info.format == "L" && sizeof(unsigned long) == sizeof(ttb_indx)))
@@ -943,7 +1000,7 @@ void pygenten_sptensor(py::module &m){
       }, R"(
     Return whether whether the values array is a view of a numpy array (i.e.,
     constructed with copy=False).)");
-    cl.def("__str__", [](const Genten::Sptensor& X) {
+    cl.def("__str__", [](const Sptensor_t& X) {
         std::stringstream ss;
         Genten::print_sptensor(X, ss);
         return ss.str();
@@ -951,17 +1008,18 @@ void pygenten_sptensor(py::module &m){
     Returns a string representation of the sptensor.)");
   }
   {
-    py::class_<Genten::DTC, std::shared_ptr<Genten::DTC>> cl(m, "DistTensorContext", R"(
+    py::class_<DTC_t, std::shared_ptr<DTC_t>> cl(m, Genten::Python::class_name<ttb_real>("DistTensorContext"), R"(
     Class for creating and managing distributed sparse/dense tensors.
     Parallel processor information is not setup until a tensor is distributed
     in parallel by calling one of the 'distributeTensor' methods.)");
-    cl.def( py::init( [](){ return new Genten::DTC(); } ), R"(
+    cl.attr("scalar_type") = Genten::ScalarTypeTraits<ttb_real>::name;
+    cl.def( py::init( [](){ return new DTC_t(); } ), R"(
     Create an empty DistTensorContext.)" );
-    cl.def("getProcessorMap", [](const Genten::DTC& dtc) {
+    cl.def("getProcessorMap", [](const DTC_t& dtc) {
         return dtc.pmap_ptr();
       }, R"(
     Return the the parallel processor map.)");
-    cl.def("distributeTensor",[](Genten::DTC& dtc, const std::string& file, const ttb_indx index_base, const bool compressed, const std::string& json, const Genten::AlgParams& algParams) {
+    cl.def("distributeTensor",[](DTC_t& dtc, const std::string& file, const ttb_indx index_base, const bool compressed, const std::string& json, const Genten::AlgParams& algParams) {
         py::scoped_ostream_redirect stream(
           std::cout,                                // std::ostream&
           py::module_::import("sys").attr("stdout") // Python output
@@ -990,7 +1048,7 @@ void pygenten_sptensor(py::module &m){
       * compressed: Whether the file is compressed or not.
       * json:  A JSON string with optional parameter information.
       * algParams:  Optional parmeter information stored as AlgParams.)", py::arg("file"), py::arg("index_base"), py::arg("compressed"), py::arg("json"), py::arg("algParams"));
-    cl.def("distributeTensor",[](Genten::DTC& dtc, const std::string& json, const Genten::AlgParams& algParams) {
+    cl.def("distributeTensor",[](DTC_t& dtc, const std::string& json, const Genten::AlgParams& algParams) {
         py::scoped_ostream_redirect stream(
           std::cout,                                // std::ostream&
           py::module_::import("sys").attr("stdout") // Python output
@@ -1013,13 +1071,13 @@ void pygenten_sptensor(py::module &m){
     Parameters:
       * json:  A JSON string containing information about the tensor.
       * algParams:  Optional parmeter information stored as AlgParams.)", py::arg("json"), py::arg("algParams"));
-    cl.def("distributeTensor", [](Genten::DTC& dtc, const Genten::Sptensor& X, const Genten::AlgParams& algParams) {
+    cl.def("distributeTensor", [](DTC_t& dtc, const Sptensor_t& X, const Genten::AlgParams& algParams) {
         return dtc.distributeTensor(X, algParams);
       }, R"(
     Distribute a given sparse tensor in parallel and return the distributed
     tensor.)");
-    cl.def("distributeTensor", [](Genten::DTC& dtc,
-                                  const Genten::Tensor& X,
+    cl.def("distributeTensor", [](DTC_t& dtc,
+                                  const Tensor_t& X,
                                   const Genten::AlgParams& algParams,
                                   const py::array_t<ttb_indx>& global_blocking_in,
                                   const py::array_t<ttb_indx>& parallel_map_in) {
@@ -1055,30 +1113,34 @@ void pygenten_sptensor(py::module &m){
                py::arg("algParams"),
                py::arg("global_blocking_in") = py::array_t<ttb_indx>(0),
                py::arg("parallel_map_in") = py::array_t<ttb_indx>(0));
-    cl.def("importToRoot", [](const Genten::DTC& dtc, const Genten::Sptensor& u) {
-        return dtc.importToRoot<Genten::DefaultHostExecutionSpace>(u);
+    cl.def("importToRoot", [](const DTC_t& dtc, const Sptensor_t& u) {
+        return dtc.template importToRoot<Genten::DefaultHostExecutionSpace>(u);
       }, R"(
     Import a given Sptensor to the root processor.)");
-    cl.def("importToAll", [](const Genten::DTC& dtc, const Genten::Ktensor& u) {
-        return dtc.importToAll<Genten::DefaultHostExecutionSpace>(u);
+    cl.def("importToAll", [](const DTC_t& dtc, const Ktensor_t& u) {
+        return dtc.template importToAll<Genten::DefaultHostExecutionSpace>(u);
       }, R"(
     Import a given Ktensor to all processors.)");
-    cl.def("importToRoot", [](const Genten::DTC& dtc, const Genten::Ktensor& u) {
-        return dtc.importToRoot<Genten::DefaultHostExecutionSpace>(u);
+    cl.def("importToRoot", [](const DTC_t& dtc, const Ktensor_t& u) {
+        return dtc.template importToRoot<Genten::DefaultHostExecutionSpace>(u);
       }, R"(
     Import a given Ktensor to the root processor.)");
-    cl.def("exportFromRoot", [](const Genten::DTC& dtc, const Genten::Ktensor& u) {
-        return dtc.exportFromRoot<Genten::DefaultHostExecutionSpace>(u);
+    cl.def("exportFromRoot", [](const DTC_t& dtc, const Ktensor_t& u) {
+        return dtc.template exportFromRoot<Genten::DefaultHostExecutionSpace>(u);
       }, R"(
     Export a Ktensor from the root processor to all processors.)");
   }
 }
-
 void pygenten_classes(py::module &m){
   pygenten_perfhistory(m);
   pygenten_algparams(m);
   pygenten_proc_map(m);
-  pygenten_ktensor(m);
-  pygenten_tensor(m);
-  pygenten_sptensor(m);
+
+  // Data structures for each scalar type
+#define GENTEN_PY_REGISTER_CLASSES(MOD,SCALAR) \
+  pygenten_ktensor<SCALAR>(MOD);               \
+  pygenten_tensor<SCALAR>(MOD);                \
+  pygenten_sptensor<SCALAR>(MOD);
+  GENTEN_FOR_EACH_SCALAR_TYPE(GENTEN_PY_REGISTER_CLASSES, m)
+#undef GENTEN_PY_REGISTER_CLASSES
 }
