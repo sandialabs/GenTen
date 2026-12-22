@@ -243,6 +243,12 @@ namespace Genten {
         return t;
       return std::is_same<DefaultScalarType,float>::value ? Float : Double;
     }
+
+    // The name of t (bounds-checked, which also avoids a spurious
+    // -Warray-bounds warning from gcc when indexing names directly)
+    static const char* name(const type t) {
+      return static_cast<unsigned>(t) < num_types ? names[t] : "unknown";
+    }
   };
 
   // Scalar_Type value and name of a scalar type

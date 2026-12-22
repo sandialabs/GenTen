@@ -393,8 +393,9 @@ TYPED_TEST(TestBlas, Heev) {
     // A*V = V*diag(w), with eigenvalues in ascending order
     auto AV = this->multiply(A, V);
     for (ttb_indx j = 0; j < n; ++j) {
-      if (j > 0)
+      if (j > 0) {
         EXPECT_LE(w_host(j - 1), w_host(j));
+      }
       for (ttb_indx i = 0; i < n; ++i)
         V(i, j) *= w_host(j);
     }
