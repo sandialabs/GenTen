@@ -40,7 +40,7 @@
 
 #include "Genten_ComputePrincipalKurtosisVectors.hpp"
 #include "Genten_FormCokurtosisSlice.hpp"
-#include "Genten_MathLibs_Wpr.hpp"
+#include "Genten_Blas.hpp"
 #include "compute_krp.hpp"
 #include <math.h>
 
@@ -136,29 +136,6 @@ void ComputePrincipalKurtosisVectors(double *raw_data_ptr, int nsamples, int nva
 
   Kokkos::View<ttb_real**,Kokkos::LayoutLeft, Space> cokurtosis_tensor("cokurt_tensor", nvars*nvars, nvars*nvars);
 
-#if defined(KOKKOS_ENABLE_CUDA) && defined(HAVE_CUBLAS)
-  //Setup cublas handles once, will be reused repeatedly
-  cublasStatus_t status;
-
-  static cublasHandle_t handle = 0;
-  if (handle == 0) {
-    status = cublasCreate(&handle);
-    if (status != CUBLAS_STATUS_SUCCESS) {
-      std::cout<< "Error!  cublasCreate() failed with status "<< status<< std::endl;
-    }
-  }
-#elif defined(KOKKOS_ENABLE_CUDA) && defined(HAVE_ROCBLAS)
-  //Setup rocblas handles once, will be reused repeatedly
-  rocblas_status status;
-
-  static rocblas_handle handle = 0;
-  if (handle == 0) {
-    status = rocblas_create_handle(&handle);
-    if (status != rocblas_status_success) {
-      std::cout<< "Error!  rocblas_create_handle() failed with status "<< status<< std::endl;
-    }
-  }
-#endif //KOKKOS_ENABLE_CUDA
 
 
   int nthreads_per_team = 64;
@@ -179,31 +156,14 @@ void ComputePrincipalKurtosisVectors(double *raw_data_ptr, int nsamples, int nva
 
   //Now compute cokurtosis tensor = (1/nCols)(krp_of_raw * transp(krp_of_raw) )
   ttb_real alpha = 1.0/ttb_real(nsamples); ttb_real beta = 0.0;
-#if defined(KOKKOS_ENABLE_CUDA) && defined(HAVE_CUBLAS)
-  status = cublasDgemm(handle, CUBLAS_OP_N, CUBLAS_OP_T,
-                       nvars*nvars, nvars*nvars, nsamples,
-                       &alpha,
-                       krp_of_raw_data.data(), nvars*nvars,
-                       krp_of_raw_data.data(), nvars*nvars,
-                       &beta,
-                       cokurtosis_tensor.data(), nvars*nvars);
-#elif defined(KOKKOS_ENABLE_CUDA) && defined(HAVE_ROCBLAS)
-  status = rocblas_dgemm(handle, rocblas_operation_none, rocblas_operation_transpose,
-		         nvars*nvars, nvars*nvars, nsamples,
-                         &alpha,
-                         krp_of_raw_data.data(), nvars*nvars,
-                         krp_of_raw_data.data(), nvars*nvars,
-                         &beta,
-                         cokurtosis_tensor.data(), nvars*nvars);
-#else
-  Genten::gemm('N','T',
-               nvars*nvars, nvars*nvars, nsamples,
-               alpha,
-               krp_of_raw_data.data(), nvars*nvars,
-               krp_of_raw_data.data(), nvars*nvars,
-               beta,
-               cokurtosis_tensor.data(), nvars*nvars); 
-#endif
+  Genten::Blas<ttb_real,Space>::gemm(
+    Genten::BlasOp::NoTrans, Genten::BlasOp::Trans,
+    nvars*nvars, nvars*nvars, nsamples,
+    alpha,
+    krp_of_raw_data.data(), nvars*nvars,
+    krp_of_raw_data.data(), nvars*nvars,
+    beta,
+    cokurtosis_tensor.data(), nvars*nvars);
 
   // Now that the matricised cokurt tensor is done, compute gram_matrix =  cokurt*transp(cokurt)
   //HKKokkos::View<ttb_real**,Kokkos::LayoutLeft, ExecSpace> gram_matrix("result_gram", nvars, nvars);
@@ -211,32 +171,14 @@ void ComputePrincipalKurtosisVectors(double *raw_data_ptr, int nsamples, int nva
 
   // C is implicitly reshaped to (nvars)x(nvars^3) in the call to DGEMM itself
   ttb_real alpha2 = 1.0;
-#if defined(KOKKOS_ENABLE_CUDA) && defined(HAVE_CUBLAS)
-  status = cublasDgemm(handle, CUBLAS_OP_N, CUBLAS_OP_T,
-                       nvars, nvars, nvars*nvars*nvars,
-                       &alpha2,
-                       cokurtosis_tensor.data(), nvars,
-                       cokurtosis_tensor.data(), nvars,
-                       &beta,
-                       gram_matrix.data(), nvars);
-#elif defined(KOKKOS_ENABLE_CUDA) && defined(HAVE_ROCBLAS)
-  status = rocblas_dgemm(handle, rocblas_operation_none, rocblas_operation_transpose,
-		         nvars, nvars, nvars*nvars*nvars,
-                         &alpha2,
-                         cokurtosis_tensor.data(), nvars,
-                         cokurtosis_tensor.data(), nvars,
-                         &beta,
-                         gram_matrix.data(), nvars);
-#else
-  Genten::gemm('N','T',
-               nvars, nvars, nvars*nvars*nvars,
-               alpha2,
-               cokurtosis_tensor.data(), nvars,
-               cokurtosis_tensor.data(), nvars,
-               beta,
-               gram_matrix.data(), nvars);
-
-#endif
+  Genten::Blas<ttb_real,Space>::gemm(
+    Genten::BlasOp::NoTrans, Genten::BlasOp::Trans,
+    nvars, nvars, nvars*nvars*nvars,
+    alpha2,
+    cokurtosis_tensor.data(), nvars,
+    cokurtosis_tensor.data(), nvars,
+    beta,
+    gram_matrix.data(), nvars);
 
   //Now perform the eigen decomposition of the gram matrix
   //Allocate views for eigen values
