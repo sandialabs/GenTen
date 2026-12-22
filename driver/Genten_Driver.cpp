@@ -714,7 +714,7 @@ int main(int argc, char* argv[])
         ret = run_space(TypeTag< Kokkos::complex<float> >());
 #endif
       else
-        Genten::error("Scalar type " + std::string(Genten::Scalar_Type::names[scalar_type]) + " is not available (configure GenTen with it in SCALAR_TYPES)");
+        Genten::error("Scalar type " + std::string(Genten::Scalar_Type::name(scalar_type)) + " is not available (configure GenTen with it in SCALAR_TYPES)");
     }
   }
   catch(const std::exception& e)
