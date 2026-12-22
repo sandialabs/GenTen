@@ -41,12 +41,10 @@
 #include "Genten_TensorIO.hpp"
 
 // Scalar type used by this (non-templated) file
-typedef Genten::DefaultScalarType ttb_real;
-
-
 template <typename TensorType>
 void print_tensor_stats(const TensorType& x)
 {
+  using mag_type = Genten::magnitude_t<typename TensorType::value_type>;
   std::cout << "  Stats:      ";
   const ttb_indx nd = x.ndims();
   for (ttb_indx i=0; i<nd; ++i) {
@@ -55,8 +53,8 @@ void print_tensor_stats(const TensorType& x)
       std::cout << " x ";
   }
   const ttb_indx nnz = x.nnz();
-  const ttb_real ne = x.numel_float();
-  const ttb_real nz = ne - nnz;
+  const mag_type ne = Genten::real(x.numel_float());
+  const mag_type nz = ne - nnz;
   std::cout << ", " << std::setprecision(0) << std::fixed << ne
             << " entries, " << nnz << " ("
             << std::setprecision(1) << std::fixed
@@ -67,7 +65,7 @@ void print_tensor_stats(const TensorType& x)
             << "%) zeros" << std::endl;
 }
 
-template <typename TensorType>
+template <typename ttb_real, typename TensorType>
 void save_tensor(const TensorType& x_in, const std::string& filename,
                  const std::string format, const std::string type,
                  const ttb_indx index_base, bool gz,
@@ -86,7 +84,7 @@ void save_tensor(const TensorType& x_in, const std::string& filename,
   Genten::TensorWriter<ttb_real,Genten::DefaultHostExecutionSpace> writer(
     filename,index_base,gz);
   if (format == "sparse") {
-    Genten::Sptensor x_out(x_in);
+    Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> x_out(x_in);
     print_tensor_stats(x_out);
     if (type == "text")
       writer.writeText(x_out);
@@ -94,7 +92,7 @@ void save_tensor(const TensorType& x_in, const std::string& filename,
       writer.writeBinary(x_out, header);
   }
   else if (format == "dense") {
-    Genten::Tensor x_out(x_in);
+    Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace> x_out(x_in);
     print_tensor_stats(x_out);
     if (type == "text")
       writer.writeText(x_out);
@@ -103,10 +101,12 @@ void save_tensor(const TensorType& x_in, const std::string& filename,
   }
 }
 
+template <typename ttb_real>
 void read_tensor_file(const std::string& filename,
                       const ttb_indx index_base,
                       std::string& format, std::string& type, bool gz,
-                      Genten::Sptensor& x_sparse, Genten::Tensor& x_dense)
+                      Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace>& x_sparse,
+                      Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace>& x_dense)
 {
   Genten::TensorReader<ttb_real,Genten::DefaultHostExecutionSpace> reader(
     filename,index_base,gz);
@@ -134,7 +134,7 @@ int main(int argc, char* argv[])
   auto args = Genten::build_arg_list(argc,argv);
   const bool help =
     Genten::parse_ttb_bool(args, "--help", "--no-help", false);
-  if (argc < 9 || argc > 16 || help) {
+  if (argc < 9 || argc > 17 || help) {
     std::cout << "\nconvert-tensor: a helper utility for converting tensor data between\n"
               << "tensor formats (sparse or dense), and file types (text or binary).\n\n"
               << "Usage: " << argv[0] << " --input-file <string> --output-file <string> --output-format <sparse|dense> --output-type <text|binary> [options] \n"
@@ -143,7 +143,8 @@ int main(int argc, char* argv[])
               << "  --output-gz         Output tensor is Gzip compressed (text-only, default: off)\n"
               << "  --output-header     Write header to output file (binary-only, default: on)\n"
               << "  --input-index-base  Starting index for input tensor (sparse-only, default: 0)\n"
-              << "  --output-index-base Starting index for output tensor (sparse-only, default: 0)\n";
+              << "  --output-index-base Starting index for output tensor (sparse-only, default: 0)\n"
+              << "  --complex           Tensor values are complex (requires complex_double in SCALAR_TYPES, default: off)\n";
     return 0;
   }
 
@@ -168,6 +169,8 @@ int main(int argc, char* argv[])
         Genten::parse_ttb_indx(args, "--input-index-base", 0, 0, INT_MAX);
     const ttb_indx output_index_base =
         Genten::parse_ttb_indx(args, "--output-index-base", 0, 0, INT_MAX);
+    const bool is_complex =
+      Genten::parse_ttb_bool(args, "--complex", "--no-complex", false);
 
     if (input_filename == "")
       Genten::error("input filename must be specified");
@@ -186,31 +189,46 @@ int main(int argc, char* argv[])
               << "  File:       " << input_filename << std::endl
               << "  Index base: " << input_index_base << std::endl;
 
-    std::string input_format = "unknown";
-    std::string input_type = "unknown";
-    Genten::Sptensor x_sparse;
-    Genten::Tensor x_dense;
-    read_tensor_file(input_filename, input_index_base, input_format, input_type,
-                     input_gz, x_sparse, x_dense);
+    // Read and write the tensor with the given scalar type
+    auto convert = [&](auto scalar_tag) {
+      using ttb_real = typename decltype(scalar_tag)::type;
+      std::string input_format = "unknown";
+      std::string input_type = "unknown";
+      Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> x_sparse;
+      Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace> x_dense;
+      read_tensor_file(input_filename, input_index_base, input_format, input_type,
+                       input_gz, x_sparse, x_dense);
 
-    std::cout << "  Format:     " << input_format << std::endl
-              << "  Type:       " << input_type;
-    if (input_type == "text" && input_gz)
-      std::cout << " (compressed)";
-    std::cout << std::endl;
-    if (input_format == "sparse") {
-      print_tensor_stats(x_sparse);
-      save_tensor(x_sparse, output_filename, output_format, output_type,
-                  output_index_base, output_gz, output_header);
-    }
-    else if (input_format == "dense") {
-      print_tensor_stats(x_dense);
-      save_tensor(x_dense, output_filename, output_format, output_type,
-                  output_index_base, output_gz, output_header);
-    }
-    else
-      Genten::error("Invalid input tensor format!");
+      std::cout << "  Format:     " << input_format << std::endl
+                << "  Type:       " << input_type;
+      if (input_type == "text" && input_gz)
+        std::cout << " (compressed)";
+      std::cout << std::endl;
+      if (input_format == "sparse") {
+        print_tensor_stats(x_sparse);
+        save_tensor<ttb_real>(x_sparse, output_filename, output_format, output_type,
+                    output_index_base, output_gz, output_header);
+      }
+      else if (input_format == "dense") {
+        print_tensor_stats(x_dense);
+        save_tensor<ttb_real>(x_dense, output_filename, output_format, output_type,
+                    output_index_base, output_gz, output_header);
+      }
+      else
+        Genten::error("Invalid input tensor format!");
 
+    };
+    struct DefaultTag { using type = Genten::DefaultScalarType; };
+    if (!is_complex)
+      convert(DefaultTag());
+    else {
+#ifdef HAVE_SCALAR_COMPLEX_DOUBLE
+      struct ComplexTag { using type = Kokkos::complex<double>; };
+      convert(ComplexTag());
+#else
+      Genten::error("--complex requires GenTen configured with complex_double in SCALAR_TYPES");
+#endif
+    }
   }
   catch(const std::exception& e)
   {

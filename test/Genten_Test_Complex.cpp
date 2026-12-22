@@ -25,6 +25,7 @@
 #include <Genten_CpAls.hpp>
 #include <Genten_DistTensorContext.hpp>
 #include <Genten_IOtext.hpp>
+#include <Genten_TensorIO.hpp>
 #include <Genten_Kokkos.hpp>
 #include <Genten_Ktensor.hpp>
 #include <Genten_MixedFormatOps.hpp>
@@ -345,6 +346,137 @@ TYPED_TEST(TestComplexT, TextIO) {
     std::stringstream ss3("tensor imaginary\n1\n1\n1.0\n");
     Tensor Z;
     EXPECT_ANY_THROW(import_tensor(ss3, Z));
+  }
+}
+
+TYPED_TEST(TestComplexT, BinaryIO) {
+  GENTEN_TEST_TYPES;
+  using exec_space = typename TestFixture::exec_space;
+  using real_type = DefaultScalarType;
+  using host = DefaultHostExecutionSpace;
+
+  const ttb_indx nc = 2;
+  const IndxArray dims = {4, 3, 2};
+  std::mt19937 gen(53);
+  Ktensor u(nc, 3, dims);
+  fill_random(u, gen);
+  Tensor X(u);
+  Sptensor Xs(X);
+
+  // Each MPI rank uses its own files for the serial tests
+  const std::string prefix = std::string("complex_binary_") +
+                             ScalarTypeTraits<ttb_real>::name + "_" +
+                             SpaceProperties<exec_space>::name() + "_";
+  const std::string rank_prefix =
+      prefix + std::to_string(DistContext::rank()) + "_";
+  const std::string sp_file = rank_prefix + "sparse.bin";
+  const std::string dn_file = rank_prefix + "dense.bin";
+
+  // Complex round trips are exact since values are written with 64 bits
+  TensorWriter<ttb_real, host>(sp_file).writeBinary(Xs);
+  TensorWriter<ttb_real, host>(dn_file).writeBinary(X);
+  {
+    TensorReader<ttb_real, host> reader(sp_file);
+    ASSERT_TRUE(reader.isBinary() && reader.isSparse());
+    EXPECT_TRUE(reader.readBinarySparseHeader().is_complex);
+    reader.read();
+    Sptensor Ys = reader.getSparseTensor();
+    ASSERT_EQ(Ys.nnz(), Xs.nnz());
+    for (ttb_indx i = 0; i < Xs.nnz(); ++i) {
+      for (ttb_indx j = 0; j < Xs.ndims(); ++j)
+        EXPECT_EQ(Ys.subscript(i, j), Xs.subscript(i, j));
+      EXPECT_EQ(Ys.value(i), Xs.value(i));
+    }
+  }
+  {
+    TensorReader<ttb_real, host> reader(dn_file);
+    ASSERT_TRUE(reader.isBinary() && reader.isDense());
+    EXPECT_TRUE(reader.readBinaryDenseHeader().is_complex);
+    reader.read();
+    Tensor Y = reader.getDenseTensor();
+    ASSERT_EQ(Y.numel(), X.numel());
+    for (ttb_indx i = 0; i < X.numel(); ++i)
+      EXPECT_EQ(Y[i], X[i]);
+  }
+
+  // Complex files cannot be read into a real type
+  {
+    TensorReader<real_type, host> reader_sp(sp_file);
+    EXPECT_ANY_THROW(reader_sp.read());
+    TensorReader<real_type, host> reader_dn(dn_file);
+    EXPECT_ANY_THROW(reader_dn.read());
+  }
+
+  // Real files (the original format) read into a complex type have zero
+  // imaginary parts
+  {
+    TensorT<real_type, host> R(dims);
+    for (ttb_indx i = 0; i < R.numel(); ++i)
+      R[i] = real_type(i) - real_type(5.5);
+    SptensorT<real_type, host> Rs(R);
+    TensorWriter<real_type, host>(sp_file).writeBinary(Rs);
+    TensorWriter<real_type, host>(dn_file).writeBinary(R);
+    using real_reader = TensorReader<real_type, host>;
+    EXPECT_FALSE(real_reader(sp_file).readBinarySparseHeader().is_complex);
+
+    TensorReader<ttb_real, host> reader_sp(sp_file);
+    reader_sp.read();
+    Sptensor Ys = reader_sp.getSparseTensor();
+    ASSERT_EQ(Ys.nnz(), Rs.nnz());
+    for (ttb_indx i = 0; i < Rs.nnz(); ++i)
+      EXPECT_EQ(Ys.value(i), ttb_real(Rs.value(i)));
+
+    TensorReader<ttb_real, host> reader_dn(dn_file);
+    reader_dn.read();
+    Tensor Y = reader_dn.getDenseTensor();
+    for (ttb_indx i = 0; i < R.numel(); ++i)
+      EXPECT_EQ(Y[i], ttb_real(R[i]));
+  }
+  std::remove(sp_file.c_str());
+  std::remove(dn_file.c_str());
+
+  // Distributed read of complex files (in parallel with MPI-IO when
+  // MPI is enabled).  Rank 0 writes files shared by all ranks.
+  {
+    const std::string shared_sp = prefix + "shared_sparse.bin";
+    const std::string shared_dn = prefix + "shared_dense.bin";
+    if (DistContext::rank() == 0) {
+      TensorWriter<ttb_real, host>(shared_sp).writeBinary(Xs);
+      TensorWriter<ttb_real, host>(shared_dn).writeBinary(X);
+    }
+    DistContext::Barrier();
+
+    const magnitude_t<ttb_real> xnorm = X.norm();
+    const magnitude_t<ttb_real> tol = 10 * complex_test_tol<ttb_real>();
+    AlgParams algParams;
+    ptree tree;
+    {
+      DistTensorContext<ttb_real, exec_space> dtc;
+      SptensorT<ttb_real, exec_space> Xd;
+      TensorT<ttb_real, exec_space> Xdd;
+      std::tie(Xd, Xdd) = dtc.distributeTensor(shared_sp, 0, false, tree,
+                                               algParams);
+      EXPECT_NEAR(dtc.globalNorm(Xd), xnorm, tol * xnorm);
+      Sptensor Ys = dtc.template importToRoot<host>(Xd);
+      if (DistContext::rank() == 0) {
+        Tensor Y(Ys);
+        for (ttb_indx i = 0; i < X.numel(); ++i)
+          EXPECT_EQ(Y[i], X[i]);
+      }
+    }
+    {
+      DistTensorContext<ttb_real, exec_space> dtc;
+      SptensorT<ttb_real, exec_space> Xd;
+      TensorT<ttb_real, exec_space> Xdd;
+      std::tie(Xd, Xdd) = dtc.distributeTensor(shared_dn, 0, false, tree,
+                                               algParams);
+      EXPECT_NEAR(dtc.globalNorm(Xdd), xnorm, tol * xnorm);
+    }
+    DistContext::Barrier();
+    if (DistContext::rank() == 0) {
+      std::remove(shared_sp.c_str());
+      std::remove(shared_dn.c_str());
+    }
   }
 }
 

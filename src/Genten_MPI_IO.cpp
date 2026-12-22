@@ -87,10 +87,11 @@ SptnFileHeader readSparseHeader(MPI_Comm comm, MPI_File fh) {
 
     std::string tag = "xxxx";
     check_read(&tag[0], 4);
-    if (tag != "sptn") {
+    if (tag != "sptn" && tag != "sptc") {
       std::cout << "Not a binary sparse tensor file" << std::endl;
       MPI_Abort(comm, MPI_ERR_UNKNOWN);
     }
+    header.is_complex = (tag == "sptc");
 
     check_read(&header.ndims, sizeof header.ndims);
 
@@ -106,6 +107,7 @@ SptnFileHeader readSparseHeader(MPI_Comm comm, MPI_File fh) {
 
     MPI_Bcast(&header.ndims, 1, MPI_UNSIGNED, 0, comm);
     MPI_Bcast(&header.float_bits, 1, MPI_UNSIGNED, 0, comm);
+    MPI_Bcast(&header.is_complex, 1, MPI_CXX_BOOL, 0, comm);
     MPI_Bcast(&header.dim_lengths[0], header.ndims, MPI_UNSIGNED_LONG_LONG, 0, comm);
     MPI_Bcast(&header.dim_bits[0], header.ndims, MPI_UNSIGNED_LONG_LONG, 0, comm);
     MPI_Bcast(&header.nnz, 1, MPI_UNSIGNED_LONG_LONG, 0, comm);
@@ -117,6 +119,7 @@ SptnFileHeader readSparseHeader(MPI_Comm comm, MPI_File fh) {
     header.dim_bits.resize(header.ndims);
 
     MPI_Bcast(&header.float_bits, 1, MPI_UNSIGNED, 0, comm);
+    MPI_Bcast(&header.is_complex, 1, MPI_CXX_BOOL, 0, comm);
     MPI_Bcast(&header.dim_lengths[0], header.ndims, MPI_UNSIGNED_LONG_LONG, 0, comm);
     MPI_Bcast(&header.dim_bits[0], header.ndims, MPI_UNSIGNED_LONG_LONG, 0, comm);
     MPI_Bcast(&header.nnz, 1, MPI_UNSIGNED_LONG_LONG, 0, comm);
@@ -145,10 +148,11 @@ DntnFileHeader readDenseHeader(MPI_Comm comm, MPI_File fh) {
 
     std::string tag = "xxxx";
     check_read(&tag[0], 4);
-    if (tag != "dntn") {
+    if (tag != "dntn" && tag != "dntc") {
       std::cout << "Not a binary dense tensor file" << std::endl;
       MPI_Abort(comm, MPI_ERR_UNKNOWN);
     }
+    header.is_complex = (tag == "dntc");
 
     check_read(&header.ndims, sizeof header.ndims);
 
@@ -161,6 +165,7 @@ DntnFileHeader readDenseHeader(MPI_Comm comm, MPI_File fh) {
 
     MPI_Bcast(&header.ndims, 1, MPI_UNSIGNED, 0, comm);
     MPI_Bcast(&header.float_bits, 1, MPI_UNSIGNED, 0, comm);
+    MPI_Bcast(&header.is_complex, 1, MPI_CXX_BOOL, 0, comm);
     MPI_Bcast(&header.dim_lengths[0], header.ndims, MPI_UNSIGNED_LONG_LONG, 0, comm);
     MPI_Bcast(&header.nnz, 1, MPI_UNSIGNED_LONG_LONG, 0, comm);
     MPI_Bcast(&header.data_starting_byte, 1, MPI_UNSIGNED_LONG_LONG, 0, comm);
@@ -170,6 +175,7 @@ DntnFileHeader readDenseHeader(MPI_Comm comm, MPI_File fh) {
     header.dim_lengths.resize(header.ndims);
 
     MPI_Bcast(&header.float_bits, 1, MPI_UNSIGNED, 0, comm);
+    MPI_Bcast(&header.is_complex, 1, MPI_CXX_BOOL, 0, comm);
     MPI_Bcast(&header.dim_lengths[0], header.ndims, MPI_UNSIGNED_LONG_LONG, 0, comm);
     MPI_Bcast(&header.nnz, 1, MPI_UNSIGNED_LONG_LONG, 0, comm);
     MPI_Bcast(&header.data_starting_byte, 1, MPI_UNSIGNED_LONG_LONG, 0, comm);
@@ -179,6 +185,37 @@ DntnFileHeader readDenseHeader(MPI_Comm comm, MPI_File fh) {
 }
 
 namespace {
+// Read one floating point number of the given number of bits
+double readComponent(unsigned char const *const data_ptr,
+                     const std::uint32_t float_bits) {
+  if (float_bits == 32)
+    return *reinterpret_cast<float const *>(data_ptr);
+  if (float_bits == 64)
+    return *reinterpret_cast<double const *>(data_ptr);
+  throw std::runtime_error("Currently the floating point data must have a "
+                           "precision of 32 or 64 bits.");
+}
+
+// Read one value.  Complex files store the real part followed by the
+// imaginary part, and real files read into complex types get zero imaginary
+// parts.
+template <typename ttb_real>
+ttb_real readValue(unsigned char const *const data_ptr,
+                   const std::uint32_t float_bits,
+                   const bool file_is_complex) {
+  if constexpr (is_complex_v<ttb_real>) {
+    using mag_type = magnitude_t<ttb_real>;
+    const mag_type re = readComponent(data_ptr, float_bits);
+    const mag_type im = file_is_complex ?
+      readComponent(data_ptr + float_bits / 8, float_bits) : 0.0;
+    return ttb_real(re, im);
+  }
+  else {
+    (void) file_is_complex;
+    return readComponent(data_ptr, float_bits);
+  }
+}
+
 template <typename ttb_real>
 SpDataType<ttb_real> readSparseElement(SptnFileHeader const &h,
                                        unsigned char const *const data_ptr) {
@@ -199,16 +236,8 @@ SpDataType<ttb_real> readSparseElement(SptnFileHeader const &h,
     data.coo[i] = read_index(data_ptr + h.indByteOffset(i), h.dim_bits[i]);
   }
 
-  if (h.float_bits == 32) {
-    data.val =
-        *reinterpret_cast<float const *>(data_ptr + h.dataByteOffset());
-  } else if (h.float_bits == 64) {
-    data.val =
-        *reinterpret_cast<double const *>(data_ptr + h.dataByteOffset());
-  } else {
-    throw std::runtime_error("Currently the floating point data must have a "
-                             "precision of 32 or 64 bits.");
-  }
+  data.val = readValue<ttb_real>(data_ptr + h.dataByteOffset(), h.float_bits,
+                                h.is_complex);
 
   return data;
 }
@@ -216,24 +245,15 @@ SpDataType<ttb_real> readSparseElement(SptnFileHeader const &h,
 template <typename ttb_real>
 ttb_real readDenseElement(DntnFileHeader const &h,
                           unsigned char const *const data_ptr) {
-  ttb_real data;
-
-  if (h.float_bits == 32) {
-    data = *reinterpret_cast<float const *>(data_ptr);
-  } else if (h.float_bits == 64) {
-    data = *reinterpret_cast<double const *>(data_ptr);
-  } else {
-    throw std::runtime_error("Currently the floating point data must have a "
-                             "precision of 32 or 64 bits.");
-  }
-
-  return data;
+  return readValue<ttb_real>(data_ptr, h.float_bits, h.is_complex);
 }
 } // namespace
 
 template <typename ttb_real>
 std::vector<SpDataType<ttb_real>>
 parallelReadElements(MPI_Comm comm, MPI_File fh, SptnFileHeader const &h) {
+  check_binary_complex<ttb_real>(h.is_complex);
+
   int rank, nprocs;
   MPI_Comm_rank(comm, &rank);
   MPI_Comm_size(comm, &nprocs);
@@ -289,6 +309,8 @@ parallelReadElements(MPI_Comm comm, MPI_File fh, SptnFileHeader const &h) {
 template <typename ttb_real>
 std::vector<ttb_real>
 parallelReadElements(MPI_Comm comm, MPI_File fh, DntnFileHeader const &h) {
+  check_binary_complex<ttb_real>(h.is_complex);
+
   int rank, nprocs;
   MPI_Comm_rank(comm, &rank);
   MPI_Comm_size(comm, &nprocs);

@@ -58,7 +58,14 @@ struct SpDataType {
   ttb_real val;
 };
 
-// Info from reading a sparse tensor header
+// Info from reading a sparse tensor header.
+//
+// Binary files of real values start with the 4 characters "sptn" (sparse)
+// or "dntn" (dense).  Files of complex values have the same layout but start
+// with "sptc" or "dntc", and each value is stored as its real part followed
+// by its imaginary part, each of float_bits bits.  Real files can be read into
+// complex scalar types (with zero imaginary parts), but complex files can only
+// be read into complex scalar types.
 struct SptnFileHeader {
   using nd_type = uint32_t;
   using nnz_type = uint64_t;
@@ -73,7 +80,8 @@ struct SptnFileHeader {
   SptnFileHeader(const ptree& tree);
 
   nd_type ndims = 0;
-  float_size_type float_bits = 0;
+  float_size_type float_bits = 0; // bits for each (real or imaginary) part
+  bool is_complex = false;
   small_vector<dim_type> dim_lengths;
   small_vector<sub_size_type> dim_bits;
   nnz_type nnz = 0;
@@ -108,12 +116,15 @@ struct DntnFileHeader {
   DntnFileHeader(const ptree& tree);
 
   nd_type ndims = 0;
-  float_size_type float_bits = 0;
+  float_size_type float_bits = 0; // bits for each (real or imaginary) part
+  bool is_complex = false;
   small_vector<dim_type> dim_lengths;
   nnz_type nnz = 0;
   std::uint64_t data_starting_byte = 0;
 
-  std::uint64_t bytesInDataLine() const { return float_bits / 8; }
+  std::uint64_t bytesInDataLine() const {
+    return (is_complex ? 2 : 1) * float_bits / 8;
+  }
   std::uint64_t totalBytesToRead() const { return bytesInDataLine() * nnz; }
   small_vector<std::uint64_t> getOffsetRanges(ttb_indx nranks) const;
   std::pair<std::uint64_t, std::uint64_t>
@@ -125,6 +136,14 @@ struct DntnFileHeader {
   void readBinary(std::istream& in);
   void writeBinary(std::ostream& out);
 };
+
+// Verify values of a binary file (complex if file_is_complex) can be read
+// into the scalar type ttb_real
+template <typename ttb_real>
+void check_binary_complex(const bool file_is_complex) {
+  if (file_is_complex && !is_complex_v<ttb_real>)
+    Genten::error(std::string("Binary tensor file contains complex values, which cannot be read into the real scalar type ") + ScalarTypeTraits<ttb_real>::name + " (choose a complex scalar type)");
+}
 
 std::ostream& operator<<(std::ostream& os, const SptnFileHeader& h);
 std::ostream& operator<<(std::ostream& os, const DntnFileHeader& h);
