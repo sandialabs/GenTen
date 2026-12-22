@@ -58,7 +58,7 @@
 #include "Genten_MixedFormatOps.hpp"
 
 #ifdef HAVE_CUDA
-#include "nvToolsExt.h"
+#include "nvtx3/nvToolsExt.h"
 #endif
 
 // Scalar type used by this (non-templated) file
