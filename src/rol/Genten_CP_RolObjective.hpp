@@ -61,12 +61,17 @@
 namespace Genten {
 
   //! Implementation of ROL::Objective for CP problem
+  //
+  // For complex scalar types, the objective is a real function of the complex
+  // factor matrices, using the magnitude type as ROL's (real) scalar type.
   template <typename Tensor>
-  class CP_RolObjective : public ROL::Objective<typename Tensor::value_type> {
+  class CP_RolObjective :
+    public ROL::Objective<magnitude_t<typename Tensor::value_type>> {
 
   public:
 
     typedef typename Tensor::value_type ttb_real;
+    typedef magnitude_t<ttb_real> real_type;
 
     typedef Tensor tensor_type;
     typedef typename tensor_type::exec_space exec_space;
@@ -82,27 +87,27 @@ namespace Genten {
 
     virtual ~CP_RolObjective();
 
-    virtual void update(const ROL::Vector<ttb_real>& xx, ROL::UpdateType type,
+    virtual void update(const ROL::Vector<real_type>& xx, ROL::UpdateType type,
                         int iter) override;
 
-    virtual void update(const ROL::Vector<ttb_real> &xx, bool flag, int iter) override;
+    virtual void update(const ROL::Vector<real_type> &xx, bool flag, int iter) override;
 
-    virtual ttb_real value(const ROL::Vector<ttb_real>& x,
-                           ttb_real& tol) override;
+    virtual real_type value(const ROL::Vector<real_type>& x,
+                            real_type& tol) override;
 
-    virtual void gradient(ROL::Vector<ttb_real>& g,
-                          const ROL::Vector<ttb_real>& x,
-                          ttb_real &tol) override;
+    virtual void gradient(ROL::Vector<real_type>& g,
+                          const ROL::Vector<real_type>& x,
+                          real_type &tol) override;
 
-    virtual void hessVec(ROL::Vector<ttb_real>& hv,
-                         const ROL::Vector<ttb_real>& v,
-                         const ROL::Vector<ttb_real>& x,
-                         ttb_real& tol ) override;
+    virtual void hessVec(ROL::Vector<real_type>& hv,
+                         const ROL::Vector<real_type>& v,
+                         const ROL::Vector<real_type>& x,
+                         real_type& tol ) override;
 
-    virtual void precond(ROL::Vector<ttb_real>& pv,
-                         const ROL::Vector<ttb_real>& v,
-                         const ROL::Vector<ttb_real>& x,
-                         ttb_real& tol ) override;
+    virtual void precond(ROL::Vector<real_type>& pv,
+                         const ROL::Vector<real_type>& v,
+                         const ROL::Vector<real_type>& x,
+                         real_type& tol ) override;
 
     ROL::Ptr<vector_type> createDesignVector() const
     {
@@ -116,10 +121,15 @@ namespace Genten {
 
     ktensor_type M, V, G;
     CP_Model<tensor_type> *cp_model;
-    PCP_Model<tensor_type> *pcp_model;
+    // The Poisson model is only supported for real types (for complex types
+    // pcp_model is always null, and its type is just a placeholder)
+    using pcp_model_type =
+      std::conditional_t<is_complex_v<ttb_real>, CP_Model<tensor_type>,
+                         PCP_Model<tensor_type>>;
+    pcp_model_type *pcp_model;
     PerfHistory& history;
     SystemTimer timer;
-    ttb_real nrm_X_sq;
+    real_type nrm_X_sq;
 
   };
 
@@ -144,8 +154,12 @@ namespace Genten {
     mv.copyFromKtensor(M);
     if (algParams.loss_function_type == "gaussian")
       cp_model = new CP_Model<tensor_type>(x,  mv.getKtensor(), algParams);
-    else if (algParams.loss_function_type == "poisson")
-      pcp_model = new PCP_Model<tensor_type>(x,  mv.getKtensor(), algParams);
+    else if (algParams.loss_function_type == "poisson") {
+      if constexpr (is_complex_v<ttb_real>)
+        Genten::error("cp-opt does not support the Poisson loss for complex scalar types");
+      else
+        pcp_model = new pcp_model_type(x,  mv.getKtensor(), algParams);
+    }
     else
       Genten::error("cp-opt only supports Gaussian and Poisson loss types");
 
@@ -172,7 +186,7 @@ namespace Genten {
   template <typename Tensor>
   void
   CP_RolObjective<Tensor>::
-  update(const ROL::Vector<ttb_real>& xx, ROL::UpdateType type, int iter)
+  update(const ROL::Vector<real_type>& xx, ROL::UpdateType type, int iter)
   {
     GENTEN_TIME_MONITOR("CP_RolObjective::update");
 
@@ -214,7 +228,7 @@ namespace Genten {
   template <typename Tensor>
   void
   CP_RolObjective<Tensor>::
-  update(const ROL::Vector<ttb_real>& xx, bool flag, int iter)
+  update(const ROL::Vector<real_type>& xx, bool flag, int iter)
   {
     update(xx, ROL::UpdateType::Accept, iter);
   }
@@ -222,9 +236,9 @@ namespace Genten {
   // Compute value of the objective function:
   //      0.5 * ||X-M||^2 = 0.5* (||X||^2 + ||M||^2) - <X,M>
   template <typename Tensor>
-  typename CP_RolObjective<Tensor>::ttb_real
+  typename CP_RolObjective<Tensor>::real_type
   CP_RolObjective<Tensor>::
-  value(const ROL::Vector<ttb_real>& xx, ttb_real& tol)
+  value(const ROL::Vector<real_type>& xx, real_type& tol)
   {
     GENTEN_TIME_MONITOR("CP_RolObjective::value");
 
@@ -236,14 +250,14 @@ namespace Genten {
     x.copyToKtensor(M);
 #endif
 
-    ttb_real res;
+    real_type res;
     if (cp_model != nullptr)
       res = cp_model->value(M);
     else
       res = pcp_model->value(M);
 
     history.lastEntry().residual = res;
-    history.lastEntry().fit = ttb_real(1.0) - res;
+    history.lastEntry().fit = real_type(1.0) - res;
 
     return res;
   }
@@ -253,8 +267,8 @@ namespace Genten {
   template <typename Tensor>
   void
   CP_RolObjective<Tensor>::
-  gradient(ROL::Vector<ttb_real>& gg, const ROL::Vector<ttb_real>& xx,
-           ttb_real &tol)
+  gradient(ROL::Vector<real_type>& gg, const ROL::Vector<real_type>& xx,
+           real_type &tol)
   {
     GENTEN_TIME_MONITOR("CP_RolObjective::gradient");
 
@@ -284,8 +298,8 @@ namespace Genten {
   template <typename Tensor>
   void
   CP_RolObjective<Tensor>::
-  hessVec(ROL::Vector<ttb_real>& hhv, const ROL::Vector<ttb_real>& vv,
-          const ROL::Vector<ttb_real>& xx, ttb_real &tol)
+  hessVec(ROL::Vector<real_type>& hhv, const ROL::Vector<real_type>& vv,
+          const ROL::Vector<real_type>& xx, real_type &tol)
   {
     GENTEN_TIME_MONITOR("CP_RolObjective::hessVec");
 
@@ -316,8 +330,8 @@ namespace Genten {
   template <typename Tensor>
   void
   CP_RolObjective<Tensor>::
-  precond(ROL::Vector<ttb_real>& ppv, const ROL::Vector<ttb_real>& vv,
-          const ROL::Vector<ttb_real>& xx, ttb_real &tol)
+  precond(ROL::Vector<real_type>& ppv, const ROL::Vector<real_type>& vv,
+          const ROL::Vector<real_type>& xx, real_type &tol)
   {
     GENTEN_TIME_MONITOR("CP_RolObjective::precond");
 

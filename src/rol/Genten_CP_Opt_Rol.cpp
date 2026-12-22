@@ -83,6 +83,9 @@ namespace Genten {
     if (x.ndims() != u.ndims())
       Genten::error("Genten::cp_opt - u and x have different num dims");
 
+    // ROL's scalar type (the magnitude type for complex scalar types)
+    using real_type = magnitude_t<ttb_real>;
+
     const ProcessorMap* pmap = u.getProcessorMap();
 
     Genten::SystemTimer timer(1, pmap);
@@ -93,6 +96,8 @@ namespace Genten {
     // scalar type, and clamped to the scalar type's range when set
     double lb = poisson ? 0.0 : algParams.lower;
     double ub = algParams.upper;
+    if (is_complex_v<ttb_real> && (lb != -DOUBLE_MAX || ub != DOUBLE_MAX))
+      Genten::error("Genten::cp_opt - bound constraints are not supported for complex scalar types");
 
     // Distribute the initial guess to have weights of one since the objective
     // does not include gradients w.r.t. weights
@@ -142,19 +147,21 @@ namespace Genten {
     g->set(z->dual());
 
     // Create optimization problem
-    ROL::Ptr< ROL::Problem<ttb_real> > problem =
-      ROL::makePtr< ROL::Problem<ttb_real> >(objective, z, g);
+    ROL::Ptr< ROL::Problem<real_type> > problem =
+      ROL::makePtr< ROL::Problem<real_type> >(objective, z, g);
 
-    // Create bound constraints
-    if (lb != -DOUBLE_MAX || ub != DOUBLE_MAX) {
-      ROL::Ptr<vector_type> lower = objective->createDesignVector();
-      ROL::Ptr<vector_type> upper = objective->createDesignVector();
-      const double max_t = Kokkos::Experimental::finite_max_v<ttb_real>;
-      lower->setScalar(ttb_real(std::max(lb, -max_t)));
-      upper->setScalar(ttb_real(std::min(ub, max_t)));
-      ROL::Ptr<ROL::BoundConstraint<ttb_real> > bounds =
-        ROL::makePtr<RolBoundConstraint<vector_type> >(lower, upper);
-      problem->addBoundConstraint(bounds);
+    // Create bound constraints (real types only)
+    if constexpr (!is_complex_v<ttb_real>) {
+      if (lb != -DOUBLE_MAX || ub != DOUBLE_MAX) {
+        ROL::Ptr<vector_type> lower = objective->createDesignVector();
+        ROL::Ptr<vector_type> upper = objective->createDesignVector();
+        const double max_t = Kokkos::Experimental::finite_max_v<ttb_real>;
+        lower->setScalar(ttb_real(std::max(lb, -max_t)));
+        upper->setScalar(ttb_real(std::min(ub, max_t)));
+        ROL::Ptr<ROL::BoundConstraint<ttb_real> > bounds =
+          ROL::makePtr<RolBoundConstraint<vector_type> >(lower, upper);
+        problem->addBoundConstraint(bounds);
+      }
     }
 
     // Finalize problem
@@ -165,14 +172,14 @@ namespace Genten {
     // Check interface consistency
     const bool do_checks = params.get("Check ROL Interface", false);
     if (do_checks) {
-      const ttb_real scale = params.get("ROL Interface Check F.D. Direction Scale", 0.1);
+      const real_type scale = params.get("ROL Interface Check F.D. Direction Scale", 0.1);
       problem->check(true, stream, z, scale);
     }
 
     // Create ROL optimization solver
-    convertRolParameters<ttb_real>(params.sublist("ROL"));
+    convertRolParameters<real_type>(params.sublist("ROL"));
     Teuchos::ParameterList& rol_params = params.sublist("ROL");
-    ROL::Solver<ttb_real> solver(problem, rol_params);
+    ROL::Solver<real_type> solver(problem, rol_params);
 
     // Run CP
     {
@@ -190,10 +197,9 @@ namespace Genten {
     history.lastEntry().cum_time = timer.getTotalTime(0);
 
     // Compute final fit
-    ttb_real tol;
-    const ttb_real res = objective->value(*z, tol);
-    const ttb_real nrm = x.global_norm();
-    const ttb_real fit = ttb_real(1.0) - res ;
+    real_type tol;
+    const real_type res = objective->value(*z, tol);
+    const real_type fit = real_type(1.0) - res ;
     if (algParams.printitn > 0) {
       stream << "Final loss = " << res << std::endl;
       if (!poisson)

@@ -73,8 +73,8 @@ namespace Genten {
 template <typename ttb_real>
 SptnFileHeader::SptnFileHeader(const SptensorT<ttb_real,DefaultHostExecutionSpace>& X,
                                const float_size_type float_size) :
-  ndims(X.ndims()), float_bits(float_size), dim_lengths(ndims), dim_bits(ndims),
-  nnz(X.nnz())
+  ndims(X.ndims()), float_bits(float_size), is_complex(is_complex_v<ttb_real>),
+  dim_lengths(ndims), dim_bits(ndims), nnz(X.nnz())
 {
   for (nd_type n=0; n<ndims; ++n) {
     dim_lengths[n] = X.size(n);
@@ -103,6 +103,10 @@ SptnFileHeader::SptnFileHeader(const ptree& tree)
       Genten::error("value-bits must be one of 16, 32, or 64!");
   }
 
+  // Whether values are complex (optional, defaults to false)
+  is_complex = false;
+  parse_ptree_value(tree, "complex", is_complex);
+
   // Parse bits to hold each subscript (optional, defaults to 32)
   std::vector<int> sub_bits(ndims, 32);
   if (tree.get_child_optional("sub-bits")) {
@@ -120,7 +124,8 @@ SptnFileHeader::SptnFileHeader(const ptree& tree)
 
 std::uint64_t
 SptnFileHeader::bytesInDataLine() const {
-  return std::accumulate(dim_bits.begin(), dim_bits.end(), sub_size_type(float_bits)) / 8;
+  const sub_size_type value_bits = (is_complex ? 2 : 1) * float_bits;
+  return std::accumulate(dim_bits.begin(), dim_bits.end(), value_bits) / 8;
 }
 
 std::uint64_t
@@ -186,8 +191,9 @@ SptnFileHeader::readBinary(std::istream& in)
 {
   std::string hi = "xxxx";
   in.read(&hi[0], 4 * sizeof(char));
-  if (hi != "sptn")
-    Genten::error("First 4 bytes are not sptn");
+  if (hi != "sptn" && hi != "sptc")
+    Genten::error("First 4 bytes are not sptn or sptc");
+  is_complex = (hi == "sptc");
 
   // Number of dimensions
   in.read(reinterpret_cast<char*>(&ndims), sizeof(nd_type));
@@ -212,7 +218,7 @@ SptnFileHeader::readBinary(std::istream& in)
 void
 SptnFileHeader::writeBinary(std::ostream& out)
 {
-  out.write("sptn", 4);
+  out.write(is_complex ? "sptc" : "sptn", 4);
   out.write(reinterpret_cast<char*>(&ndims), sizeof(nd_type));
   out.write(reinterpret_cast<char*>(&float_bits), sizeof(float_size_type));
   for (nd_type n=0; n<ndims; ++n)
@@ -225,7 +231,8 @@ SptnFileHeader::writeBinary(std::ostream& out)
 template <typename ttb_real>
 DntnFileHeader::DntnFileHeader(const TensorT<ttb_real,DefaultHostExecutionSpace>& X,
                                const float_size_type float_size) :
-  ndims(X.ndims()), float_bits(float_size), dim_lengths(ndims), nnz(X.nnz())
+  ndims(X.ndims()), float_bits(float_size), is_complex(is_complex_v<ttb_real>),
+  dim_lengths(ndims), nnz(X.nnz())
 {
   for (nd_type n=0; n<ndims; ++n)
     dim_lengths[n] = X.size(n);
@@ -252,6 +259,10 @@ DntnFileHeader::DntnFileHeader(const ptree& tree)
     if (float_bits != 16 && float_bits != 32 && float_bits != 64)
       Genten::error("value-bits must be one of 16, 32, or 64!");
   }
+
+  // Whether values are complex (optional, defaults to false)
+  is_complex = false;
+  parse_ptree_value(tree, "complex", is_complex);
 }
 
 small_vector<std::uint64_t>
@@ -304,8 +315,9 @@ DntnFileHeader::readBinary(std::istream& in)
 {
   std::string hi = "xxxx";
   in.read(&hi[0], 4 * sizeof(char));
-  if (hi != "dntn")
-    Genten::error("First 4 bytes are not dntn");
+  if (hi != "dntn" && hi != "dntc")
+    Genten::error("First 4 bytes are not dntn or dntc");
+  is_complex = (hi == "dntc");
 
   // Number of dimensions
   in.read(reinterpret_cast<char*>(&ndims), sizeof(nd_type));
@@ -325,7 +337,7 @@ DntnFileHeader::readBinary(std::istream& in)
 void
 DntnFileHeader::writeBinary(std::ostream& out)
 {
-  out.write("dntn", 4);
+  out.write(is_complex ? "dntc" : "dntn", 4);
   out.write(reinterpret_cast<char*>(&ndims), sizeof(nd_type));
   out.write(reinterpret_cast<char*>(&float_bits), sizeof(float_size_type));
   for (nd_type n=0; n<ndims; ++n)
@@ -336,6 +348,7 @@ DntnFileHeader::writeBinary(std::ostream& out)
 std::ostream&
 operator<<(std::ostream& os, const SptnFileHeader& h) {
   os << "\tDimensions : " << h.ndims << "\n";
+  os << "\tValue type : " << (h.is_complex ? "complex" : "real") << "\n";
   os << "\tValue bits : " << h.float_bits << "\n";
   os << "\tMode sizes : ";
   for (auto s : h.dim_lengths) {
@@ -355,6 +368,7 @@ operator<<(std::ostream& os, const SptnFileHeader& h) {
 std::ostream&
 operator<<(std::ostream& os, const DntnFileHeader& h) {
   os << "\tDimensions : " << h.ndims << "\n";
+  os << "\tValue type : " << (h.is_complex ? "complex" : "real") << "\n";
   os << "\tValue bits : " << h.float_bits << "\n";
   os << "\tMode sizes : ";
   for (auto s : h.dim_lengths) {
@@ -447,6 +461,35 @@ double readDataValue(std::istream& inFile, const uint64_t size) {
   return fp64;
 }
 
+// Write one value, as its real and imaginary parts for complex types
+template <typename ttb_real>
+void writeValue(std::ostream& outFile, const ttb_real& value,
+                const uint64_t size) {
+  if constexpr (Genten::is_complex_v<ttb_real>) {
+    writeDataValue(outFile, Genten::real(value), size);
+    writeDataValue(outFile, Genten::imag(value), size);
+  }
+  else
+    writeDataValue(outFile, value, size);
+}
+
+// Read one value.  Complex files store the real and imaginary parts, and
+// real files read into complex types get zero imaginary parts.
+template <typename ttb_real>
+ttb_real readValue(std::istream& inFile, const uint64_t size,
+                   const bool file_is_complex) {
+  if constexpr (Genten::is_complex_v<ttb_real>) {
+    using mag_type = Genten::magnitude_t<ttb_real>;
+    const mag_type re = readDataValue(inFile, size);
+    const mag_type im = file_is_complex ? readDataValue(inFile, size) : 0.0;
+    return ttb_real(re, im);
+  }
+  else {
+    (void) file_is_complex;
+    return readDataValue(inFile, size);
+  }
+}
+
 
 
 template <typename ttb_real>
@@ -458,6 +501,7 @@ Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_sparse
 
   Genten::SptnFileHeader h;
   h.readBinary(infile);
+  Genten::check_binary_complex<ttb_real>(h.is_complex);
 
   // Allocate tensor
   Genten::IndxArray sz(h.ndims);
@@ -469,7 +513,7 @@ Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_sparse
   for (Genten::SptnFileHeader::nnz_type i=0; i<h.nnz; ++i) {
     for (Genten::SptnFileHeader::nd_type n=0; n<h.ndims; ++n)
       x.subscript(i,n) = readSubValue(infile, h.dim_bits[n]);
-    x.value(i) = readDataValue(infile, h.float_bits);
+    x.value(i) = readValue<ttb_real>(infile, h.float_bits, h.is_complex);
   }
 
   return x;
@@ -479,6 +523,7 @@ template <typename ttb_real>
 Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_sparse_tensor(const std::string& filename,
                                            const Genten::SptnFileHeader& h)
 {
+  Genten::check_binary_complex<ttb_real>(h.is_complex);
   std::ifstream infile(filename, std::ios::binary);
   if (!infile)
     Genten::error("Could not open input file " + filename);
@@ -493,14 +538,14 @@ Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_sparse
   for (Genten::SptnFileHeader::nnz_type i=0; i<h.nnz; ++i) {
     for (Genten::SptnFileHeader::nd_type n=0; n<h.ndims; ++n)
       x.subscript(i,n) = readSubValue(infile, h.dim_bits[n]);
-    x.value(i) = readDataValue(infile, h.float_bits);
+    x.value(i) = readValue<ttb_real>(infile, h.float_bits, h.is_complex);
   }
 
   return x;
 }
 
 template <typename ttb_real>
-Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_dense_tensor(const std::string& filename)
+Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_dense_tensor(const std::string& filename)
 {
   std::ifstream infile(filename, std::ios::binary);
   if (!infile)
@@ -508,6 +553,7 @@ Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_dense_
 
   Genten::DntnFileHeader h;
   h.readBinary(infile);
+  Genten::check_binary_complex<ttb_real>(h.is_complex);
 
   // Allocate tensor
   Genten::IndxArray sz(h.ndims);
@@ -517,15 +563,16 @@ Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_dense_
 
   // Read onzeros
   for (Genten::DntnFileHeader::nnz_type i=0; i<h.nnz; ++i)
-    x[i] = readDataValue(infile, h.float_bits);
+    x[i] = readValue<ttb_real>(infile, h.float_bits, h.is_complex);
 
   return x;
 }
 
 template <typename ttb_real>
-Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_dense_tensor(const std::string& filename,
+Genten::TensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_dense_tensor(const std::string& filename,
                                           const Genten::DntnFileHeader& h)
 {
+  Genten::check_binary_complex<ttb_real>(h.is_complex);
   std::ifstream infile(filename, std::ios::binary);
   if (!infile)
     Genten::error("Could not open input file " + filename);
@@ -538,7 +585,7 @@ Genten::SptensorT<ttb_real,Genten::DefaultHostExecutionSpace> read_binary_dense_
 
   // Read onzeros
   for (Genten::DntnFileHeader::nnz_type i=0; i<h.nnz; ++i)
-    x[i] = readDataValue(infile, h.float_bits);
+    x[i] = readValue<ttb_real>(infile, h.float_bits, h.is_complex);
 
   return x;
 }
@@ -660,7 +707,7 @@ void write_binary_sparse_tensor(const std::string filename,
 {
   /*
    * The output file will have the following form:
-   * 73 70 74 6e                   -> 4 char 'sptn'
+   * 73 70 74 6e                   -> 4 char 'sptn' ('sptc' for complex)
    * ndims                         -> uint32_t
    * bits_for_float_type           -> uint32_t
    * size0 size1 size2 size3 size4 -> ndims uint64_t
@@ -672,7 +719,7 @@ void write_binary_sparse_tensor(const std::string filename,
    * described above.  unlike the textual format we will always use zero based
    * indexing
    * 1 1 1 1049 156 1.000000 -> uint16_t uint16_t uint16_t uint16_t uint32_t
-   * float_type
+   * float_type (real part then imaginary part for complex)
    */
   std::ofstream outfile(filename, std::ios::binary);
   if (!outfile)
@@ -685,7 +732,7 @@ void write_binary_sparse_tensor(const std::string filename,
   for (Genten::SptnFileHeader::nnz_type i=0; i<h.nnz; ++i) {
     for (Genten::SptnFileHeader::nd_type n=0; n<h.ndims; ++n)
       writeSubValue(outfile, x.subscript(i,n), h.dim_bits[n]);
-    writeDataValue(outfile, x.value(i), float_data_size);
+    writeValue(outfile, x.value(i), float_data_size);
   }
 }
 
@@ -697,12 +744,13 @@ void write_binary_dense_tensor(const std::string filename,
 {
   /*
    * The output file will have the following form:
-   * 73 70 74 6e                   -> 4 char 'dntn'
+   * 73 70 74 6e                   -> 4 char 'dntn' ('dntc' for complex)
    * ndims                         -> uint32_t
    * bits_for_float_type           -> uint32_t
    * size0 size1 size2 size3 size4 -> ndims uint64_t
    * number_non_zero               -> uint64_t
-   * 1.000000                      -> float_type
+   * 1.000000                      -> float_type (real part then imaginary
+   *                                  part for complex)
    */
   std::ofstream outfile(filename, std::ios::binary);
   if (!outfile)
@@ -713,7 +761,7 @@ void write_binary_dense_tensor(const std::string filename,
     h.writeBinary(outfile);
 
   for (Genten::DntnFileHeader::nnz_type i=0; i<h.nnz; ++i)
-    writeDataValue(outfile, x[i], float_data_size);
+    writeValue(outfile, x[i], float_data_size);
 }
 
 }
@@ -1026,14 +1074,14 @@ queryFile()
     try {
       std::string header = "xxxx";
       file.read(&header[0], 4);
-      if (header == "sptn") {
+      if (header == "sptn" || header == "sptc") {
         is_sparse = true;
         is_dense  = false;
         is_binary = true;
         is_text   = false;
         return;
       }
-      else if (header == "dntn") {
+      else if (header == "dntn" || header == "dntc") {
         is_sparse = false;
         is_dense  = true;
         is_binary = true;
@@ -1054,14 +1102,18 @@ queryFile()
       std::ifstream file(filename);
       std::getline(file, header);
     }
-    if (header == "sptensor") {
+    // The type keyword may be followed by modifiers (index base, complex)
+    std::vector<std::string> header_tokens;
+    Genten::splitStr(header, header_tokens, " \t\r");
+    const std::string type = header_tokens.empty() ? "" : header_tokens[0];
+    if (type == "sptensor") {
       is_sparse = true;
       is_dense  = false;
       is_binary = false;
       is_text   = true;
       return;
     }
-    else if (header == "tensor") {
+    else if (type == "tensor") {
       is_sparse = false;
       is_dense  = true;
       is_binary = false;
@@ -1073,11 +1125,9 @@ queryFile()
       // into a tuple of coordinates and a value.  stol/stod throw if the
       // conversion is invalid, so if they all succeed, we assume it is a
       // valid sparse entry.
-      std::vector<std::string> tokens;
-      std::stringstream ss(header);
-      std::string t;
-      while (std::getline(ss,t,' '))
-        tokens.push_back(t);
+      const std::vector<std::string>& tokens = header_tokens;
+      if (tokens.size() < 2)
+        Genten::error("not a sparse tensor entry");
       for (unsigned i=0; i<tokens.size()-1; ++i) {
         long l = std::stol(tokens[i]);
         (void) l;

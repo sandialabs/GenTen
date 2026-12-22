@@ -1,0 +1,32 @@
+{
+    "solver-method": "cp-opt",
+    "timings": true,
+    "tensor":
+    {
+        "input-file": "data/complex_data_dense.txt",
+        "format": "dense"
+    },
+    "k-tensor":
+    {
+        "rank": 3,
+        "output-file": "complex.ktn",
+        "initial-guess": "rand",
+        "distributed-guess": "serial",
+        "seed": 8,
+        "prng": false
+    },
+    "cp-opt":
+    {
+        "method": "rol",
+        "maxiters": 500,
+        "gtol": 1e-10
+    },
+    "testing":
+    {
+        "final-fit":
+        {
+            "value": 1.0,
+            "absolute-tolerance": 1e-3
+        }
+    }
+}

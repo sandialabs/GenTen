@@ -163,10 +163,16 @@ struct TestConfigs<TypeList<Scalars...>, Spaces> {
       typename TestConfigsForScalar<Scalars, Spaces>::type...>::type;
 };
 
-// The scalar types GenTen is instantiated on (the leading void avoids a
+// The real scalar types GenTen is instantiated on (the leading void avoids a
 // leading comma)
 #define GENTEN_TEST_SCALAR_TYPE_ENTRY(ARG, SCALAR) , SCALAR
-using scalar_types = typename DropFirst<TypeList<void GENTEN_FOR_EACH_SCALAR_TYPE(
+using scalar_types = typename DropFirst<TypeList<void GENTEN_FOR_EACH_REAL_SCALAR_TYPE(
+    GENTEN_TEST_SCALAR_TYPE_ENTRY, )>>::type;
+#undef GENTEN_TEST_SCALAR_TYPE_ENTRY
+
+// The complex scalar types GenTen is instantiated on (may be empty)
+#define GENTEN_TEST_SCALAR_TYPE_ENTRY(ARG, SCALAR) , SCALAR
+using complex_scalar_types = typename DropFirst<TypeList<void GENTEN_FOR_EACH_COMPLEX_SCALAR_TYPE(
     GENTEN_TEST_SCALAR_TYPE_ENTRY, )>>::type;
 #undef GENTEN_TEST_SCALAR_TYPE_ENTRY
 
@@ -191,6 +197,14 @@ using genten_test_types = typename Impl::ToGtestTypes<
 // instantiated on.  Fixtures define ttb_real from the configuration.
 using genten_scalar_test_types = typename Impl::ToGtestTypes<
     typename Impl::ScalarTestConfigs<Impl::scalar_types>::type>::type;
+
+// Test configurations for tests of complex scalar types on device data:  each
+// complex scalar type GenTen is instantiated on with each execution space.
+// Only use when HAVE_COMPLEX_SCALAR_TYPES is defined.
+using genten_complex_test_types = typename Impl::ToGtestTypes<
+    typename Impl::TestConfigs<Impl::complex_scalar_types,
+                               typename Impl::ToTypeList<
+                                   genten_test_spaces>::type>::type>::type;
 
 // Host types for the scalar type ttb_real (shadowing the convenience typedefs
 // for the default scalar type), for use within tests and test helpers

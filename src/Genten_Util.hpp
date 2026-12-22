@@ -154,6 +154,19 @@ namespace Genten {                                                      \
   GENTEN_FOR_EACH_SCALAR_TYPE(GENTEN_INST_SCALAR_SPACE_HELPER,INSTMACRO) \
 }
 
+// Instantiate INSTMACRO(SCALAR,SPACE) for each real scalar type and each
+// enabled execution space (for code that only supports real scalar types)
+#define GENTEN_INST_REAL(INSTMACRO)                                     \
+namespace Genten {                                                      \
+  GENTEN_FOR_EACH_REAL_SCALAR_TYPE(GENTEN_INST_SCALAR_SPACE_HELPER,INSTMACRO) \
+}
+
+// Instantiate INSTMACRO(SCALAR) for each real scalar type
+#define GENTEN_INST_REAL_SCALAR(INSTMACRO)                              \
+namespace Genten {                                                      \
+  GENTEN_FOR_EACH_REAL_SCALAR_TYPE(GENTEN_INST_SCALAR_HELPER,INSTMACRO) \
+}
+
 // Instantiate INSTMACRO(SPACE) for each enabled execution space (for code
 // that does not depend on the scalar type)
 #define GENTEN_INST_SPACE(INSTMACRO)            \
@@ -225,14 +238,16 @@ namespace Genten {
     enum type {
       Float,
       Double,
+      ComplexFloat,
+      ComplexDouble,
       Default
     };
     static constexpr type types[] = {
-      Float, Double, Default
+      Float, Double, ComplexFloat, ComplexDouble, Default
     };
     static constexpr unsigned num_types = sizeof(types) / sizeof(types[0]);
     static constexpr const char* names[] = {
-      "float", "double", "default"
+      "float", "double", "complex_float", "complex_double", "default"
     };
     static constexpr type default_type = Default;
 
@@ -260,6 +275,14 @@ namespace Genten {
   template <> struct ScalarTypeTraits<double> {
     static constexpr Scalar_Type::type type = Scalar_Type::Double;
     static constexpr const char* name = "double";
+  };
+  template <> struct ScalarTypeTraits< Kokkos::complex<float> > {
+    static constexpr Scalar_Type::type type = Scalar_Type::ComplexFloat;
+    static constexpr const char* name = "complex_float";
+  };
+  template <> struct ScalarTypeTraits< Kokkos::complex<double> > {
+    static constexpr Scalar_Type::type type = Scalar_Type::ComplexDouble;
+    static constexpr const char* name = "complex_double";
   };
 
   // Solver method
@@ -611,15 +634,18 @@ namespace Genten {
   KOKKOS_INLINE_FUNCTION
   bool  isEqualToTol(ttb_real  d1,
                      ttb_real  d2,
-                     typename std::common_type<ttb_real>::type  dTol)
+                     magnitude_t<ttb_real>  dTol)
   {
+    typedef ScalarTraits<ttb_real> ST;
+    typedef magnitude_t<ttb_real> mag_type;
+
     // Numerator = fabs(d1 - d2).
-    ttb_real  dDiff = std::fabs(d1 - d2);
+    mag_type  dDiff = ST::abs(d1 - d2);
 
     // Denominator  = max(1, fabs(d1), fabs(d2).
-    ttb_real  dAbs1 = std::fabs(d1);
-    ttb_real  dAbs2 = std::fabs(d2);
-    ttb_real  dD = 1.0;
+    mag_type  dAbs1 = ST::abs(d1);
+    mag_type  dAbs2 = ST::abs(d2);
+    mag_type  dD = 1.0;
     if ((dAbs1 > 1.0) || (dAbs2 > 1.0))
     {
       if (dAbs1 > dAbs2)
@@ -629,7 +655,7 @@ namespace Genten {
     }
 
     // Relative difference.
-    ttb_real  dRelDiff = dDiff / dD;
+    mag_type  dRelDiff = dDiff / dD;
 
     // Compare the relative difference to the tolerance.
     return dRelDiff < dTol;

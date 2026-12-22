@@ -82,7 +82,7 @@ void init_subs(const SubsViewType& subs, const T* sbs, const ttb_indx shift)
 }
 
 template <typename ttb_real, typename ExecSpace, typename Layout>
-ttb_indx countNonzeros(const TensorImpl<ttb_real,ExecSpace,Layout>& x, const ttb_real tol)
+ttb_indx countNonzeros(const TensorImpl<ttb_real,ExecSpace,Layout>& x, const magnitude_t<ttb_real> tol)
 {
   const ttb_indx ne = x.numel();
   ttb_indx nz = 0;
@@ -90,7 +90,7 @@ ttb_indx countNonzeros(const TensorImpl<ttb_real,ExecSpace,Layout>& x, const ttb
                          Kokkos::RangePolicy<ExecSpace>(0,ne),
                          KOKKOS_LAMBDA(const ttb_indx i, ttb_indx& n)
   {
-    if (std::abs(x[i]) > tol) ++n;
+    if (ScalarTraits<ttb_real>::abs(x[i]) > tol) ++n;
   }, nz);
   return nz;
 }
@@ -98,7 +98,7 @@ ttb_indx countNonzeros(const TensorImpl<ttb_real,ExecSpace,Layout>& x, const ttb
 template <typename ttb_real, typename ExecSpace, typename Layout, typename SubsViewType, typename ValsViewType>
 void copyFromTensor(const TensorImpl<ttb_real,ExecSpace,Layout>& x,
                     const SubsViewType& subs, const ValsViewType& vals,
-                    const ttb_real tol)
+                    const magnitude_t<ttb_real> tol)
 {
   Kokkos::View<ttb_indx,ExecSpace> nonzero_index("nonzero_index");
   const ttb_indx ne = x.numel();
@@ -107,7 +107,7 @@ void copyFromTensor(const TensorImpl<ttb_real,ExecSpace,Layout>& x,
                        KOKKOS_LAMBDA(const ttb_indx i)
   {
     const ttb_real xv = x[i];
-    if (std::abs(xv) > tol) {
+    if (ScalarTraits<ttb_real>::abs(xv) > tol) {
       const ttb_indx ind = Kokkos::atomic_fetch_add(&(nonzero_index()), 1);
       vals[ind] = xv;
       auto sub = Kokkos::subview(subs, ind, Kokkos::ALL);
@@ -274,7 +274,7 @@ SptensorImpl(const std::vector<ttb_indx>& dims,
 template <typename ttb_real, typename ExecSpace>
 Genten::SptensorImpl<ttb_real,ExecSpace>::
 SptensorImpl(const TensorT<ttb_real,ExecSpace>& x,
-             const ttb_real tol) :
+             const magnitude_t<ttb_real> tol) :
   siz(x.size().clone()), nNumDims(x.ndims()), values(),
   subs(), subs_gids(), perm(),
   is_sorted(false),
@@ -343,7 +343,7 @@ words(ttb_indx& iw, ttb_indx& rw) const
 
 template <typename ttb_real, typename ExecSpace>
 bool Genten::SptensorImpl<ttb_real,ExecSpace>::
-isEqual(const Genten::SptensorT<ttb_real,ExecSpace> & b, ttb_real tol) const
+isEqual(const Genten::SptensorT<ttb_real,ExecSpace> & b, magnitude_t<ttb_real> tol) const
 {
   // Check for equal sizes.
   if (this->ndims() != b.ndims())
@@ -415,7 +415,7 @@ divide(const Genten::KtensorT<ttb_real,ExecSpace> & K,
   {
     this->getSubscripts(i,subs);
     ttb_real val = K.entry(subs);
-    if (fabs(val) < epsilon)
+    if (ScalarTraits<ttb_real>::abs(val) < Genten::real(epsilon))
     {
       values[i] /= epsilon;
     }

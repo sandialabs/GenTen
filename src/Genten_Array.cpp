@@ -214,7 +214,8 @@ operator==(const Genten::ArrayT<ttb_real,ExecSpace> & a) const
 }
 
 template <typename ttb_real, typename ExecSpace>
-ttb_real Genten::ArrayT<ttb_real,ExecSpace>::
+typename Genten::ArrayT<ttb_real,ExecSpace>::magnitude_type
+Genten::ArrayT<ttb_real,ExecSpace>::
 norm(Genten::NormType ntype) const
 {
 #ifdef HAVE_CALIPER
@@ -224,17 +225,17 @@ norm(Genten::NormType ntype) const
   const ttb_indx sz = data.extent(0);
   Kokkos::RangePolicy<ExecSpace> policy(0,sz);
   auto my_data = data; // can't capture *this by value
-  ttb_real nrm;
+  typedef ScalarTraits<ttb_real> ST;
+  magnitude_type nrm;
   switch(ntype)
   {
   case NormOne:
   {
     Kokkos::parallel_reduce("Genten::Array::norm_1_kernel",
                             policy,
-                            KOKKOS_LAMBDA(const ttb_indx i, ttb_real& t)
+                            KOKKOS_LAMBDA(const ttb_indx i, magnitude_type& t)
     {
-      ttb_real v = my_data(i);
-      t += (v >= 0 ? v : -v);
+      t += ST::abs(my_data(i));
     }, nrm);
     Kokkos::fence();
     break;
@@ -243,9 +244,9 @@ norm(Genten::NormType ntype) const
   {
     Kokkos::parallel_reduce("Genten::Array::norm_2_kernel",
                             policy,
-                            KOKKOS_LAMBDA(const ttb_indx i, ttb_real& t)
+                            KOKKOS_LAMBDA(const ttb_indx i, magnitude_type& t)
     {
-      t += my_data(i)*my_data(i);
+      t += ST::abs2(my_data(i));
     }, nrm);
     Kokkos::fence();
     nrm = std::sqrt(nrm);
@@ -255,12 +256,12 @@ norm(Genten::NormType ntype) const
   {
     Kokkos::parallel_reduce("Genten::Array::norm_inf_kernel",
                             policy,
-                            KOKKOS_LAMBDA(const ttb_indx i, ttb_real& t)
+                            KOKKOS_LAMBDA(const ttb_indx i, magnitude_type& t)
     {
-      const ttb_real u = std::fabs(my_data(i));
+      const magnitude_type u = ST::abs(my_data(i));
       if (u > t)
         t = u;
-    }, Kokkos::Max<ttb_real>(nrm));
+    }, Kokkos::Max<magnitude_type>(nrm));
     Kokkos::fence();
     break;
   }
@@ -307,7 +308,7 @@ dot(const Genten::ArrayT<ttb_real,ExecSpace> & y) const
                           Kokkos::RangePolicy<ExecSpace>(0,sz),
                           KOKKOS_LAMBDA(const ttb_indx i, ttb_real& t)
   {
-    t += d(i)*y.data(i);
+    t += ScalarTraits<ttb_real>::conj(d(i))*y.data(i);
   }, value);
   Kokkos::fence();
 
@@ -316,7 +317,7 @@ dot(const Genten::ArrayT<ttb_real,ExecSpace> & y) const
 
 template <typename ttb_real, typename ExecSpace>
 bool Genten::ArrayT<ttb_real,ExecSpace>::
-isEqual(const Genten::ArrayT<ttb_real,ExecSpace> & y, ttb_real tol) const
+isEqual(const Genten::ArrayT<ttb_real,ExecSpace> & y, magnitude_type tol) const
 {
   // Check for equal sizes.
   const ttb_indx sz = data.extent(0);

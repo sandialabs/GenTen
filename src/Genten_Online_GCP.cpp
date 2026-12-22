@@ -429,4 +429,4 @@ namespace Genten {
     ArrayT<SCALAR,DefaultHostExecutionSpace>& fest,                                                        \
     ArrayT<SCALAR,DefaultHostExecutionSpace>& ften);
 
-GENTEN_INST(INST_MACRO)
+GENTEN_INST_REAL(INST_MACRO)

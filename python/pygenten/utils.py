@@ -6,6 +6,36 @@ import pygenten._pygenten as gt
 import json
 import numpy
 
+def scalar_type_of_dtype(dtype):
+    """
+    Return the GenTen scalar type name ("float", "double", "complex_float" or
+    "complex_double") corresponding to the given numpy dtype, or the default
+    scalar type for any other dtype.
+    """
+    names = { numpy.dtype(numpy.float32): "float",
+              numpy.dtype(numpy.float64): "double",
+              numpy.dtype(numpy.complex64): "complex_float",
+              numpy.dtype(numpy.complex128): "complex_double" }
+    return names.get(numpy.dtype(dtype), gt.default_scalar_type)
+
+def get_class(base, scalar_type="default"):
+    """
+    Return the pygenten class for the given base name ("Tensor", "Sptensor",
+    "Ktensor" or "DistTensorContext") and scalar type.
+
+    Classes for the default scalar type use the base name (e.g., Tensor), and
+    classes for other scalar types append the scalar type name (e.g.,
+    Tensor_float or Tensor_complex_double).  Only the scalar types GenTen was
+    configured with (pygenten.scalar_types) are available.
+    """
+    if scalar_type == "default":
+        scalar_type = gt.default_scalar_type
+    if scalar_type not in gt.scalar_types:
+        raise RuntimeError("Scalar type " + str(scalar_type) + " is not supported by this build of GenTen (supported types are " + str(gt.scalar_types) + ")")
+    if scalar_type == gt.default_scalar_type:
+        return getattr(gt, base)
+    return getattr(gt, base + "_" + scalar_type)
+
 def make_algparams(args):
     """
     Utility function for converting a dict to a pygenten.AlgParms.
@@ -38,7 +68,7 @@ def make_algparams(args):
         a.parse(arg_list)
     return a
 
-def read_and_distribute_tensor(filename, file_type=None, format=None, shape=None, nnz=None, value_bits=None, sub_bits=None, index_base=0, compressed=False, **kwargs):
+def read_and_distribute_tensor(filename, file_type=None, format=None, shape=None, nnz=None, value_bits=None, sub_bits=None, index_base=0, compressed=False, scalar_type="default", **kwargs):
     """
     Read a tensor from a file and distribute it in parallel.
 
@@ -55,12 +85,15 @@ def read_and_distribute_tensor(filename, file_type=None, format=None, shape=None
         for reading sparse, binary files without headers
       * index_base (int): starting index for nonzero coordinates in the file
       * comopressed (bool): whether the file is compressed or not
+      * scalar_type (str): scalar type of the returned tensor ("default",
+        "float", "double", "complex_float" or "complex_double").  Complex
+        files must be read with a complex scalar type.
       * kwards: keyword arguments for additional parameters needed when reading
         the file.
 
     Returns the dense/sparse tensor and the distributed tensor context.
     """
-    a,rem = make_algparams(kwargs)
+    a = make_algparams(kwargs)
     d = dict()
     if format is not None:
         d["format"] = format
@@ -75,7 +108,7 @@ def read_and_distribute_tensor(filename, file_type=None, format=None, shape=None
     if sub_bits is not None:
         d["sub-bits"] = sub_bits
     j = json.dumps(d)
-    dtc = gt.DistTensorContext()
+    dtc = get_class("DistTensorContext", scalar_type)()
     Xs,Xd = dtc.distributeTensor(filename, index_base, compressed, j, a)
     if Xs.nnz > 0:
         return Xs,dtc
@@ -87,7 +120,7 @@ def distribute_tensor(X, global_blocking=numpy.empty(0), parallel_map=numpy.empt
 
     Also returns the distributed tensor context.
     """
-    a,rem = make_algparams(kwargs)
-    dtc = gt.DistTensorContext()
+    a = make_algparams(kwargs)
+    dtc = get_class("DistTensorContext", X.scalar_type)()
     XX = dtc.distributeTensor(X, a, global_blocking, parallel_map)
     return XX,dtc

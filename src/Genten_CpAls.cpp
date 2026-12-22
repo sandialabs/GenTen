@@ -110,7 +110,7 @@ namespace Genten {
                    KtensorT<ttb_real,ExecSpace>& u,
                    const AlgParams& algParams,
                    ttb_indx& numIters,
-                   ttb_real& resNorm,
+                   magnitude_t<ttb_real>& resNorm,
                    const ttb_indx perfIter,
                    PerfHistory& perfInfo,
                    std::ostream& out)
@@ -120,6 +120,8 @@ namespace Genten {
 #endif
 
     using std::sqrt;
+    using std::fabs;
+    typedef magnitude_t<ttb_real> mag_type;
 
     const ProcessorMap* pmap = u.getProcessorMap();
 
@@ -128,9 +130,9 @@ namespace Genten {
     const UploType uplo = Upper;
     bool spd = true; // Use SPD solver if possible
 
-    const ttb_real tol = algParams.tol;
+    const mag_type tol = algParams.tol;
     const ttb_indx maxIters = algParams.maxiters;
-    const ttb_real maxSecs = algParams.maxsecs;
+    const mag_type maxSecs = algParams.maxsecs;
     const ttb_indx printIter = algParams.printitn;
 
     // Check size compatibility of the arguments.
@@ -215,18 +217,18 @@ namespace Genten {
       un.setProcessorMap(pmap->facMap(nd-1));
 
     // Pre-calculate the Frobenius norm of the tensor x.
-    ttb_real xNorm = x.global_norm();
+    mag_type xNorm = x.global_norm();
 
-    ttb_real fit = 0.0;
-    ttb_real fitold = 0.0;
+    mag_type fit = 0.0;
+    mag_type fitold = 0.0;
     // Compute residual norm and fit of the initial guess.
     // Fit can be a huge negative number for bad start points,
     // so bound it at zero.
     if (perfIter > 0) {
       perfInfo.addEmpty();
-      ttb_real dUnorm = sqrt(u.normFsq());
-      ttb_real dXtU = innerprod (x, u_overlap, lambda);
-      ttb_real dRes = computeResNorm(xNorm, dUnorm, dXtU);
+      mag_type dUnorm = sqrt(u.normFsq());
+      mag_type dXtU = Genten::real(innerprod (x, u_overlap, lambda));
+      mag_type dRes = computeResNorm(xNorm, dUnorm, dXtU);
       fit = 1.0 - (dRes / xNorm);
       if (fit < 0.0)
         fit = 0.0;
@@ -273,12 +275,20 @@ namespace Genten {
         // Solve upsilon * X = u[n]' for X, and overwrite u[n]
         // with the result.  Equivalent to the Matlab operation
         //   u[n] = (upsilon \ u[n]')'.
+        //
+        // For complex scalar types, the MTTKRP uses the conjugate of the
+        // Khatri-Rao product, so the normal equations are
+        //   u[n] * conj(upsilon) = mttkrp
+        // where upsilon is the Hadamard product of the Gram matrices
+        // A^H*A.
         timer.start(timer_solve);
-        if (algParams.penalty != ttb_real(0.0))
-          upsilon.diagonalShift(algParams.penalty);
+        upsilon.conj();
+        if (algParams.penalty != 0.0)
+          upsilon.diagonalShift(ttb_real(algParams.penalty));
         spd = u[n].solveTransposeRHS (upsilon, full, uplo, spd, algParams);
-        if (algParams.penalty != ttb_real(0.0))
-          upsilon.diagonalShift(-algParams.penalty);
+        if (algParams.penalty != 0.0)
+          upsilon.diagonalShift(ttb_real(-algParams.penalty));
+        upsilon.conj();
         timer.stop(timer_solve);
 
         // Compute lambda.
@@ -316,13 +326,16 @@ namespace Genten {
       upsilon.times(gamma[nd-1]);
       tmpMat.oprod(lambda);
       upsilon.times(tmpMat);
-      ttb_real pNorm = sqrt(fabs(upsilon.sum(uplo)));
+      mag_type pNorm = sqrt(fabs(Genten::real(upsilon.sum(uplo))));
 
       // Compute inner product of input data x with "p" using the identity
       // <x,u> = <un,u[nd-1]> where un = mttkrp(x,u,nd-1)
       timer.start(timer_ip);
       //ttb_real xpip = innerprod (x, u, lambda);
-      ttb_real xpip = un.innerprod(u[nd-1], lambda);
+      // (un = mttkrp(x,u,nd-1) is conjugated for complex scalar types, see
+      // mttkrp())
+      un.conj();
+      mag_type xpip = Genten::real(un.innerprod(u[nd-1], lambda));
       timer.stop(timer_ip);
 
       // Compute the Frobenius norm of the residual using quantities
@@ -331,7 +344,7 @@ namespace Genten {
 
       // Compute the relative fit and change since the last iteration.
       fit = 1 - (resNorm / xNorm);
-      ttb_real fitchange = fabs(fitold - fit);
+      mag_type fitchange = fabs(fitold - fit);
 
       // Print progress of the current iteration.
       if ((printIter > 0) && (((numIters + 1) % printIter) == 0))
@@ -383,8 +396,8 @@ namespace Genten {
     timer.stop(timer_cpals);
 
     // Compute MTTKRP floating-point throughput
-    const ttb_real mttkrp_total_time = timer.getTotalTime(timer_mttkrp);
-    const ttb_real mttkrp_avg_time = timer.getAvgTime(timer_mttkrp);
+    const double mttkrp_total_time = timer.getTotalTime(timer_mttkrp);
+    const double mttkrp_avg_time = timer.getAvgTime(timer_mttkrp);
 
     // Use double for these to ensure sufficient precision
     const double atomic = 1.0; // cost of atomic measured in flops
@@ -510,7 +523,7 @@ namespace Genten {
     KtensorT<SCALAR,SPACE>& u,                                                 \
     const AlgParams& algParams,                                         \
     ttb_indx& numIters,                                                 \
-    SCALAR& resNorm,                                                  \
+    magnitude_t<SCALAR>& resNorm,                                     \
     const ttb_indx perfIter,                                            \
     PerfHistory& perfInfo,                                              \
     std::ostream& out);                                                 \
@@ -520,7 +533,7 @@ namespace Genten {
     KtensorT<SCALAR,SPACE>& u,                                                 \
     const AlgParams& algParams,                                         \
     ttb_indx& numIters,                                                 \
-    SCALAR& resNorm,                                                  \
+    magnitude_t<SCALAR>& resNorm,                                     \
     const ttb_indx perfIter,                                            \
     PerfHistory& perfInfo,                                              \
     std::ostream& out);

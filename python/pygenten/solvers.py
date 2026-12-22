@@ -3,7 +3,7 @@ Solver functions for computing CP decompositions using GenTen.
 """
 
 import pygenten._pygenten as gt
-from pygenten.utils import make_algparams
+from pygenten.utils import make_algparams, get_class
 try:
     from pygenten.helpers import make_ttb_ktensor, make_gt_tensor, make_gt_sptensor, make_gt_ktensor
 except:
@@ -14,7 +14,7 @@ def make_guess(args):
     Utility function for extracting the initial guess from the given dict of
     keyword arguments.
     """
-    u = gt.Ktensor()
+    u = None
     rem = args
     if 'init' in rem:
         u = rem.pop('init')
@@ -66,6 +66,14 @@ def convert_to_gt(arg):
         is_ttb = True
     return arg_gt,is_ttb
 
+def check_ttb_result(X_gt, is_ttb):
+    """
+    Utility function to check a solution for the (converted) tensor X_gt can
+    be returned as a pyttb.ktensor when is_ttb is True.
+    """
+    if is_ttb and X_gt.scalar_type.startswith("complex"):
+        raise RuntimeError("pyttb.ktensor does not support complex values, so complex tensors must be passed as pygenten tensors (e.g., using pygenten.make_gt_tensor()), and the solution is then returned as a pygenten Ktensor")
+
 def driver(X, u, args, dtc=None):
     """
     Wrapper function for calling GenTen's CP solver driver.
@@ -75,7 +83,11 @@ def driver(X, u, args, dtc=None):
     """
     # Convert TTB data structures to GenTen (being careful to not overwrite arguments)
     X_gt,is_ttb_X = convert_to_gt(X)
+    if u is None:
+        # Empty initial guess of the same scalar type as the tensor
+        u = get_class("Ktensor", X_gt.scalar_type)()
     u_gt,is_ttb_u = convert_to_gt(u)
+    check_ttb_result(X_gt, is_ttb_X or is_ttb_u)
 
     # Call Genten
     if dtc is not None:
@@ -275,6 +287,7 @@ def online_gcp(X, X0, u0, temporalAlgParams, spatialAlgParams, **kwargs):
         is_ttb = is_ttb or is_ttb_res
     u0_gt,is_ttb_res = convert_to_gt(u0)
     is_ttb = is_ttb or is_ttb_res
+    check_ttb_result(X0_gt, is_ttb)
 
     # Call Genten
     u,fest,ften = gt.online_gcp_driver(X_gt,X0_gt,u0_gt,a,at,ap)

@@ -194,4 +194,4 @@ void gcp_opt_rol(const TensorT<ttb_real,ExecSpace>& x, KtensorT<ttb_real,ExecSpa
     Teuchos::ParameterList& params,                                     \
     std::ostream& stream);
 
-GENTEN_INST(INST_MACRO)
+GENTEN_INST_REAL(INST_MACRO)

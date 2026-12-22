@@ -279,10 +279,63 @@ ttb_real innerprod_kernel(const Genten::SptensorImpl<ttb_real,ExecSpace>& s,
 }
 }
 
+namespace Genten {
+namespace Impl {
+template <typename ttb_real, typename ExecSpace>
+ttb_real innerprod_no_conj(const SptensorT<ttb_real,ExecSpace>& s,
+                           const KtensorT<ttb_real,ExecSpace>& u,
+                           const ArrayT<ttb_real,ExecSpace>& lambda);
+template <typename ttb_real, typename ExecSpace>
+ttb_real innerprod_no_conj(const TensorT<ttb_real,ExecSpace>& s,
+                           const KtensorT<ttb_real,ExecSpace>& u,
+                           const ArrayT<ttb_real,ExecSpace>& lambda);
+
+// The inner product for complex scalar types is <s,u> = sum conj(s_i)*u_i =
+// conj(sum s_i*conj(u_i))
+template <typename TensorType, typename ttb_real, typename ExecSpace>
+ttb_real innerprod_conj(const TensorType& s,
+                        const KtensorT<ttb_real,ExecSpace>& u,
+                        const ArrayT<ttb_real,ExecSpace>& lambda)
+{
+  if constexpr (!is_complex_v<ttb_real>)
+    return innerprod_no_conj(s, u, lambda);
+  else {
+    ArrayT<ttb_real,ExecSpace> lambda_conj(lambda.size());
+    const auto l = lambda.values();
+    const auto lc = lambda_conj.values();
+    Kokkos::parallel_for("Genten::innerprod::conj_lambda",
+                         Kokkos::RangePolicy<ExecSpace>(0,l.extent(0)),
+                         KOKKOS_LAMBDA(const ttb_indx i)
+    {
+      lc(i) = Genten::conj(l(i));
+    });
+    return Genten::conj(innerprod_no_conj(s, Genten::conj(u), lambda_conj));
+  }
+}
+}
+}
+
 template <typename ttb_real, typename ExecSpace>
 ttb_real Genten::innerprod(const Genten::SptensorT<ttb_real,ExecSpace>& s,
                            const Genten::KtensorT<ttb_real,ExecSpace>& u,
                            const Genten::ArrayT<ttb_real,ExecSpace>& lambda)
+{
+  return Genten::Impl::innerprod_conj(s, u, lambda);
+}
+
+template <typename ttb_real, typename ExecSpace>
+ttb_real Genten::innerprod(const Genten::TensorT<ttb_real,ExecSpace>& x,
+                           const Genten::KtensorT<ttb_real,ExecSpace>& u,
+                           const Genten::ArrayT<ttb_real,ExecSpace>& lambda)
+{
+  return Genten::Impl::innerprod_conj(x, u, lambda);
+}
+
+template <typename ttb_real, typename ExecSpace>
+ttb_real Genten::Impl::innerprod_no_conj(
+  const Genten::SptensorT<ttb_real,ExecSpace>& s,
+  const Genten::KtensorT<ttb_real,ExecSpace>& u,
+  const Genten::ArrayT<ttb_real,ExecSpace>& lambda)
 {
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::innerprod");
@@ -411,9 +464,10 @@ namespace Impl {
 }
 
 template <typename ttb_real, typename ExecSpace>
-ttb_real Genten::innerprod(const Genten::TensorT<ttb_real,ExecSpace>& x,
-                           const Genten::KtensorT<ttb_real,ExecSpace>& u,
-                           const Genten::ArrayT<ttb_real,ExecSpace>& lambda)
+ttb_real Genten::Impl::innerprod_no_conj(
+  const Genten::TensorT<ttb_real,ExecSpace>& x,
+  const Genten::KtensorT<ttb_real,ExecSpace>& u,
+  const Genten::ArrayT<ttb_real,ExecSpace>& lambda)
 {
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::innerprod");
@@ -539,6 +593,24 @@ struct MTTKRP_Dense_Row_Kernel {
 
 };
 
+// Khatri-Rao product of the factor matrices of u for the given modes, with
+// column r scaled by the weight lambda_r
+template <typename ttb_real, typename ExecSpace>
+FacMatrixT<ttb_real,ExecSpace>
+weighted_khatrirao(const Genten::KtensorT<ttb_real,ExecSpace>& u,
+                   const std::vector<ttb_indx>& modes)
+{
+  FacMatrixT<ttb_real,ExecSpace> U = u.khatrirao(modes);
+  if (modes.size() == 1) {
+    // U is the factor matrix of u itself, so scale a copy
+    FacMatrixT<ttb_real,ExecSpace> W(U.nRows(), U.nCols(), nullptr, false);
+    deep_copy(W, U);
+    U = W;
+  }
+  U.colScale(u.weights(), false);
+  return U;
+}
+
 template <typename ttb_real, typename ExecSpace>
 void mttkrp_phan(const Genten::TensorImpl<ttb_real,ExecSpace,Impl::TensorLayoutLeft>& X,
                  const Genten::KtensorT<ttb_real,ExecSpace>& u,
@@ -573,7 +645,7 @@ void mttkrp_phan(const Genten::TensorImpl<ttb_real,ExecSpace,Impl::TensorLayoutL
     std::vector<ttb_indx> modes(nd-1);
     for (ttb_indx i=0; i<nd-1; ++i)
       modes[i] = nd-1-i;
-    fac_mat U = u.khatrirao(modes);
+    fac_mat U = weighted_khatrirao(u, modes);
     matricization_view_type Y(X.getValues().ptr(), szn, szr);
     gemm(false, false, 1.0, Y, U.view(), beta, v.view()); // v = Y*U
   }
@@ -581,7 +653,7 @@ void mttkrp_phan(const Genten::TensorImpl<ttb_real,ExecSpace,Impl::TensorLayoutL
     std::vector<ttb_indx> modes(nd-1);
     for (ttb_indx i=0; i<nd-1; ++i)
       modes[i] = nd-2-i;
-    fac_mat U = u.khatrirao(modes);
+    fac_mat U = weighted_khatrirao(u, modes);
     matricization_view_type Y(X.getValues().ptr(), szl, szn);
     gemm(true, false, 1.0, Y, U.view(), beta, v.view()); // v = Y'*U
   }
@@ -593,7 +665,7 @@ void mttkrp_phan(const Genten::TensorImpl<ttb_real,ExecSpace,Impl::TensorLayoutL
     for (ttb_indx i=0; i<n; ++i)
       modesr[i] = n-1-i;
 
-    fac_mat Ul = u.khatrirao(modesl);
+    fac_mat Ul = weighted_khatrirao(u, modesl);
     fac_mat Ur = u.khatrirao(modesr);
     fac_mat tmp(szl*szn, nc, nullptr, false);
     matricization_view_type Y(X.getValues().ptr(), szl*szn, szr);
@@ -664,7 +736,7 @@ void mttkrp_phan(const Genten::TensorImpl<ttb_real,ExecSpace,Impl::TensorLayoutR
     std::vector<ttb_indx> modes(nd-1);
     for (ttb_indx i=0; i<nd-1; ++i)
       modes[i] = i+1;
-    fac_mat U = u.khatrirao(modes);
+    fac_mat U = weighted_khatrirao(u, modes);
     matricization_view_type Y(X.getValues().ptr(), szr, szn);
     gemm(true, false, 1.0, Y, U.view(), beta, v.view()); // v = Y'*U
   }
@@ -672,7 +744,7 @@ void mttkrp_phan(const Genten::TensorImpl<ttb_real,ExecSpace,Impl::TensorLayoutR
     std::vector<ttb_indx> modes(nd-1);
     for (ttb_indx i=0; i<nd-1; ++i)
       modes[i] = i;
-    fac_mat U = u.khatrirao(modes);
+    fac_mat U = weighted_khatrirao(u, modes);
     matricization_view_type Y(X.getValues().ptr(), szn, szl);
     gemm(false, false, 1.0, Y, U.view(), beta, v.view()); // v = Y*U
   }
@@ -684,7 +756,7 @@ void mttkrp_phan(const Genten::TensorImpl<ttb_real,ExecSpace,Impl::TensorLayoutR
     for (ttb_indx i=0; i<nd-n-1; ++i)
       modesr[i] = n+i+1;
 
-    fac_mat Ul = u.khatrirao(modesl);
+    fac_mat Ul = weighted_khatrirao(u, modesl);
     fac_mat Ur = u.khatrirao(modesr);
     fac_mat tmp(szr*szn, nc, nullptr, false);
     matricization_view_type Y(X.getValues().ptr(), szr*szn, szl);
@@ -880,7 +952,7 @@ struct MTTKRP_Dense_Perm_Kernel {
 
 template <typename ttb_real, typename ExecSpace>
 void Genten::mttkrp(const Genten::TensorT<ttb_real,ExecSpace>& X,
-                    const Genten::KtensorT<ttb_real,ExecSpace>& u,
+                    const Genten::KtensorT<ttb_real,ExecSpace>& u_in,
                     const ttb_indx n,
                     const Genten::FacMatrixT<ttb_real,ExecSpace>& v,
                     const Genten::AlgParams& algParams,
@@ -890,6 +962,10 @@ void Genten::mttkrp(const Genten::TensorT<ttb_real,ExecSpace>& X,
 #ifdef HAVE_CALIPER
   cali::Function cali_func("Genten::mttkrp");
 #endif
+
+  // For complex scalar types, MTTKRP uses the complex conjugate of u (see
+  // the Sptensor version)
+  const auto u = Genten::conj(u_in);
 
   const ttb_indx nc = u.ncomponents();     // Number of components
   const ttb_indx nd = u.ndims();           // Number of dimensions
